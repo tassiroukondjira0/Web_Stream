@@ -13,6 +13,7 @@ import {
   runtimeHostList,
 } from "@/lib/embed-ext";
 import { PLAYER_BRIDGE_SCRIPT } from "@/lib/player-bridge";
+import { buildExternalEmbedCsp } from "@/lib/embed-ext-csp";
 import { publicOrigin } from "@/lib/public-origin";
 import { resolvePublicAddresses } from "@/lib/outbound-network";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
@@ -249,22 +250,7 @@ return new Response(body, {
       "Cache-Control": "no-store",
       "X-Embed-Host": embedHost,
       "Referrer-Policy": "no-referrer",
-      "Content-Security-Policy": [
-        "default-src https: data: blob:",
-        "script-src https: 'unsafe-inline' blob:",
-        "style-src https: 'unsafe-inline'",
-        "img-src https: data: blob:",
-        "media-src https: data: blob:",
-        "connect-src https: blob:",
-        "font-src https: data:",
-        "worker-src https: blob:",
-        "frame-src https:",
-        "object-src 'none'",
-        "base-uri https:",
-        "form-action https:",
-        "frame-ancestors 'self'",
-        "sandbox allow-scripts allow-forms allow-popups allow-presentation allow-downloads",
-      ].join("; "),
+      "Content-Security-Policy": buildExternalEmbedCsp(embedHost),
     },
   });
 }

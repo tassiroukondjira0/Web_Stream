@@ -1,6 +1,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
+import { buildExternalEmbedCsp } from "./src/lib/embed-ext-csp";
 
 /**
  * Racine explicite du projet. Sans cela, Turbopack remonte l'arborescence à la
@@ -101,6 +102,25 @@ const nextConfig: NextConfig = {
         // autres routes conservent la politique globale.
         source: "/api/embed/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
+      {
+        // UQload et FSVID/Premium exigent eval pour initialiser leur lecteur.
+        // L'exception est limitée à leurs URLs d'embed, dans une CSP sandboxée.
+        source: "/api/embed/ext",
+        has: [
+          {
+            type: "query",
+            key: "u",
+            value:
+              "^(?:https?://|https?%3A%2F%2F)(?:[a-z0-9-]+\\.)*(?:uqload|fsvid)\\.[a-z0-9-]+(?::[0-9]+)?(?:/|%2[Ff]|\\?|%3[Ff]|#|%23|$).*",
+          },
+        ],
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: buildExternalEmbedCsp("uqload.vc"),
+          },
+        ],
       },
     ];
   },

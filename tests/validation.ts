@@ -6,6 +6,7 @@
 import { hashPassword, verifyPassword, signSessionToken, verifySessionToken } from "../src/lib/auth";
 import { getAllMedias } from "../src/lib/catalog";
 import { EXT_DOC_PREFIX, isExternalEmbedHost, originalEmbedUrl } from "../src/lib/embed-ext";
+import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
 import {
   providerSources,
@@ -110,6 +111,18 @@ async function runValidationTests() {
       !shouldResolveTmdbSources("12345", "FSTREAMTV") &&
       !shouldResolveTmdbSources("12345", "FRENCHSTREAM"),
     "Sources : les IDs numériques de fournisseurs restent routés vers leur fournisseur",
+  );
+
+  const uqloadCsp = buildExternalEmbedCsp("uqload.vc");
+  const premiumCsp = buildExternalEmbedCsp("fsvid.lol");
+  const otherEmbedCsp = buildExternalEmbedCsp("voe.sx");
+  assert(
+    uqloadCsp.includes("'unsafe-eval'") &&
+      premiumCsp.includes("'unsafe-eval'") &&
+      !otherEmbedCsp.includes("'unsafe-eval'") &&
+      uqloadCsp.includes("sandbox allow-scripts") &&
+      !buildExternalEmbedCsp("uqload.example.attacker").includes("'unsafe-eval'"),
+    "Lecture : eval est limité aux embeds UQload/FSVID, avec sandbox et sans exception pour les autres hôtes",
   );
 
   const tmdbEpisodes = resolveDisplayedEpisodes({
