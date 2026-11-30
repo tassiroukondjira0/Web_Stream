@@ -25,6 +25,7 @@ import { AlertTriangle, Loader2, RotateCw } from "lucide-react";
  */
 
 const STALL_TIMEOUT_MS = 8_000;
+const PLAYER_STARTUP_TIMEOUT_MS = 30_000;
 const INACTIVITY_MS = 3 * 60 * 1000;
 const MAX_AUTO_RETRIES = 3;
 /** Délai d'attente avant de masquer l'indicateur de reprise. */
@@ -78,7 +79,9 @@ function writeLocal(key: string, progress: SavedProgress): void {
 
 export function EmbedFrame({
   src,
-  fallbackHref,
+  sourceHost,
+  fallbackSources,
+  selectionKey,
   title,
   nextHref,
   nextEpisode,
@@ -88,7 +91,9 @@ export function EmbedFrame({
   episode,
 }: {
   src: string;
-  fallbackHref?: string | null;
+  sourceHost: string;
+  fallbackSources: { host: string; href: string }[];
+  selectionKey: string;
   title: string;
   nextHref?: string | null;
   nextEpisode?: number | null;
@@ -114,12 +119,16 @@ export function EmbedFrame({
   const lastSaveAt = useRef(0);
   const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seekTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const fallbackAttemptedRef = useRef(false);
+  const failedHostsRef = useRef<string[]>([]);
+  const hasPlayerRespondedRef = useRef(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const isProxiedEmbed = src.startsWith("/api/embed?src=");
   const isExtEmbed = src.startsWith("/api/embed/ext?u=");
+  const failureStorageKey = `cinemax:player-failures:${selectionKey}`;
   const progressKey = mediaSlug
     ? localKey(mediaSlug, season ?? null, episode ?? null)
     : null;
@@ -145,6 +154,69 @@ export function EmbedFrame({
   useEffect(() => {
     fallbackAttemptedRef.current = false;
   }, [src]);
+
+  useEffect(() => {
+    failedHostsRef.current = [];
+    try {
+      const saved = window.sessionStorage.getItem(failureStorageKey);
+      const parsed: unknown = saved ? JSON.parse(saved) : [];
+      if (Array.isArray(parsed)) {
+        failedHostsRef.current = parsed.filter((host): host is string => typeof host === "string");
+      }
+    } catch {
+      // Le repli reste utilisable même si le stockage de session est indisponible.
+    }
+  }, [failureStorageKey]);
+
+  const reportPlayerFailure = useCallback(() => {
+    if (fallbackAttemptedRef.current) return;
+    fallbackAttemptedRef.current = true;
+    if (startupTimer.current) {
+      clearTimeout(startupTimer.current);
+      startupTimer.current = null;
+    }
+
+    const failedHosts = new Set(failedHostsRef.current);
+    failedHosts.add(sourceHost);
+    failedHostsRef.current = [...failedHosts];
+    try {
+      window.sessionStorage.setItem(failureStorageKey, JSON.stringify(failedHostsRef.current));
+    } catch {
+      // Le choix manuel d'un autre lecteur reste disponible sans stockage.
+    }
+
+    const nextSource = fallbackSources.find((source) => !failedHosts.has(source.host));
+    if (nextSource) {
+      setShowReloadPrompt(false);
+      router.replace(nextSource.href, { scroll: false });
+    } else {
+      setShowReloadPrompt(true);
+    }
+  }, [fallbackSources, failureStorageKey, router, sourceHost]);
+
+  const markPlayerResponded = useCallback(() => {
+    hasPlayerRespondedRef.current = true;
+    if (startupTimer.current) {
+      clearTimeout(startupTimer.current);
+      startupTimer.current = null;
+    }
+  }, []);
+
+  const handleIframeLoad = useCallback(() => {
+    if (hasPlayerRespondedRef.current) return;
+    if (startupTimer.current) clearTimeout(startupTimer.current);
+    startupTimer.current = setTimeout(() => {
+      startupTimer.current = null;
+      if (!hasPlayerRespondedRef.current) reportPlayerFailure();
+    }, PLAYER_STARTUP_TIMEOUT_MS);
+  }, [reportPlayerFailure]);
+
+  useEffect(() => {
+    hasPlayerRespondedRef.current = false;
+    return () => {
+      if (startupTimer.current) clearTimeout(startupTimer.current);
+    };
+  }, [src, nonce]);
 
   const resetInactivityTimer = useCallback(() => {
     if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
@@ -272,7 +344,7 @@ export function EmbedFrame({
   /** Auto-recovery : recharge l'iframe puis repositionne la lecture. */
   const autoRecover = useCallback(() => {
     retryCount.current += 1;
-    lastPlaybackUpdate.current = 0;
+    lastPlaybackUpdate.current = Date.now();
     autoPlayRef.current = true;
     setIsRecovering(true);
     setNonce((n) => n + 1);
@@ -357,6 +429,11 @@ export function EmbedFrame({
         | undefined;
       if (!data || typeof data !== "object") return;
 
+      if (data.action === "videoReady") {
+        markPlayerResponded();
+        return;
+      }
+
       const t = typeof data.currentTime === "number" && Number.isFinite(data.currentTime)
         ? data.currentTime
         : null;
@@ -365,6 +442,7 @@ export function EmbedFrame({
         : 0;
 
       if (data.action === "timeupdate") {
+        markPlayerResponded();
         if (t === null) return;
         lastKnownTime.current = t;
         if (d > 0) durationRef.current = d;
@@ -385,6 +463,7 @@ export function EmbedFrame({
         }
         setShowReloadPrompt(false);
       } else if (data.action === "play") {
+        markPlayerResponded();
         if (t !== null) lastKnownTime.current = t;
         if (d > 0) durationRef.current = d;
         handlePlay();
@@ -404,17 +483,12 @@ export function EmbedFrame({
         saveProgress({ force: true, completed: true });
         setShowReloadPrompt(false);
       } else if (data.action === "videoError") {
-        if (fallbackHref && !fallbackAttemptedRef.current) {
-          fallbackAttemptedRef.current = true;
-          router.replace(fallbackHref, { scroll: false });
-        } else {
-          setShowReloadPrompt(true);
-        }
+        reportPlayerFailure();
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [fallbackHref, handlePause, handlePlay, resetInactivityTimer, router, saveProgress]);
+  }, [handlePause, handlePlay, markPlayerResponded, reportPlayerFailure, resetInactivityTimer, saveProgress]);
 
   // Détection de stall : jamais pendant une pause manuelle.
   useEffect(() => {
@@ -425,12 +499,12 @@ export function EmbedFrame({
         if (retryCount.current < MAX_AUTO_RETRIES && lastKnownTime.current > 0) {
           autoRecover();
         } else {
-          setShowReloadPrompt(true);
+          reportPlayerFailure();
         }
       }
     }, 2_000);
     return () => clearInterval(id);
-  }, [autoRecover]);
+  }, [autoRecover, reportPlayerFailure]);
 
   // Sauvegarde à la fermeture / mise en arrière-plan de l'onglet.
   useEffect(() => {
@@ -452,6 +526,7 @@ export function EmbedFrame({
     return () => {
       if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
       if (recoverTimer.current) clearTimeout(recoverTimer.current);
+      if (startupTimer.current) clearTimeout(startupTimer.current);
       clearSeekTimers();
     };
   }, [clearSeekTimers]);
@@ -468,6 +543,8 @@ export function EmbedFrame({
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           referrerPolicy="strict-origin-when-cross-origin"
           sandbox={sandboxPolicy}
+          onLoad={handleIframeLoad}
+          onError={reportPlayerFailure}
         />
         {/* Bouton de rechargement manuel : le token CDN de Vidzy expire
             en cours de lecture (403 sur les segments). Recharger l'iframe
@@ -507,7 +584,7 @@ export function EmbedFrame({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
           <p className="flex items-center gap-2 text-xs text-amber-200">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            La lecture semble interrompue. Rechargez le lecteur pour reprendre la vidéo.
+            Ce lecteur ne répond pas. Choisissez-en un autre ou rechargez-le pour réessayer.
           </p>
           <button
             type="button"

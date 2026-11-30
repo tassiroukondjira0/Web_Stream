@@ -73,17 +73,27 @@ export function selectPlayerSource(
   );
 }
 
-export function selectProviderFallbackSource(
+export function selectPlayerFallbackSources(
   sources: PlayerSource[],
   activeHost: string,
   language: string,
-): PlayerSource | undefined {
-  return sources.find(
-    (source) =>
-      source.host !== activeHost &&
-      !/vidzy/i.test(`${source.host} ${source.label}`) &&
-      source.lang.toLowerCase() === language,
-  );
+  failedHosts: readonly string[] = [],
+): PlayerSource[] {
+  const failed = new Set(failedHosts);
+  const normalizedLanguage = language.toLowerCase();
+
+  return sources
+    .filter(
+      (source) =>
+        source.host !== activeHost &&
+        !failed.has(source.host) &&
+        source.lang.toLowerCase() === normalizedLanguage,
+    )
+    .sort(
+      (left, right) =>
+        Number(/vidzy/i.test(`${left.host} ${left.label}`)) -
+        Number(/vidzy/i.test(`${right.host} ${right.label}`)),
+    );
 }
 
 /** Libellé lisible d'un hébergeur : son slug partenaire capitalisé, sinon son domaine. */

@@ -10,7 +10,7 @@ import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
 import {
   providerSources,
-  selectProviderFallbackSource,
+  selectPlayerFallbackSources,
   selectPlayerSource,
   vidzySources,
   VIDZY_HOST,
@@ -191,6 +191,8 @@ async function runValidationTests() {
   );
   const providerVidzySource = { ...vidzySource, host: "ext:fstreamtv:vidzy", label: "vidzy.org" };
   const kokoflixSource = { ...partnerSource, host: "ext:fstreamtv:kokoflix", label: "Kokoflix" };
+  const uqloadSource = { ...partnerSource, host: "ext:fstreamtv:uqload", label: "Uqload" };
+  const premiumSource = { ...partnerSource, host: "ext:fstreamtv:premium", label: "Premium" };
   assert(
     selectPlayerSource([providerVidzySource, kokoflixSource], null, "vf")?.host === kokoflixSource.host,
     "Playback : les alternatives fournisseur passent avant un embed Vidzy défaillant",
@@ -200,8 +202,26 @@ async function runValidationTests() {
     "Playback : le choix manuel d'un embed Vidzy reste sélectionné",
   );
   assert(
-    selectProviderFallbackSource([providerVidzySource, kokoflixSource], providerVidzySource.host, "vf")?.host === kokoflixSource.host,
-    "Playback : une erreur Vidzy bascule sur une alternative de même langue",
+    selectPlayerFallbackSources(
+      [providerVidzySource, uqloadSource, premiumSource],
+      uqloadSource.host,
+      "vf",
+    )[0]?.host === premiumSource.host &&
+      selectPlayerFallbackSources(
+        [providerVidzySource, uqloadSource, premiumSource],
+        premiumSource.host,
+        "vf",
+      )[0]?.host === uqloadSource.host,
+    "Playback : UQload et Premium basculent vers une alternative de même langue avant Vidzy",
+  );
+  assert(
+    selectPlayerFallbackSources(
+      [providerVidzySource, uqloadSource, premiumSource],
+      providerVidzySource.host,
+      "vf",
+      [uqloadSource.host, premiumSource.host],
+    ).length === 0,
+    "Playback : le repli ignore les lecteurs déjà signalés en échec et évite les boucles",
   );
 
   // TEST 0 : Tous les embeds déclarés par un partenaire sont exposés, sans URL fabriquée.

@@ -1,5 +1,5 @@
 import {
-  selectProviderFallbackSource,
+  selectPlayerFallbackSources,
   selectPlayerSource,
   type PlayerSelection,
   type PlayerSource,
@@ -105,17 +105,18 @@ export function SourcePlayer({ sources, hrefFor, selection, title, mediaSlug }: 
 
   // 4. Résolution de la source active
   const selected = selectPlayerSource(episodeSources, selection.host, lang);
-  const fallbackSource = selected && /vidzy/i.test(`${selected.host} ${selected.label}`)
-    ? selectProviderFallbackSource(episodeSources, selected.host, lang)
-    : undefined;
-  const fallbackHref = fallbackSource
-    ? hrefFor({
-        lang: fallbackSource.lang.toLowerCase(),
-        season,
-        episode,
-        host: fallbackSource.host,
-      })
-    : null;
+  const fallbackSources = selected
+    ? selectPlayerFallbackSources(episodeSources, selected.host, lang).map((source) => ({
+        host: source.host,
+        href: hrefFor({
+          lang: source.lang.toLowerCase(),
+          season,
+          episode,
+          host: source.host,
+        }),
+      }))
+    : [];
+  const selectionKey = `${mediaSlug}|${lang}|${season}|${episode}`;
 
   const isMovie = seasons.length <= 1 && episodes.length <= 1;
 
@@ -165,7 +166,9 @@ export function SourcePlayer({ sources, hrefFor, selection, title, mediaSlug }: 
       {selected ? (
         <EmbedFrame
           src={selected.url}
-          fallbackHref={fallbackHref}
+          sourceHost={selected.host}
+          fallbackSources={fallbackSources}
+          selectionKey={selectionKey}
           title={title}
           nextHref={
             nextEpisode && !isMovie

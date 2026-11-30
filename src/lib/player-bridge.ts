@@ -29,7 +29,10 @@ function player(){
   }catch(e){return null;}
 }
 document.addEventListener("loadedmetadata",function(e){
-  if(e.target&&e.target.tagName==="VIDEO")applyPending();
+  if(e.target&&e.target.tagName==="VIDEO"){
+    applyPending();
+    post({action:"videoReady"});
+  }
 },true);
 document.addEventListener("durationchange",function(e){
   if(e.target&&e.target.tagName==="VIDEO")applyPending();
@@ -63,9 +66,14 @@ document.addEventListener("error",function(e){
 },true);
 window.addEventListener("error",function(e){
   var filename=String(e.filename||""),message=String(e.message||"");
-  if((filename.indexOf("video.min.js")>=0||filename.indexOf("video.js")>=0)&&message.indexOf("segments")>=0){
+  if(/EvalError|Content Security Policy|unsafe-eval/i.test(message)||
+    ((filename.indexOf("video.min.js")>=0||filename.indexOf("video.js")>=0)&&message.indexOf("segments")>=0)){
     post({action:"videoError"});
   }
+});
+window.addEventListener("securitypolicyviolation",function(e){
+  var directive=String(e.violatedDirective||""),blocked=String(e.blockedURI||"");
+  if(directive.indexOf("script-src")===0&&blocked==="eval")post({action:"videoError"});
 });
 window.addEventListener("message",function(ev){
   var d=ev.data;
