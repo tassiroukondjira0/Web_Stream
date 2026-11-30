@@ -22,12 +22,12 @@ import { PLAYER_BRIDGE_SCRIPT } from "@/lib/player-bridge";
 const VIDZY_BASE = "https://vidzy.org";
 const GATE_URL = "https://v6.vidzy.cc/gate.php";
 const REQUEST_TIMEOUT_MS = 8000;
-const GK_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 h (le token expire à 24 h)
+const GK_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 h; renouvelé à la prochaine requête après expiration.
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
-// Cache en mémoire pour le gk (valable ~24 h côté Vidzy).
+// Cache en mémoire : le gk est renouvelé à la première requête après 6 h.
 let cachedGk: { value: string; ts: number } | null = null;
 
 /** Récupère un token `gk` valide en interrogeant gate.php avec des param whitelistés. */
