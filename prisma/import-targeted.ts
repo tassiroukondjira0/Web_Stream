@@ -18,10 +18,9 @@ import {
   slugify,
   hasTmdbCredentials,
 } from "@/lib/tmdb";
-import type { TmdbMovie, TmdbTvDetails, TmdbSeason } from "@/lib/tmdb";
+import type { TmdbTvDetails, TmdbSeason } from "@/lib/tmdb";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
-const TMDB_IMG = "https://image.tmdb.org/t/p";
 const MAX_SEASONS = 20; // limite pour éviter les imports trop lourds
 
 async function tmdbFetch<T>(path: string, params: Record<string, string> = {}): Promise<T> {
@@ -61,6 +60,7 @@ interface TmdbSearchItem {
   first_air_date?: string;
   genre_ids: number[];
   vote_average: number;
+  vote_count: number;
 }
 
 interface TmdbSearchResponse {
@@ -219,7 +219,7 @@ async function main() {
   }
 
   // 3. Construit le draft du média
-  const draft = tmdbToMediaDraft(searchResult as any, type);
+  const draft = tmdbToMediaDraft(searchResult, type);
 
   // 4. Crée les catégories
   const categoryIds: string[] = [];
@@ -247,7 +247,7 @@ async function main() {
       title: draft.title,
       slug: draft.slug,
       synopsis: draft.synopsis,
-      type: type as any,
+      type,
       accessLevel: "FREE",
       releaseYear: draft.releaseYear,
       durationMinutes: draft.durationMinutes,

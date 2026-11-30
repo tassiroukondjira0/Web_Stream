@@ -6,6 +6,7 @@ import { ChevronLeft, Play, Calendar, Tv } from "lucide-react";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { WishlistButton } from "@/components/WishlistButton";
 import { ShareButton } from "@/components/ShareButton";
+import { Reviews } from "@/components/Reviews";
 import { SourcePlayer } from "@/components/SourcePlayer";
 import { UnavailableNotice } from "@/components/UnavailableNotice";
 import { SeasonSelector } from "@/components/SeasonSelector";
@@ -125,6 +126,7 @@ export default async function FStreamTvSeriesPage({
     return (
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         <UnavailableNotice kind="series" title={title} catalogHref="/series" />
+        <Reviews mediaSlug={`fstreamtv-series-${id}`} />
       </div>
     );
   }
@@ -276,6 +278,7 @@ export default async function FStreamTvSeriesPage({
         Plusieurs sources sont proposées quand elles sont disponibles. La disponibilité et les
         droits de diffusion relèvent des fournisseurs.
       </p>
+      <Reviews mediaSlug={`fstreamtv-series-${id}`} />
     </div>
   );
 }

@@ -136,6 +136,7 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
         >
           Retour aux animés
         </Link>
+        <Reviews mediaSlug={`frenchmanga-anime-${id}`} />
       </div>
     );
   }

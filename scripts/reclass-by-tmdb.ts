@@ -11,6 +11,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import type { Prisma } from "../src/generated/client";
 import { prisma } from "../src/lib/prisma";
 import { resolveTmdbMatch } from "../src/lib/tmdb";
 import { reclassifyProviderAssets } from "../src/modules/providers/reclass";
@@ -54,11 +55,11 @@ async function main() {
   if (provider) console.log(`  Fournisseur filtré : ${provider}`);
 
   // Récupérer tous les assets (sauf ANIME qui sont déjà reclassés par la synchro)
-  const where: any = {
+  const where: Prisma.ProviderAssetWhereInput = {
     contentType: { in: ["MOVIE", "SERIES"] },
     isPublished: true,
+    ...(provider ? { provider } : {}),
   };
-  if (provider) where.provider = provider;
 
   const assets = await prisma.providerAsset.findMany({
     where,
@@ -143,7 +144,7 @@ async function main() {
   let corrected = 0;
   if (toMovie.length > 0) {
     const count = await reclassifyProviderAssets(
-      provider || undefined as any,
+      provider,
       toMovie,
       "SERIES",
       "MOVIE"
@@ -154,7 +155,7 @@ async function main() {
 
   if (toSeries.length > 0) {
     const count = await reclassifyProviderAssets(
-      provider || undefined as any,
+      provider,
       toSeries,
       "MOVIE",
       "SERIES"

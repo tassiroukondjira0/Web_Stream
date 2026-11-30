@@ -22,6 +22,18 @@ async function requireSuperAdmin() {
   return user;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return isString(value) && value.trim().length > 0;
+}
+
 export async function POST(request: Request) {
   if (!(await requireSuperAdmin())) {
     return NextResponse.json(
@@ -32,17 +44,18 @@ export async function POST(request: Request) {
 
   let externalIds: string[] = [];
   try {
-    const body = await request.json();
+    const parsedBody: unknown = await request.json();
+    const body = isRecord(parsedBody) ? parsedBody : {};
 
     // Cas 1 : externalIds fournis directement
-    if (Array.isArray(body?.externalIds) && body.externalIds.length > 0) {
-      externalIds = body.externalIds.filter((id: any) => typeof id === "string").slice(0, 50);
+    if (Array.isArray(body.externalIds) && body.externalIds.length > 0) {
+      externalIds = body.externalIds.filter(isString).slice(0, 50);
     }
     // Cas 2 : titres fournis — on recherche les externalIds correspondants
-    else if (Array.isArray(body?.titles) && body.titles.length > 0) {
+    else if (Array.isArray(body.titles) && body.titles.length > 0) {
       const titleQueries = body.titles
-        .filter((t: any) => typeof t === "string" && t.trim().length > 0)
-        .map((t: string) => t.trim())
+        .filter(isNonEmptyString)
+        .map((t) => t.trim())
         .slice(0, 50);
 
       if (titleQueries.length > 0) {
@@ -50,7 +63,7 @@ export async function POST(request: Request) {
         const assets = await prisma.providerAsset.findMany({
           where: {
             provider: PARTNER_PROVIDER,
-            OR: titleQueries.map((q: string) => ({
+            OR: titleQueries.map((q) => ({
               title: { contains: q, mode: "insensitive" as const },
             })),
           },

@@ -68,6 +68,29 @@ interface MediaRecord {
   }[];
 }
 
+interface TargetedProviderAsset {
+  id: string;
+  externalId: string;
+  title: string;
+  contentType: string;
+  provider: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isTargetedProviderAsset(value: unknown): value is TargetedProviderAsset {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === "string" &&
+    typeof value.externalId === "string" &&
+    typeof value.title === "string" &&
+    typeof value.contentType === "string" &&
+    typeof value.provider === "string"
+  );
+}
+
 export default function AdminDashboardPage() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -110,9 +133,7 @@ export default function AdminDashboardPage() {
   const [showTargetedSync, setShowTargetedSync] = useState(false);
   const [targetedSearch, setTargetedSearch] = useState("");
   const [targetedSearchQuery, setTargetedSearchQuery] = useState("");
-  const [targetedResults, setTargetedResults] = useState<
-    { id: string; externalId: string; title: string; contentType: string; provider: string }[]
-  >([]);
+  const [targetedResults, setTargetedResults] = useState<TargetedProviderAsset[]>([]);
   const [targetedSelected, setTargetedSelected] = useState<Set<string>>(new Set());
   const [targetedSearching, setTargetedSearching] = useState(false);
   const [targetedSyncing, setTargetedSyncing] = useState(false);
@@ -439,14 +460,16 @@ export default function AdminDashboardPage() {
     try {
       const res = await fetch(`/api/admin/provider-assets?q=${encodeURIComponent(targetedSearch.trim())}&provider=FRENCHSTREAM&pageSize=30`);
       if (res.ok) {
-        const data = await res.json();
-        const items = (data.items || []).map((a: any) => ({
-          id: a.id,
-          externalId: a.externalId,
-          title: a.title,
-          contentType: a.contentType,
-          provider: a.provider,
-        }));
+        const data: unknown = await res.json();
+        const items = isRecord(data) && Array.isArray(data.items)
+          ? data.items.filter(isTargetedProviderAsset).map(({ id, externalId, title, contentType, provider }) => ({
+              id,
+              externalId,
+              title,
+              contentType,
+              provider,
+            }))
+          : [];
         setTargetedResults(items);
         if (items.length === 0) {
           setTargetedMessage("Aucun titre trouvé pour cette recherche.");

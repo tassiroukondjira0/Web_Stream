@@ -29,7 +29,7 @@ function chunk<T>(arr: T[], size: number): T[][] {
  * Retourne le nombre de lignes effectivement reclassées.
  */
 export async function reclassifyProviderAssets(
-  provider: string,
+  provider: string | undefined,
   externalIds: readonly string[],
   from: ProviderContentType,
   to: ProviderContentType,
@@ -42,7 +42,7 @@ export async function reclassifyProviderAssets(
   for (const batch of chunk(ids, UPDATE_CHUNK)) {
     const rows = await prisma.providerAsset.findMany({
       where: {
-        provider,
+        ...(provider !== undefined ? { provider } : {}),
         externalId: { in: batch },
         contentType: { in: [from, to] },
       },
