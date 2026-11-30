@@ -70,6 +70,8 @@ export const ModelName = {
   ProviderAsset: 'ProviderAsset',
   ProviderSyncRun: 'ProviderSyncRun',
   NewsletterSubscriber: 'NewsletterSubscriber',
+  NotificationBroadcast: 'NotificationBroadcast',
+  NewsletterCampaign: 'NewsletterCampaign',
   Review: 'Review'
 } as const
 
@@ -356,6 +358,40 @@ export const NewsletterSubscriberScalarFieldEnum = {
 } as const
 
 export type NewsletterSubscriberScalarFieldEnum = (typeof NewsletterSubscriberScalarFieldEnum)[keyof typeof NewsletterSubscriberScalarFieldEnum]
+
+
+export const NotificationBroadcastScalarFieldEnum = {
+  id: 'id',
+  senderId: 'senderId',
+  senderName: 'senderName',
+  senderEmail: 'senderEmail',
+  title: 'title',
+  message: 'message',
+  link: 'link',
+  target: 'target',
+  type: 'type',
+  recipientCount: 'recipientCount',
+  pushCount: 'pushCount',
+  newsletterSentCount: 'newsletterSentCount',
+  newsletterFailedCount: 'newsletterFailedCount',
+  createdAt: 'createdAt'
+} as const
+
+export type NotificationBroadcastScalarFieldEnum = (typeof NotificationBroadcastScalarFieldEnum)[keyof typeof NotificationBroadcastScalarFieldEnum]
+
+
+export const NewsletterCampaignScalarFieldEnum = {
+  id: 'id',
+  periodKey: 'periodKey',
+  title: 'title',
+  recipientCount: 'recipientCount',
+  sentCount: 'sentCount',
+  failedCount: 'failedCount',
+  status: 'status',
+  createdAt: 'createdAt'
+} as const
+
+export type NewsletterCampaignScalarFieldEnum = (typeof NewsletterCampaignScalarFieldEnum)[keyof typeof NewsletterCampaignScalarFieldEnum]
 
 
 export const ReviewScalarFieldEnum = {

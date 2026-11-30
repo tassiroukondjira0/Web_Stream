@@ -188,9 +188,14 @@ Renseigner les variables pour **Production** et **Preview** (cocher les deux col
 | `NEXT_PUBLIC_APP_NAME` | `CinéMax` | Nom affiché |
 | `NEXT_PUBLIC_APP_URL` | *(optionnel)* | Voir encadré ci-dessous |
 | `TMDB_API_TOKEN` | Token TMDB (v4) | Affiches et métadonnées |
+| `CRON_SECRET` | Secret aléatoire fort | Optionnel : protège le déclenchement HTTP manuel du digest |
 
 > `NEXT_PUBLIC_APP_URL` : laisser vide pour le premier déploiement. Renseigner
 > uniquement si vous attachez un domaine personnalisé.
+
+### Newsletter hebdomadaire sur Render
+
+Le fichier `render.yaml` définit un Cron Job indépendant des annonces admin, exécuté chaque lundi à 09:00 UTC (`0 9 * * 1`). Après avoir créé/synchronisé ce service Cron dans Render, renseignez-y `DATABASE_URL`, `DATABASE_READY=true`, les clés EmailJS (`EMAILJS_SERVICE_ID`, `EMAILJS_PUBLIC_KEY`, `EMAILJS_SECRET_KEY`, `EMAILJS_NEWSLETTER_TEMPLATE_ID`) et `NEXT_PUBLIC_APP_URL`. Ces variables doivent aussi être configurées sur le Cron Job, car elles ne sont pas automatiquement partagées avec le service web. Le template EmailJS doit utiliser les variables `email`, `title`, `message`, `link` et `site_url`; le digest hebdomadaire inclut les titres tendances et les derniers ajouts publiés.
 
 ### 4. Vérifier la base de données
 

@@ -21,6 +21,8 @@ import {
 } from "../src/lib/media-content-type";
 import { shouldResolveTmdbSources } from "../src/lib/media-sources-routing";
 import { parseMovieEmbeds } from "../src/modules/providers/partner/partner.client";
+import { buildNotificationRecipientWhere } from "../src/lib/notification-target";
+import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsletter-digest";
 
 /** Slugs des anciens contenus de démonstration (désormais supprimés). */
 const DEMO_SLUGS = ["sintel", "tears-of-steel", "cosmos-laundromat", "chroniques-pionnieres"];
@@ -42,6 +44,48 @@ async function runValidationTests() {
       failed++;
     }
   }
+
+  assert(
+    JSON.stringify(buildNotificationRecipientWhere("ALL", "sender")) ===
+      JSON.stringify({ id: { not: "sender" } }),
+    "Annonces : la cible globale inclut les administrateurs mais exclut l'expéditeur",
+  );
+  assert(
+    JSON.stringify(buildNotificationRecipientWhere("SUBSCRIBERS", "sender")) ===
+      JSON.stringify({ AND: [{ id: { not: "sender" } }, { role: "SUBSCRIBER" }] }),
+    "Annonces : la cible Premium conserve le filtre d'abonnés et exclut l'expéditeur",
+  );
+  assert(
+    JSON.stringify(buildNotificationRecipientWhere("MOBILE_APP", "sender")) ===
+      JSON.stringify({
+        AND: [
+          { id: { not: "sender" } },
+          { NOT: [{ pushToken: null }, { pushToken: "" }] },
+        ],
+      }),
+    "Annonces : les push mobiles excluent aussi l'expéditeur",
+  );
+  assert(
+    buildNotificationRecipientWhere("NEWSLETTER", "sender") === null,
+    "Newsletter : les adresses e-mail ne sont pas traitées comme des comptes utilisateurs",
+  );
+  assert(
+    getNewsletterPeriodKey(new Date("2026-11-30T09:00:00.000Z")) ===
+      getNewsletterPeriodKey(new Date("2026-12-06T23:59:00.000Z")) &&
+      getNewsletterPeriodKey(new Date("2026-12-07T00:00:00.000Z")) !==
+      getNewsletterPeriodKey(new Date("2026-12-06T23:59:00.000Z")),
+    "Newsletter : la clé d’envoi empêche plusieurs campagnes pendant la même semaine UTC",
+  );
+  const weeklyDigest = buildNewsletterDigest(
+    [{ title: "Tendance", contentType: "ANIME", releaseYear: 2026 }],
+    [{ title: "Nouvelle sortie", contentType: "SERIES", releaseYear: 2025 }],
+  );
+  assert(
+    weeklyDigest.message.includes("Tendance") &&
+      weeklyDigest.message.includes("Nouvelle sortie") &&
+      weeklyDigest.message.includes("application"),
+    "Newsletter : le digest contient les tendances, les derniers ajouts et les accès site/application",
+  );
 
   assert(
     normalizeMediaContentType("ANIME") === "ANIME" &&

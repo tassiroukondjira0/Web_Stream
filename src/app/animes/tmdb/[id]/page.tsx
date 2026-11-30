@@ -7,6 +7,7 @@ import { WishlistButton } from "@/components/WishlistButton";
 import { ShareButton } from "@/components/ShareButton";
 import { SourcePlayer } from "@/components/SourcePlayer";
 import { UnavailableNotice } from "@/components/UnavailableNotice";
+import { Reviews } from "@/components/Reviews";
 import { SeasonSelector } from "@/components/SeasonSelector";
 import { EpisodeList } from "@/components/EpisodeList";
 import { prisma } from "@/lib/prisma";
@@ -107,6 +108,7 @@ export default async function TmdbAnimePage({ params, searchParams }: TmdbAnimeP
     return (
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         <UnavailableNotice kind="anime" title={title} catalogHref="/animes" />
+        <Reviews mediaSlug={`tmdb-anime-${id}`} />
       </div>
     );
   }
@@ -254,6 +256,7 @@ export default async function TmdbAnimePage({ params, searchParams }: TmdbAnimeP
         Plusieurs sources sont proposées quand elles sont disponibles. La disponibilité et les
         droits de diffusion relèvent des fournisseurs.
       </p>
+      <Reviews mediaSlug={`tmdb-anime-${id}`} />
     </div>
   );
 }

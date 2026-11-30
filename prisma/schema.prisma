@@ -21,30 +21,30 @@ model BuildInfo {
 }
 
 model User {
-  id               String             @id @default(cuid())
-  name             String?
-  email            String             @unique
-  emailVerified    DateTime?
-  image            String?
-  passwordHash     String?
-  country          String?
-  phoneNumber      String?
-  role             Role               @default(USER)
-  pushToken        String?
-  verificationCode String?
+  id                     String             @id @default(cuid())
+  name                   String?
+  email                  String             @unique
+  emailVerified          DateTime?
+  image                  String?
+  passwordHash           String?
+  country                String?
+  phoneNumber            String?
+  role                   Role               @default(USER)
+  pushToken              String?
+  verificationCode       String?
   verificationCodeExpiry DateTime?
-  resetCode        String?
-  resetCodeExpiry  DateTime?
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
-  bookmarks        Bookmark[]
-  notifications    Notification[]
-  pageViews        PageView[]
-  playbackProgress PlaybackProgress[]
-  reviews          Review[]
-  subscriptions    Subscription[]
-  watchHistory     WatchHistory[]
-  wishlist         WishlistItem[]
+  resetCode              String?
+  resetCodeExpiry        DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  bookmarks              Bookmark[]
+  notifications          Notification[]
+  pageViews              PageView[]
+  playbackProgress       PlaybackProgress[]
+  reviews                Review[]
+  subscriptions          Subscription[]
+  watchHistory           WatchHistory[]
+  wishlist               WishlistItem[]
 
   @@map("users")
 }
@@ -360,6 +360,43 @@ model NewsletterSubscriber {
   createdAt DateTime @default(now())
 
   @@map("newsletter_subscribers")
+}
+
+/// Historique des campagnes envoyées par les administrateurs.
+model NotificationBroadcast {
+  id                    String   @id @default(cuid())
+  senderId              String
+  senderName            String
+  senderEmail           String
+  title                 String
+  message               String
+  link                  String?
+  target                String
+  type                  String
+  recipientCount        Int      @default(0)
+  pushCount             Int      @default(0)
+  newsletterSentCount   Int      @default(0)
+  newsletterFailedCount Int      @default(0)
+  createdAt             DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([senderId, createdAt])
+  @@map("notification_broadcasts")
+}
+
+/// Envoi hebdomadaire automatique de la newsletter (une campagne par semaine UTC).
+model NewsletterCampaign {
+  id             String   @id @default(cuid())
+  periodKey      String   @unique
+  title          String
+  recipientCount Int      @default(0)
+  sentCount      Int      @default(0)
+  failedCount    Int      @default(0)
+  status         String   @default("SENDING")
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("newsletter_campaigns")
 }
 
 /// Avis et notes des utilisateurs sur un titre du catalogue.

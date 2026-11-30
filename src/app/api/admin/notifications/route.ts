@@ -1,17 +1,39 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { Prisma } from "@/generated/client";
-import { getCurrentUser, hasAdminAccess } from "@/lib/auth";
+import { getCurrentUserFromRequest, hasAdminAccess } from "@/lib/auth";
+import { sendNewsletterCampaign } from "@/lib/emailjs";
+import { buildNotificationRecipientWhere, type NotificationTarget } from "@/lib/notification-target";
 
-async function requireAdmin() {
-  const user = await getCurrentUser();
+async function requireAdmin(request: Request) {
+  const user = await getCurrentUserFromRequest(request);
   if (!user || !hasAdminAccess(user.role)) return null;
   return user;
 }
 
+export async function GET(request: Request) {
+  try {
+    const admin = await requireAdmin(request);
+    if (!admin) {
+      return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
+    }
+    if (process.env.DATABASE_READY !== "true") {
+      return NextResponse.json({ broadcasts: [] });
+    }
+
+    const broadcasts = await prisma.notificationBroadcast.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return NextResponse.json({ broadcasts });
+  } catch (error) {
+    console.error("admin notification history error:", error);
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+}
+
 export async function POST(request: Request) {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin(request);
     if (!admin) {
       return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
     }
@@ -20,9 +42,10 @@ export async function POST(request: Request) {
     const title = typeof body?.title === "string" ? body.title.trim() : "";
     const message = typeof body?.message === "string" ? body.message.trim() : "";
     const link = typeof body?.link === "string" ? body.link.trim() : null;
-    const target: "ALL" | "SUBSCRIBERS" | "MOBILE_APP" =
+    const target: NotificationTarget =
       body?.target === "SUBSCRIBERS" ? "SUBSCRIBERS"
       : body?.target === "MOBILE_APP" ? "MOBILE_APP"
+      : body?.target === "NEWSLETTER" ? "NEWSLETTER"
       : "ALL";
     const type = body?.type === "ANNONCE" ? "ANNONCE" : "NOUVEAUTE";
 
@@ -30,27 +53,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Titre et message requis" }, { status: 400 });
     }
 
-    let where: Prisma.UserWhereInput = {};
-    if (target === "SUBSCRIBERS") {
-      where = { role: "SUBSCRIBER" };
-    } else if (target === "MOBILE_APP") {
-      // Pour l'appli mobile, on cible uniquement les utilisateurs ayant un pushToken enregistré
-      where = { NOT: [{ pushToken: null }, { pushToken: "" }] } as Prisma.UserWhereInput;
-    } else {
-      // Exclure les administrateurs et super administrateurs des destinataires
-      where = { role: { notIn: ["ADMIN", "SUPER_ADMIN"] } };
-    }
+    const recipientWhere = buildNotificationRecipientWhere(target, admin.id);
+    const users = recipientWhere
+      ? await prisma.user.findMany({
+          where: recipientWhere,
+          select: { id: true, pushToken: true },
+        })
+      : [];
+    const shouldSendNewsletter = target === "NEWSLETTER";
+    const newsletterSubscribers = shouldSendNewsletter
+      ? await prisma.newsletterSubscriber.findMany({ select: { email: true } })
+      : [];
 
-    const users = await prisma.user.findMany({
-      where,
-      select: { id: true, pushToken: true },
-    });
-    if (users.length === 0) {
+    if (users.length === 0 && newsletterSubscribers.length === 0) {
       return NextResponse.json({ error: "Aucun utilisateur ciblé" }, { status: 400 });
     }
 
-    // Créer les notifications in-app (sauf pour MOBILE_APP qui envoie push uniquement)
-    if (target !== "MOBILE_APP") {
+    // Les nouveautés préviennent tous les inscrits à la newsletter, en plus de la cible choisie.
+    if (target !== "MOBILE_APP" && target !== "NEWSLETTER" && users.length > 0) {
       await prisma.notification.createMany({
         data: users.map((u) => ({
           userId: u.id,
@@ -88,14 +108,41 @@ export async function POST(request: Request) {
       }
     }
 
-    const inAppCount = target === "MOBILE_APP" ? 0 : users.length;
+    const newsletterResult = shouldSendNewsletter
+      ? await sendNewsletterCampaign(
+          newsletterSubscribers.map((subscriber) => subscriber.email),
+          { title, message, link },
+        )
+      : { sent: 0, failed: 0 };
+    const inAppCount = target === "MOBILE_APP" || target === "NEWSLETTER" ? 0 : users.length;
+    const broadcast = await prisma.notificationBroadcast.create({
+      data: {
+        senderId: admin.id,
+        senderName: admin.name,
+        senderEmail: admin.email,
+        title,
+        message,
+        link,
+        target,
+        type,
+        recipientCount: users.length,
+        pushCount: tokens.length,
+        newsletterSentCount: newsletterResult.sent,
+        newsletterFailedCount: newsletterResult.failed,
+      },
+    });
+
+    const newsletterSummary = shouldSendNewsletter
+      ? `, ${newsletterResult.sent} email(s) newsletter envoyé(s)${newsletterResult.failed ? `, ${newsletterResult.failed} en échec` : ""}`
+      : "";
     return NextResponse.json({
       success: true,
       count: inAppCount,
       pushSent: tokens.length,
-      message: target === "MOBILE_APP"
-        ? `Push envoyé à ${tokens.length} appareil(s) mobile(s)`
-        : `Notification envoyée à ${users.length} utilisateur(s) (${tokens.length} push)`,
+      newsletterSent: newsletterResult.sent,
+      newsletterFailed: newsletterResult.failed,
+      broadcastId: broadcast.id,
+      message: `${inAppCount} notification(s) in-app, ${tokens.length} push${newsletterSummary}${newsletterResult.error ? `. ${newsletterResult.error}` : ""}`,
     });
   } catch (error) {
     console.error("admin notifications error:", error);

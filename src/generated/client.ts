@@ -146,6 +146,16 @@ export type ProviderSyncRun = Prisma.ProviderSyncRunModel
  */
 export type NewsletterSubscriber = Prisma.NewsletterSubscriberModel
 /**
+ * Model NotificationBroadcast
+ * Historique des campagnes envoyées par les administrateurs.
+ */
+export type NotificationBroadcast = Prisma.NotificationBroadcastModel
+/**
+ * Model NewsletterCampaign
+ * Envoi hebdomadaire automatique de la newsletter (une campagne par semaine UTC).
+ */
+export type NewsletterCampaign = Prisma.NewsletterCampaignModel
+/**
  * Model Review
  * Avis et notes des utilisateurs sur un titre du catalogue.
  */

@@ -5,6 +5,7 @@ import { ChevronLeft, Film, Play, Calendar, Tv } from "lucide-react";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { WishlistButton } from "@/components/WishlistButton";
 import { ShareButton } from "@/components/ShareButton";
+import { Reviews } from "@/components/Reviews";
 import { SourcePlayer } from "@/components/SourcePlayer";
 import { SeasonSelector } from "@/components/SeasonSelector";
 import { EpisodeList } from "@/components/EpisodeList";
@@ -293,6 +294,7 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
         Plusieurs sources sont proposées quand elles sont disponibles. La disponibilité et les
         droits de diffusion relèvent des fournisseurs.
       </p>
+      <Reviews mediaSlug={`frenchmanga-anime-${id}`} />
     </div>
   );
 }

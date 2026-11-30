@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     const average =
       count > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / count : 0;
 
-    const user = await getCurrentUser().catch(() => null);
+    const user = await getCurrentUserFromRequest(request).catch(() => null);
     const currentUserReview = user
       ? reviews.find((r) => r.userId === user.id) ?? null
       : null;
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
+  const user = await getCurrentUserFromRequest(request);
   if (!user) {
     return NextResponse.json({ error: "Vous devez être connecté." }, { status: 401 });
   }
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const user = await getCurrentUser();
+  const user = await getCurrentUserFromRequest(request);
   if (!user) {
     return NextResponse.json({ error: "Vous devez être connecté." }, { status: 401 });
   }

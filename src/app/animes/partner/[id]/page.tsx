@@ -6,6 +6,7 @@ import { SourcePlayer } from "@/components/SourcePlayer";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { WishlistButton } from "@/components/WishlistButton";
 import { ShareButton } from "@/components/ShareButton";
+import { Reviews } from "@/components/Reviews";
 import { SeasonSelector } from "@/components/SeasonSelector";
 import { EpisodeList } from "@/components/EpisodeList";
 import { prisma } from "@/lib/prisma";
@@ -279,6 +280,7 @@ export default async function PartnerAnimePage({
           seriesPoster={posterUrl}
         />
       )}
+      <Reviews mediaSlug={`partner-anime-${id}`} />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Star } from "lucide-react";
+import Link from "next/link";
 
 interface ReviewItem {
   id: string;
@@ -99,7 +100,7 @@ export function Reviews({ mediaSlug }: ReviewsProps) {
   return (
     <section className="mt-10 border-t border-white/10 pt-6">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold text-white">Avis des spectateurs</h2>
+        <h2 className="text-lg font-semibold text-white">Commentaires et avis des spectateurs</h2>
         {count > 0 && (
           <div className="flex items-center gap-1 text-sm text-zinc-300">
             <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
@@ -182,6 +183,15 @@ export function Reviews({ mediaSlug }: ReviewsProps) {
             )}
           </div>
         </form>
+      )}
+
+      {!isLoggedIn && (
+        <div className="mt-6 rounded-xl border border-white/10 bg-zinc-900/40 p-4">
+          <p className="text-sm text-zinc-300">Connectez-vous pour noter ce titre et laisser un commentaire.</p>
+          <Link href="/connexion" className="mt-3 inline-flex rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500">
+            Se connecter
+          </Link>
+        </div>
       )}
     </section>
   );

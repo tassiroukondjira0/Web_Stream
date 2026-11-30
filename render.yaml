@@ -1,0 +1,22 @@
+services:
+  - type: cron
+    name: web-stream-weekly-newsletter
+    runtime: node
+    schedule: "0 9 * * 1"
+    buildCommand: npm ci --include=dev
+    startCommand: npm run newsletter:send
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_READY
+        value: "true"
+      - key: EMAILJS_SERVICE_ID
+        sync: false
+      - key: EMAILJS_PUBLIC_KEY
+        sync: false
+      - key: EMAILJS_SECRET_KEY
+        sync: false
+      - key: EMAILJS_NEWSLETTER_TEMPLATE_ID
+        sync: false
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false

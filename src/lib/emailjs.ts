@@ -103,6 +103,66 @@ export async function sendPasswordResetEmail(to: string, code: string) {
   }
 }
 
+export interface NewsletterEmailContent {
+  title: string;
+  message: string;
+  link: string | null;
+}
+
+export async function sendNewsletterCampaign(
+  recipients: string[],
+  content: NewsletterEmailContent,
+): Promise<{ sent: number; failed: number; error?: string }> {
+  const required = [
+    "EMAILJS_SERVICE_ID",
+    "EMAILJS_PUBLIC_KEY",
+    "EMAILJS_SECRET_KEY",
+    "EMAILJS_NEWSLETTER_TEMPLATE_ID",
+  ];
+  const missing = required.find((key) => !process.env[key]);
+  if (missing) {
+    return {
+      sent: 0,
+      failed: recipients.length,
+      error: `Variable d'environnement ${missing} non configurée.`,
+    };
+  }
+
+  let sent = 0;
+  let failed = 0;
+  const siteUrl = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/+$/, "");
+  const newsletterLink = content.link
+    ? /^https?:\/\//i.test(content.link)
+      ? content.link
+      : `${siteUrl}${content.link.startsWith("/") ? "" : "/"}${content.link}`
+    : "";
+  for (let index = 0; index < recipients.length; index += 10) {
+    const batch = recipients.slice(index, index + 10);
+    const results = await Promise.allSettled(batch.map((email) =>
+      emailjs.send(
+        process.env.EMAILJS_SERVICE_ID!,
+        process.env.EMAILJS_NEWSLETTER_TEMPLATE_ID!,
+        {
+          email,
+          title: content.title,
+          message: content.message,
+          link: newsletterLink,
+          site_url: siteUrl,
+        },
+        {
+          publicKey: process.env.EMAILJS_PUBLIC_KEY!,
+          privateKey: process.env.EMAILJS_SECRET_KEY!,
+        },
+      ),
+    ));
+
+    sent += results.filter((result) => result.status === "fulfilled").length;
+    failed += results.filter((result) => result.status === "rejected").length;
+  }
+
+  return { sent, failed };
+}
+
 /**
  * Génère un code aléatoire à 6 chiffres de manière cryptographiquement sûre.
  */

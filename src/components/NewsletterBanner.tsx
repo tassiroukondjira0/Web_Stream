@@ -45,10 +45,10 @@ export function NewsletterBanner() {
       <div className="max-w-xl">
         <h3 className="text-lg font-bold text-white flex items-center gap-2">
           <Mail className="h-5 w-5 text-violet-500" />
-          Restez informé des sorties et nouveaux films
+          Restez informé des nouveautés
         </h3>
         <p className="mt-1 text-xs text-zinc-400">
-          Recevez une fois par mois la sélection éditoriale des nouvelles œuvres autorisées sur la plateforme.
+          Recevez les nouveautés du site et de l&apos;application, les tendances et les dernières sorties de films, séries et animés.
         </p>
 
         {status === "success" ? (
@@ -84,7 +84,7 @@ export function NewsletterBanner() {
                 className="mt-0.5 rounded border-white/20 text-violet-600 focus:ring-0"
               />
               <span>
-                J&apos;accepte de recevoir la newsletter mensuelle. Vous pouvez vous désinscrire à tout moment via le lien en bas de chaque e-mail.
+                J&apos;accepte de recevoir les actualités et nouveautés par e-mail.
               </span>
             </label>
 
