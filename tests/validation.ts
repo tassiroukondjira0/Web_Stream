@@ -9,6 +9,7 @@ import { EXT_DOC_PREFIX, isExternalEmbedHost, originalEmbedUrl } from "../src/li
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
 import {
   providerSources,
+  selectProviderFallbackSource,
   selectPlayerSource,
   vidzySources,
   VIDZY_HOST,
@@ -174,6 +175,20 @@ async function runValidationTests() {
   assert(
     selectPlayerSource([partnerSource, vidzySource], VIDZY_HOST, "vf")?.host === VIDZY_HOST,
     "Playback : le lecteur explicitement demandé reste sélectionné",
+  );
+  const providerVidzySource = { ...vidzySource, host: "ext:fstreamtv:vidzy", label: "vidzy.org" };
+  const kokoflixSource = { ...partnerSource, host: "ext:fstreamtv:kokoflix", label: "Kokoflix" };
+  assert(
+    selectPlayerSource([providerVidzySource, kokoflixSource], null, "vf")?.host === kokoflixSource.host,
+    "Playback : les alternatives fournisseur passent avant un embed Vidzy défaillant",
+  );
+  assert(
+    selectPlayerSource([providerVidzySource, kokoflixSource], providerVidzySource.host, "vf")?.host === providerVidzySource.host,
+    "Playback : le choix manuel d'un embed Vidzy reste sélectionné",
+  );
+  assert(
+    selectProviderFallbackSource([providerVidzySource, kokoflixSource], providerVidzySource.host, "vf")?.host === kokoflixSource.host,
+    "Playback : une erreur Vidzy bascule sur une alternative de même langue",
   );
 
   // TEST 0 : Tous les embeds déclarés par un partenaire sont exposés, sans URL fabriquée.

@@ -49,20 +49,40 @@ export function selectPlayerSource(
         (source) => source.host === requestedHost && source.lang.toLowerCase() === language,
       ) ?? sources.find((source) => source.host === requestedHost)
     : undefined;
+  const preferredProviderSource = sources.find(
+    (source) =>
+      source.host.startsWith("ext:") &&
+      !/vidzy/i.test(`${source.host} ${source.label}`) &&
+      source.lang.toLowerCase() === language,
+  );
+  const providerSource = sources.find(
+    (source) => source.host.startsWith("ext:") && source.lang.toLowerCase() === language,
+  );
 
   return (
     selectedByRequest ??
     (!requestedHost
-      ? sources.find(
-          (source) =>
-            source.host.startsWith("ext:") && source.lang.toLowerCase() === language,
-        ) ??
+      ? preferredProviderSource ??
+        providerSource ??
         sources.find(
           (source) => source.host === VIDZY_HOST && source.lang.toLowerCase() === language,
         ) ?? sources.find((source) => source.host === VIDZY_HOST)
       : undefined) ??
     sources.find((source) => source.lang.toLowerCase() === language) ??
     sources[0]
+  );
+}
+
+export function selectProviderFallbackSource(
+  sources: PlayerSource[],
+  activeHost: string,
+  language: string,
+): PlayerSource | undefined {
+  return sources.find(
+    (source) =>
+      source.host !== activeHost &&
+      !/vidzy/i.test(`${source.host} ${source.label}`) &&
+      source.lang.toLowerCase() === language,
   );
 }
 

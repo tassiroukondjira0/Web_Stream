@@ -5,6 +5,7 @@
  *  - remonte `timeupdate` / `play` / `pause` / `ended` pour la sauvegarde de
  *    progression et la détection de blocage (une pause manuelle n'est pas un
  *    blocage) ;
+ *  - remonte les erreurs vidéo afin que la page puisse essayer une autre source ;
  *  - reçoit `seek` / `play` du parent. Les demandes `seek` sont mises en
  *    attente tant que le `<video>` n'a pas ses métadonnées, puis appliquées
  *    automatiquement (`loadedmetadata`/`durationchange`).
@@ -57,6 +58,15 @@ document.addEventListener("ended",function(e){
   if(!v||v.tagName!=="VIDEO")return;
   post({action:"videoEnded",currentTime:v.currentTime,duration:isFinite(v.duration)?v.duration:0});
 },true);
+document.addEventListener("error",function(e){
+  if(e.target&&e.target.tagName==="VIDEO")post({action:"videoError"});
+},true);
+window.addEventListener("error",function(e){
+  var filename=String(e.filename||""),message=String(e.message||"");
+  if((filename.indexOf("video.min.js")>=0||filename.indexOf("video.js")>=0)&&message.indexOf("segments")>=0){
+    post({action:"videoError"});
+  }
+});
 window.addEventListener("message",function(ev){
   var d=ev.data;
   if(!d||typeof d!=="object")return;

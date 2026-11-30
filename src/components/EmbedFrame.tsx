@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2, RotateCw } from "lucide-react";
 
@@ -13,10 +14,10 @@ import { AlertTriangle, Loader2, RotateCw } from "lucide-react";
  * recharger notre page ni perdre la sélection langue/épisode.
  *
  * Le script injecté dans l'iframe (`PLAYER_BRIDGE_SCRIPT`) poste
- * `{action:'timeupdate'|'play'|'pause'|'videoEnded'}` au parent. Une pause
- * manuelle n'est PAS un blocage : le watchdog est suspendu tant que la vidéo
- * est en pause. Un silence prolongé pendant la lecture signale un blocage et
- * déclenche une reprise automatique.
+ * `{action:'timeupdate'|'play'|'pause'|'videoEnded'|'videoError'}` au parent.
+ * Une pause manuelle n'est PAS un blocage : le watchdog est suspendu tant que
+ * la vidéo est en pause. Un silence prolongé pendant la lecture signale un
+ * blocage et déclenche une reprise automatique.
  *
  * La position de lecture est sauvegardée (localStorage + `/api/history`) et
  * renvoyée à l'iframe via `postMessage({action:'seek'})` pour reprendre là où
@@ -77,6 +78,7 @@ function writeLocal(key: string, progress: SavedProgress): void {
 
 export function EmbedFrame({
   src,
+  fallbackHref,
   title,
   nextHref,
   nextEpisode,
@@ -86,6 +88,7 @@ export function EmbedFrame({
   episode,
 }: {
   src: string;
+  fallbackHref?: string | null;
   title: string;
   nextHref?: string | null;
   nextEpisode?: number | null;
@@ -95,6 +98,7 @@ export function EmbedFrame({
   season?: number | null;
   episode?: number | null;
 }) {
+  const router = useRouter();
   const [nonce, setNonce] = useState(0);
   const [showReloadPrompt, setShowReloadPrompt] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
@@ -111,6 +115,7 @@ export function EmbedFrame({
   const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seekTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const fallbackAttemptedRef = useRef(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const isProxiedEmbed = src.startsWith("/api/embed?src=");
@@ -136,6 +141,10 @@ export function EmbedFrame({
     setShowReloadPrompt(false);
     setIsRecovering(false);
   }
+
+  useEffect(() => {
+    fallbackAttemptedRef.current = false;
+  }, [src]);
 
   const resetInactivityTimer = useCallback(() => {
     if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
@@ -394,11 +403,18 @@ export function EmbedFrame({
         }
         saveProgress({ force: true, completed: true });
         setShowReloadPrompt(false);
+      } else if (data.action === "videoError") {
+        if (fallbackHref && !fallbackAttemptedRef.current) {
+          fallbackAttemptedRef.current = true;
+          router.replace(fallbackHref, { scroll: false });
+        } else {
+          setShowReloadPrompt(true);
+        }
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [handlePause, handlePlay, resetInactivityTimer, saveProgress]);
+  }, [fallbackHref, handlePause, handlePlay, resetInactivityTimer, router, saveProgress]);
 
   // Détection de stall : jamais pendant une pause manuelle.
   useEffect(() => {
