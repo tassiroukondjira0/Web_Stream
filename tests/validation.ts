@@ -7,7 +7,12 @@ import { hashPassword, verifyPassword, signSessionToken, verifySessionToken } fr
 import { getAllMedias } from "../src/lib/catalog";
 import { EXT_DOC_PREFIX, isExternalEmbedHost, originalEmbedUrl } from "../src/lib/embed-ext";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
-import { providerSources, vidzySources } from "../src/lib/player-sources";
+import {
+  providerSources,
+  selectPlayerSource,
+  vidzySources,
+  VIDZY_HOST,
+} from "../src/lib/player-sources";
 import { providerSlugHref } from "../src/lib/provider-catalog";
 import {
   isEpisodicContentType,
@@ -105,6 +110,26 @@ async function runValidationTests() {
   assert(
     unknownEpisodeSources.length === 0,
     "Playback : les flux sans numéro d'épisode ne sont pas renommés épisode 1",
+  );
+
+  const vidzySource = {
+    host: VIDZY_HOST,
+    label: "Vidzy",
+    lang: "vf",
+    season: 1,
+    episode: 1,
+    url: "/api/embed?src=https%3A%2F%2Fvidzy.org%2Fmovie%2F123%2Fvf",
+  };
+  const [partnerSource] = providerSources([
+    { lang: "vf", episode: 1, host: "uqload", url: "https://uqload.to/embed/movie" },
+  ]);
+  assert(
+    selectPlayerSource([vidzySource, partnerSource], null, "vf")?.host === partnerSource.host,
+    "Playback : une source partenaire disponible est sélectionnée avant Vidzy par défaut",
+  );
+  assert(
+    selectPlayerSource([partnerSource, vidzySource], VIDZY_HOST, "vf")?.host === VIDZY_HOST,
+    "Playback : le lecteur explicitement demandé reste sélectionné",
   );
 
   // TEST 0 : Tous les embeds déclarés par un partenaire sont exposés, sans URL fabriquée.

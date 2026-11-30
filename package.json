@@ -61,6 +61,9 @@
     "typescript": "^5",
     "typescript-eslint": "^8.72.1"
   },
+  "overrides": {
+    "effect": "3.22.2"
+  },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },

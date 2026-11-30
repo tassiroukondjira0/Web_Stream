@@ -1,4 +1,8 @@
-import { VIDZY_HOST, type PlayerSelection, type PlayerSource } from "@/lib/player-sources";
+import {
+  selectPlayerSource,
+  type PlayerSelection,
+  type PlayerSource,
+} from "@/lib/player-sources";
 import { EmbedFrame } from "@/components/EmbedFrame";
 import { SourceSelect } from "@/components/SourceSelect";
 import { AdBanner } from "@/components/AdBanner";
@@ -99,20 +103,7 @@ export function SourcePlayer({ sources, hrefFor, selection, title, mediaSlug }: 
     episodeSourcesForLang.length > 0 ? episodeSourcesForLang : episodeAllSources;
 
   // 4. Résolution de la source active
-  const selectedByRequest = selection.host
-    ? episodeSources.find(
-        (s) => s.host === selection.host && s.lang.toLowerCase() === lang,
-      ) ?? episodeSources.find((s) => s.host === selection.host)
-    : undefined;
-
-  const selected =
-    selectedByRequest ??
-    (!selection.host
-      ? episodeSources.find((s) => s.host === VIDZY_HOST && s.lang.toLowerCase() === lang) ??
-        episodeSources.find((s) => s.host === VIDZY_HOST)
-      : undefined) ??
-    episodeSources.find((s) => s.lang.toLowerCase() === lang) ??
-    episodeSources[0];
+  const selected = selectPlayerSource(episodeSources, selection.host, lang);
 
   const isMovie = seasons.length <= 1 && episodes.length <= 1;
 

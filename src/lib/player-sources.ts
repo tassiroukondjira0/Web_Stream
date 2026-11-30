@@ -38,6 +38,34 @@ export interface PlayerSelection {
   episode?: number | null;
 }
 
+/** Choisit la source demandée, ou une source partenaire avant Vidzy par défaut. */
+export function selectPlayerSource(
+  sources: PlayerSource[],
+  requestedHost: string | null | undefined,
+  language: string,
+): PlayerSource | undefined {
+  const selectedByRequest = requestedHost
+    ? sources.find(
+        (source) => source.host === requestedHost && source.lang.toLowerCase() === language,
+      ) ?? sources.find((source) => source.host === requestedHost)
+    : undefined;
+
+  return (
+    selectedByRequest ??
+    (!requestedHost
+      ? sources.find(
+          (source) =>
+            source.host.startsWith("ext:") && source.lang.toLowerCase() === language,
+        ) ??
+        sources.find(
+          (source) => source.host === VIDZY_HOST && source.lang.toLowerCase() === language,
+        ) ?? sources.find((source) => source.host === VIDZY_HOST)
+      : undefined) ??
+    sources.find((source) => source.lang.toLowerCase() === language) ??
+    sources[0]
+  );
+}
+
 /** Libellé lisible d'un hébergeur : son slug partenaire capitalisé, sinon son domaine. */
 function hostLabel(host: string, url: string): string {
   const hostname = (() => {
