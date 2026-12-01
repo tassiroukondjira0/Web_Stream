@@ -79,7 +79,7 @@ git push origin main
 | `DATABASE_READY` | `true` | Active PostgreSQL. Sinon le catalogue local reste vide |
 | `NEXTAUTH_SECRET` | `openssl rand -base64 32` | Signature des sessions. **Aucun repli** |
 | `NEXT_PUBLIC_APP_NAME` | `CinéMax` | Nom affiché |
-| `NEXT_PUBLIC_APP_URL` | *(optionnel)* | Voir encadré ci-dessous |
+| `NEXT_PUBLIC_APP_URL` | `https://cinemax-stream.site` | URL canonique du site; surcharge facultative |
 | `TMDB_API_TOKEN` | Token v4 | Affiches et métadonnées |
 
 #### Automatiser l'envoi (recommandé)
@@ -105,16 +105,19 @@ Sont **volontairement exclus** : `NEON_API_KEY`, `NEON_BRANCH`,
 `DATABASE_URL_UNPOOLED` et `NEXTAUTH_URL` — le projet n'utilise plus l'API
 Neon (voir la section « Aucune API propriétaire de fournisseur » du README).
 
-#### `NEXT_PUBLIC_APP_URL` peut rester vide
+#### URL publique et domaine personnalisé
 
 `src/lib/env.ts` résout l'URL publique dans cet ordre :
 
 1. `NEXT_PUBLIC_APP_URL` — contrôle explicite (domaine personnalisé)
-2. `VERCEL_PROJECT_PRODUCTION_URL` — injecté par Vercel, **domaine stable**
-3. `http://localhost:3000` — développement
+2. `https://cinemax-stream.site` — domaine canonique par défaut en production
+3. `VERCEL_PROJECT_PRODUCTION_URL` ou `RENDER_EXTERNAL_URL` — hôte de plateforme hors production
+4. `http://localhost:3000` — développement local
 
-Vous n'avez donc rien à renseigner au premier déploiement. Renseignez-la
-uniquement si vous attachez un domaine personnalisé.
+Le site reste ainsi sur son domaine public dans les URL canoniques, Open Graph
+et le sitemap même si l'hébergeur fournit une URL technique `onrender.com`.
+Définissez `NEXT_PUBLIC_APP_URL` dans l'environnement de déploiement si vous
+souhaitez utiliser un autre domaine.
 
 > `VERCEL_URL` n'est volontairement **pas** utilisé : c'est l'URL du déploiement
 > courant, suffixée d'un hash unique. S'en servirait produirait des URL

@@ -6,13 +6,16 @@
  *
  * Ordre de résolution :
  *   1. NEXT_PUBLIC_APP_URL          → contrôle explicite (domaine personnalisé)
- *   2. VERCEL_PROJECT_PRODUCTION_URL → injecté par Vercel, domaine stable
- *   3. http://localhost:3000        → développement uniquement
+ *   2. https://cinemax-stream.site  → domaine canonique en production
+ *   3. VERCEL_PROJECT_PRODUCTION_URL / RENDER_EXTERNAL_URL → hôte de plateforme
+ *   4. http://localhost:3000        → développement uniquement
  *
  * ⚠️ VERCEL_URL n'est volontairement PAS utilisé : c'est l'URL du déploiement
  * courant, suffixée d'un hash unique. S'en servirait à générer des URL
  * canoniques différentes pour un même contenu (duplicate content).
  */
+
+const DEFAULT_PRODUCTION_APP_URL = "https://cinemax-stream.site";
 
 function firstNonEmpty(...values: Array<string | undefined>): string | undefined {
   for (const value of values) {
@@ -35,6 +38,10 @@ export function getAppUrl(): string {
     return url.origin;
   }
 
+  if (process.env.NODE_ENV === "production") {
+    return DEFAULT_PRODUCTION_APP_URL;
+  }
+
   const vercelProd = firstNonEmpty(process.env.VERCEL_PROJECT_PRODUCTION_URL);
 
   if (vercelProd) {
@@ -45,10 +52,6 @@ export function getAppUrl(): string {
   if (renderUrl) {
     const url = new URL(renderUrl);
     if (url.protocol === "https:" && !url.username && !url.password) return url.origin;
-  }
-
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("NEXT_PUBLIC_APP_URL (ou RENDER_EXTERNAL_URL) doit définir l'URL publique de production.");
   }
 
   return "http://localhost:3000";

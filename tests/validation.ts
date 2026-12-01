@@ -25,6 +25,7 @@ import { shouldResolveTmdbSources } from "../src/lib/media-sources-routing";
 import { parseMovieEmbeds } from "../src/modules/providers/partner/partner.client";
 import { buildNotificationRecipientWhere } from "../src/lib/notification-target";
 import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsletter-digest";
+import { getAppUrl } from "../src/lib/env";
 
 /** Slugs des anciens contenus de démonstration (désormais supprimés). */
 const DEMO_SLUGS = ["sintel", "tears-of-steel", "cosmos-laundromat", "chroniques-pionnieres"];
@@ -44,6 +45,35 @@ async function runValidationTests() {
     } else {
       console.error(`❌ [ÉCHEC]  ${testName}`);
       failed++;
+    }
+  }
+
+  const previousEnvironment = {
+    NODE_ENV: process.env.NODE_ENV,
+    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    RENDER_EXTERNAL_URL: process.env.RENDER_EXTERNAL_URL,
+  };
+  const mutableEnvironment = process.env as Record<string, string | undefined>;
+  try {
+    mutableEnvironment.NODE_ENV = "production";
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "web-stream-mncx.onrender.com";
+    process.env.RENDER_EXTERNAL_URL = "https://web-stream-mncx.onrender.com";
+    assert(
+      getAppUrl() === "https://cinemax-stream.site",
+      "URL publique : le domaine CinéMax reste canonique en production malgré l'hôte Render",
+    );
+
+    process.env.NEXT_PUBLIC_APP_URL = "https://custom.example";
+    assert(
+      getAppUrl() === "https://custom.example",
+      "URL publique : NEXT_PUBLIC_APP_URL surcharge le domaine canonique par défaut",
+    );
+  } finally {
+    for (const [key, value] of Object.entries(previousEnvironment)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
   }
 
