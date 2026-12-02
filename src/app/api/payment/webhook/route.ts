@@ -1,6 +1,12 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { activatePremium, confirmInvoice, getPaydunyaHash, PREMIUM_PLANS, isPremiumPlan } from "@/lib/payments";
+import {
+  activatePremium,
+  confirmInvoice,
+  getPaydunyaHash,
+  getPremiumPlanAmount,
+  isPremiumPlan,
+} from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { readRequestBodyLimited } from "@/lib/request-body";
 
@@ -106,8 +112,9 @@ export async function POST(request: Request) {
     }
     const userId = payment.userId;
     const planCandidate = payment.plan;
-    const expectedAmount = PREMIUM_PLANS[payment.plan].amount;
+    const expectedAmount = getPremiumPlanAmount(payment.plan, payment.createdAt);
     if (
+      expectedAmount === null ||
       confirmed.token !== token ||
       confirmed.amount == null ||
       payment.amount !== expectedAmount ||

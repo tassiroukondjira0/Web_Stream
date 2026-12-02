@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       eventRef: (resource.id as string | undefined) || orderId,
       eventType: "PAYMENT.CAPTURE.COMPLETED",
       userId: payment.userId,
-      plan: payment.plan as "MONTHLY" | "YEARLY",
+      plan: payment.plan,
       amount,
       currency,
       provider: "PAYPAL",

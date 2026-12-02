@@ -5,6 +5,7 @@ import { getAppUrl } from "@/lib/env";
 import {
   createPremiumInvoice,
   getPaymentCurrency,
+  getPremiumPlanAmount,
   isPremiumPlan,
   PAYMENT_CHANNELS_BY_COUNTRY,
   PREMIUM_PLANS,
@@ -41,7 +42,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Pays non supporté pour le paiement." }, { status: 400 });
     }
 
-    const { amount, label } = PREMIUM_PLANS[plan];
+    const amount = getPremiumPlanAmount(plan);
+    if (amount === null) {
+      return NextResponse.json({ error: "Cette formule est disponible uniquement pendant la promotion." }, { status: 400 });
+    }
+    const { label } = PREMIUM_PLANS[plan];
     // PayDunya détermine la devise par la configuration marchande et ne
     // documente pas de devise par facture. Ne pas déduire la devise du pays
     // envoyé par le navigateur : enregistrer celle du compte marchand.

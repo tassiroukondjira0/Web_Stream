@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { ShieldCheck, Flame, Clapperboard, Globe } from "lucide-react";
 import { NewsletterBanner } from "@/components/NewsletterBanner";
+import { PromotionCountdown } from "@/components/PromotionCountdown";
 import { HeroSection } from "@/components/HeroSection";
 import { GenreChips } from "@/components/GenreChips";
 import { PlatformSections } from "@/components/PlatformSection";
@@ -43,6 +44,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="flex flex-col gap-12 overflow-x-hidden pb-16">
+      <PromotionCountdown />
+
       {/* Hero section immersive — style streamix */}
       <HeroSection />
 

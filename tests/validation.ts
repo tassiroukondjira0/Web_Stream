@@ -26,6 +26,12 @@ import { parseMovieEmbeds } from "../src/modules/providers/partner/partner.clien
 import { buildNotificationRecipientWhere } from "../src/lib/notification-target";
 import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsletter-digest";
 import { getAppUrl } from "../src/lib/env";
+import {
+  calculatePremiumPromotionalAmount,
+  isPremiumPromotionActive,
+  PREMIUM_PROMOTION_END_AT,
+  PREMIUM_PROMOTION_START_AT,
+} from "../src/lib/premium-promotion";
 
 /** Slugs des anciens contenus de démonstration (désormais supprimés). */
 const DEMO_SLUGS = ["sintel", "tears-of-steel", "cosmos-laundromat", "chroniques-pionnieres"];
@@ -47,6 +53,30 @@ async function runValidationTests() {
       failed++;
     }
   }
+
+  const promotionStart = Date.parse(PREMIUM_PROMOTION_START_AT);
+  const promotionEnd = Date.parse(PREMIUM_PROMOTION_END_AT);
+  assert(
+    !isPremiumPromotionActive(promotionStart - 1) &&
+      isPremiumPromotionActive(promotionStart) &&
+      isPremiumPromotionActive(promotionEnd - 1) &&
+      !isPremiumPromotionActive(promotionEnd),
+    "Promotion Premium : active à la date de début UTC et expirée à la fin exclusive du 2 janvier",
+  );
+  assert(
+    calculatePremiumPromotionalAmount(1500, "MONTHLY", promotionStart) === 1275 &&
+      calculatePremiumPromotionalAmount(4500, "THREE_MONTHS", promotionStart) === 3600 &&
+      calculatePremiumPromotionalAmount(9000, "SIX_MONTHS", promotionStart) === 6030 &&
+      calculatePremiumPromotionalAmount(13500, "NINE_MONTHS", promotionStart) === 7425 &&
+      calculatePremiumPromotionalAmount(15000, "YEARLY", promotionStart) === 8250,
+    "Promotion Premium : 1, 3, 6, 9 et 12 mois appliquent respectivement 15 %, 20 %, 33 % et 45 %",
+  );
+  assert(
+    calculatePremiumPromotionalAmount(4500, "THREE_MONTHS", promotionStart - 1) === null &&
+      calculatePremiumPromotionalAmount(4500, "THREE_MONTHS", promotionEnd) === null &&
+      calculatePremiumPromotionalAmount(4500, "UNKNOWN", promotionStart) === null,
+    "Promotion Premium : aucun tarif promotionnel hors période ou pour un plan inconnu",
+  );
 
   const previousEnvironment = {
     NODE_ENV: process.env.NODE_ENV,

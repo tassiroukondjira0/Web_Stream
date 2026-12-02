@@ -6,7 +6,7 @@ import {
   sessionCookieOptions,
   signSessionToken,
 } from "@/lib/auth";
-import { activatePremium, confirmInvoice, isPremiumPlan, PREMIUM_PLANS } from "@/lib/payments";
+import { activatePremium, confirmInvoice, getPremiumPlanAmount, isPremiumPlan } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -87,10 +87,12 @@ export async function GET(request: Request) {
       );
     }
 
+    const expectedAmount = getPremiumPlanAmount(payment.plan, payment.createdAt);
     if (
+      expectedAmount === null ||
       confirmed.token !== payment.providerRef ||
       confirmed.amount == null ||
-      payment.amount !== PREMIUM_PLANS[payment.plan].amount ||
+      payment.amount !== expectedAmount ||
       confirmed.amount !== payment.amount ||
       confirmed.currency.toUpperCase() !== payment.currency.toUpperCase()
     ) {

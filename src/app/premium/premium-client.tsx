@@ -13,6 +13,11 @@ import {
   Phone,
   MapPin,
 } from "lucide-react";
+import {
+  calculatePremiumPromotionalAmount,
+  isPremiumPromotionActive,
+  type PremiumPromotionPlan,
+} from "@/lib/premium-promotion";
 
 interface PremiumClientProps {
   user: { name: string; email: string; role: "USER" | "SUBSCRIBER" | "ADMIN" | "SUPER_ADMIN" } | null;
@@ -27,7 +32,14 @@ interface Country {
 
 interface PaymentConfigResponse {
   countries: Country[];
+  promotion?: {
+    startsAt: string;
+    endsAt: string;
+    offers: { plan: PremiumPromotionPlan; months: number; discountPercent: number }[];
+  };
 }
+
+type PlanCode = "MONTHLY" | "YEARLY" | PremiumPromotionPlan;
 
 const COUNTRY_PRICES: Record<string, { monthly: string; yearly: string; currency: string }> = {
   MA: { monthly: "3,50", yearly: "35", currency: "€" },
@@ -38,6 +50,12 @@ const DEFAULT_PRICES = { monthly: "1 500", yearly: "15 000", currency: "FCFA" };
 function getPrices(country: string | null) {
   if (!country) return DEFAULT_PRICES;
   return COUNTRY_PRICES[country] ?? DEFAULT_PRICES;
+}
+
+function formatPromotionPrice(amount: number, currency: string) {
+  return currency === "€"
+    ? (amount / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : amount.toLocaleString("fr-FR", { maximumFractionDigits: 0 });
 }
 
 const PERKS = [
@@ -51,12 +69,18 @@ const PERKS = [
 
 export default function PremiumClient({ user, isPremium }: PremiumClientProps) {
   const router = useRouter();
-  const [loadingPlan, setLoadingPlan] = useState<"MONTHLY" | "YEARLY" | null>(null);
+  const [loadingPlan, setLoadingPlan] = useState<PlanCode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [config, setConfig] = useState<PaymentConfigResponse | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     fetch("/api/payment/config")
@@ -74,6 +98,10 @@ export default function PremiumClient({ user, isPremium }: PremiumClientProps) {
   const availableMethods = config?.countries.find((c) => c.code === selectedCountry)?.methods ?? [];
 
   const canSubscribe = Boolean(selectedCountry && selectedPaymentMethod);
+  const promotionActive = Boolean(
+    config?.promotion &&
+      isPremiumPromotionActive(now, config.promotion.startsAt, config.promotion.endsAt),
+  );
 
   // Persiste le pays choisi sur le profil utilisateur (appel serveur, côté client).
   useEffect(() => {
@@ -92,7 +120,7 @@ export default function PremiumClient({ user, isPremium }: PremiumClientProps) {
     })();
   }, [user, selectedCountry]);
 
-  const subscribe = async (plan: "MONTHLY" | "YEARLY") => {
+  const subscribe = async (plan: PlanCode) => {
     setError(null);
 
     if (!user) {
@@ -263,7 +291,8 @@ export default function PremiumClient({ user, isPremium }: PremiumClientProps) {
           )}
 
           <div className="mt-12">
-            <div className="grid grid-cols-1 gap-8 max-w-4xl mx-auto">
+            {!promotionActive ? (
+            <div className="grid grid-cols-1 gap-8 max-w-4xl mx-auto sm:grid-cols-2">
               <div className="relative flex flex-col justify-between rounded-3xl border border-white/10 bg-zinc-900/60 p-8 shadow-lg">
                 <div className="absolute -top-3.5 left-6 rounded-full bg-zinc-800 px-3 py-1 text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
                   Mensuel
@@ -357,6 +386,54 @@ export default function PremiumClient({ user, isPremium }: PremiumClientProps) {
                 </div>
               </div>
             </div>
+            ) : null}
+            {promotionActive && config?.promotion?.offers.length ? (
+              <div className="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {config.promotion.offers.map((offer) => {
+                  const prices = getPrices(selectedCountry);
+                  const unitMultiplier = prices.currency === "€" ? 100 : 1;
+                  const regularUnitPrice = offer.plan === "YEARLY" ? prices.yearly : prices.monthly;
+                  const regularUnitAmount = Number(regularUnitPrice.replace(/\s/g, "").replace(",", "."));
+                  const regularAmount = Math.round(
+                    regularUnitAmount * unitMultiplier * (offer.plan === "YEARLY" ? 1 : offer.months),
+                  );
+                  const promotionalAmount = calculatePremiumPromotionalAmount(regularAmount, offer.plan, now);
+                  if (promotionalAmount === null) return null;
+
+                  return (
+                    <div
+                      key={offer.plan}
+                      className="relative flex flex-col justify-between rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-950/40 to-zinc-900/80 p-6 shadow-lg shadow-amber-950/20"
+                    >
+                      <div>
+                        <div className="mb-4 inline-flex rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300">
+                          -{offer.discountPercent}%
+                        </div>
+                        <h3 className="text-lg font-bold text-white">Pass Premium {offer.months} mois</h3>
+                        <p className="mt-1 text-xs text-zinc-400">Offre valable du 10 décembre 2026 au 2 janvier 2027</p>
+                        <div className="mt-5">
+                          <p className="text-sm text-zinc-500 line-through">
+                            {formatPromotionPrice(regularAmount, prices.currency)} {prices.currency}
+                          </p>
+                          <p className="mt-1 text-3xl font-black text-amber-300">
+                            {formatPromotionPrice(promotionalAmount, prices.currency)} {prices.currency}
+                          </p>
+                          <p className="text-xs text-zinc-400">pour {offer.months} mois</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => subscribe(offer.plan)}
+                        disabled={loadingPlan !== null || isPremium || !canSubscribe}
+                        className="mt-6 w-full rounded-xl bg-amber-400 py-3 text-sm font-bold text-zinc-950 transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {loadingPlan === offer.plan ? "Redirection…" : `Choisir ${offer.months} mois`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
         </>
       )}

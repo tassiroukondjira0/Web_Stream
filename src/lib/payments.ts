@@ -1,6 +1,10 @@
 import crypto from "crypto";
 import { PaymentStatus, Prisma, Role, SubscriptionPlan, SubscriptionStatus } from "@/generated/client";
 import { prisma } from "@/lib/prisma";
+import {
+  calculatePremiumPromotionalAmount,
+  type PremiumPromotionPlan,
+} from "@/lib/premium-promotion";
 
 /**
  * Paiements du Pass Premium via PayDunya (agrégateur : carte bancaire
@@ -14,7 +18,7 @@ import { prisma } from "@/lib/prisma";
  * API v1 HTTP/JSON : https://developers.paydunya.com/doc/EN/http_json
  */
 
-export type PremiumPlan = "MONTHLY" | "YEARLY";
+export type PremiumPlan = PremiumPromotionPlan;
 
 /** Code pays ISO 3166-1 alpha-2 supportés pour le filtrage des moyens de paiement. */
 export type CountryCode = "SN" | "CI" | "CM" | "NE" | "ML" | "BF" | "TG" | "BJ" | "GN" | "CG" | "GA" | "MA" | "FR";
@@ -26,7 +30,22 @@ export type PaymentMethod = "CARD" | "WAVE" | "ORANGE_MONEY" | "FREE_MONEY" | "M
 export const PREMIUM_PLANS: Record<PremiumPlan, { amount: number; label: string; months: number }> = {
   MONTHLY: { amount: 1500, label: "Abonnement Mensuel", months: 1 },
   YEARLY: { amount: 15000, label: "Abonnement Annuel", months: 12 },
+  THREE_MONTHS: { amount: 4500, label: "Abonnement 3 mois", months: 3 },
+  SIX_MONTHS: { amount: 9000, label: "Abonnement 6 mois", months: 6 },
+  NINE_MONTHS: { amount: 13500, label: "Abonnement 9 mois", months: 9 },
 };
+
+export function getPremiumPlanAmount(
+  plan: PremiumPlan,
+  at: Date | number = Date.now(),
+  baseAmount = PREMIUM_PLANS[plan].amount,
+): number | null {
+  if (!Number.isFinite(baseAmount) || baseAmount < 0) return null;
+
+  const promotionalAmount = calculatePremiumPromotionalAmount(baseAmount, plan, at);
+  if (promotionalAmount !== null) return promotionalAmount;
+  return plan === "MONTHLY" || plan === "YEARLY" ? baseAmount : null;
+}
 
 /**
  * Canaux PayDunya par pays.
@@ -204,7 +223,7 @@ export function getCurrencyForCountry(country: CountryCode): string {
 }
 
 export function isPremiumPlan(value: unknown): value is PremiumPlan {
-  return value === "MONTHLY" || value === "YEARLY";
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(PREMIUM_PLANS, value);
 }
 
 const PAYDUNYA_TEST_BASE = "https://app.paydunya.com/sandbox-api/v1";
@@ -466,7 +485,6 @@ export async function activatePremium(input: ActivationInput): Promise<Activatio
       existingPayment.provider !== provider ||
       existingPayment.userId !== userId ||
       existingPayment.plan !== plan ||
-      existingPayment.amount !== PREMIUM_PLANS[plan].amount ||
       amount !== existingPayment.amount ||
       currency !== existingPayment.currency.toUpperCase()
     ) {

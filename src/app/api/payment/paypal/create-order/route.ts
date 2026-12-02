@@ -2,13 +2,19 @@ import { NextResponse } from "next/server";
 import { PaymentStatus } from "@/generated/client";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppUrl } from "@/lib/env";
-import { isPremiumPlan, type CountryCode } from "@/lib/payments";
+import {
+  getPremiumPlanAmount,
+  isPremiumPlan,
+  PREMIUM_PLANS,
+  type CountryCode,
+  type PremiumPlan,
+} from "@/lib/payments";
 import { createPayPalOrder } from "@/lib/paypal";
 import { prisma } from "@/lib/prisma";
 
-const PAYPAL_AMOUNTS: Record<string, { MONTHLY: number; YEARLY: number; currency: string }> = {
-  MA: { MONTHLY: 350, YEARLY: 3500, currency: "EUR" },
-  FR: { MONTHLY: 350, YEARLY: 3500, currency: "EUR" },
+const PAYPAL_AMOUNTS: Record<string, Record<PremiumPlan, number> & { currency: string }> = {
+  MA: { MONTHLY: 350, YEARLY: 3500, THREE_MONTHS: 1050, SIX_MONTHS: 2100, NINE_MONTHS: 3150, currency: "EUR" },
+  FR: { MONTHLY: 350, YEARLY: 3500, THREE_MONTHS: 1050, SIX_MONTHS: 2100, NINE_MONTHS: 3150, currency: "EUR" },
 };
 
 export async function POST(request: Request) {
@@ -23,14 +29,17 @@ export async function POST(request: Request) {
     if (!country || !(country in PAYPAL_AMOUNTS)) return NextResponse.json({ error: "Pays non supporté PayPal." }, { status: 400 });
 
     const cfg = PAYPAL_AMOUNTS[country];
-    const amount = cfg[plan as "MONTHLY" | "YEARLY"];
+    const amount = getPremiumPlanAmount(plan, new Date(), cfg[plan]);
+    if (amount === null) {
+      return NextResponse.json({ error: "Cette formule est disponible uniquement pendant la promotion." }, { status: 400 });
+    }
     const currency = cfg.currency;
     const appUrl = getAppUrl();
 
     const { orderId, approvalUrl } = await createPayPalOrder({
       amount,
       currency,
-      description: `Abonnement Premium ${plan === "MONTHLY" ? "Mensuel" : "Annuel"}`,
+      description: PREMIUM_PLANS[plan].label,
       returnUrl: `${appUrl}/premium/success?provider=paypal`,
       cancelUrl: `${appUrl}/premium/cancel`,
     });

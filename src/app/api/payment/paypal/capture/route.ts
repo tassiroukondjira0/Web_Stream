@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { COOKIE_NAME, getCurrentUser, sessionCookieOptions, signSessionToken, hasPremiumAccess } from "@/lib/auth";
 import { capturePayPalOrder } from "@/lib/paypal";
-import { activatePremium } from "@/lib/payments";
+import { activatePremium, isPremiumPlan } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: Request) {
@@ -21,13 +21,14 @@ export async function POST(request: Request) {
     const payment = await prisma.payment.findUnique({ where: { providerRef: orderId } });
     if (!payment) return NextResponse.json({ error: "Paiement introuvable." }, { status: 404 });
     if (payment.userId !== user.id) return NextResponse.json({ error: "Paiement introuvable." }, { status: 404 });
+    if (!isPremiumPlan(payment.plan)) return NextResponse.json({ error: "Formule inconnue." }, { status: 409 });
 
     await activatePremium({
       providerRef: orderId,
       eventRef: capture.captureId || orderId,
       eventType: "PAYPAL_CAPTURE",
       userId: user.id,
-      plan: payment.plan as "MONTHLY" | "YEARLY",
+      plan: payment.plan,
       amount: capture.amount,
       currency: capture.currency,
       rawPayload: capture,

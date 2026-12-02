@@ -6,6 +6,11 @@ import {
   type CountryCode,
   type PaymentMethod,
 } from "@/lib/payments";
+import {
+  PREMIUM_PROMOTION_END_AT,
+  PREMIUM_PROMOTION_OFFERS,
+  PREMIUM_PROMOTION_START_AT,
+} from "@/lib/premium-promotion";
 
 /**
  * Retourne la configuration publique des moyens de paiement Premium :
@@ -30,5 +35,12 @@ export async function GET() {
     return { code, label, methods };
   });
 
-  return NextResponse.json({ countries });
+  return NextResponse.json({
+    countries,
+    promotion: {
+      startsAt: PREMIUM_PROMOTION_START_AT,
+      endsAt: PREMIUM_PROMOTION_END_AT,
+      offers: PREMIUM_PROMOTION_OFFERS,
+    },
+  });
 }

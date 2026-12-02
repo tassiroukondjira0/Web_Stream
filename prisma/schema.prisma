@@ -443,6 +443,9 @@ enum SubscriptionStatus {
 enum SubscriptionPlan {
   MONTHLY
   YEARLY
+  THREE_MONTHS
+  SIX_MONTHS
+  NINE_MONTHS
 }
 
 enum PaymentStatus {
