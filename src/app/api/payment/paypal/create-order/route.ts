@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { PaymentStatus } from "@/generated/client";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserFromRequest } from "@/lib/auth";
 import { getAppUrl } from "@/lib/env";
 import {
   getPremiumPlanAmount,
@@ -19,7 +19,7 @@ const PAYPAL_AMOUNTS: Record<string, Record<PremiumPlan, number> & { currency: s
 
 export async function POST(request: Request) {
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Vous devez être connecté." }, { status: 401 });
 
     const body = await request.json().catch(() => null);

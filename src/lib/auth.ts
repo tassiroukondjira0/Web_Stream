@@ -129,9 +129,10 @@ export async function getCurrentUser(token?: string): Promise<SessionUser | null
 }
 
 export async function getCurrentUserFromRequest(request: Request): Promise<SessionUser | null> {
+  return getCurrentUser(getBearerTokenFromRequest(request));
+}
+
+export function getBearerTokenFromRequest(request: Request): string | undefined {
   const authHeader = request.headers.get("authorization") || "";
-  const bearer = authHeader.startsWith("Bearer ")
-    ? authHeader.slice(7)
-    : undefined;
-  return getCurrentUser(bearer);
+  return authHeader.startsWith("Bearer ") ? authHeader.slice(7) : undefined;
 }

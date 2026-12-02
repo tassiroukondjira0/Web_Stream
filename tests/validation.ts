@@ -3,7 +3,13 @@
  * Exécutable via : npm test
  */
 
-import { hashPassword, verifyPassword, signSessionToken, verifySessionToken } from "../src/lib/auth";
+import {
+  getBearerTokenFromRequest,
+  hashPassword,
+  verifyPassword,
+  signSessionToken,
+  verifySessionToken,
+} from "../src/lib/auth";
 import { getAllMedias } from "../src/lib/catalog";
 import { EXT_DOC_PREFIX, isExternalEmbedHost, originalEmbedUrl } from "../src/lib/embed-ext";
 import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
@@ -54,6 +60,20 @@ async function runValidationTests() {
       failed++;
     }
   }
+
+  assert(
+    getBearerTokenFromRequest(
+      new Request("https://example.test/api/payment/initiate", {
+        headers: { Authorization: "Bearer mobile-session-token" },
+      }),
+    ) === "mobile-session-token" &&
+      getBearerTokenFromRequest(
+        new Request("https://example.test/api/payment/initiate", {
+          headers: { Authorization: "Basic mobile-session-token" },
+        }),
+      ) === undefined,
+    "Authentification mobile : les routes de paiement extraient le jeton Bearer",
+  );
 
   const promotionStart = Date.parse(PREMIUM_PROMOTION_START_AT);
   const promotionEnd = Date.parse(PREMIUM_PROMOTION_END_AT);

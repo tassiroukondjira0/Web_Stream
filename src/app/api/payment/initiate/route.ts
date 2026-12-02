@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { PaymentStatus } from "@/generated/client";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserFromRequest } from "@/lib/auth";
 import { getAppUrl } from "@/lib/env";
 import {
   createPremiumInvoice,
@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
  */
 export async function POST(request: Request) {
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUserFromRequest(request);
     if (!user) {
       return NextResponse.json({ error: "Vous devez être connecté." }, { status: 401 });
     }
