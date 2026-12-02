@@ -26,6 +26,7 @@ import { parseMovieEmbeds } from "../src/modules/providers/partner/partner.clien
 import { buildNotificationRecipientWhere } from "../src/lib/notification-target";
 import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsletter-digest";
 import { getAppUrl } from "../src/lib/env";
+import { getPremiumPlanAmount } from "../src/lib/payments";
 import {
   calculatePremiumPromotionalAmount,
   isPremiumPromotionActive,
@@ -76,6 +77,13 @@ async function runValidationTests() {
       calculatePremiumPromotionalAmount(4500, "THREE_MONTHS", promotionEnd) === null &&
       calculatePremiumPromotionalAmount(4500, "UNKNOWN", promotionStart) === null,
     "Promotion Premium : aucun tarif promotionnel hors période ou pour un plan inconnu",
+  );
+  assert(
+    getPremiumPlanAmount("THREE_MONTHS", promotionStart - 1) === 4500 &&
+      getPremiumPlanAmount("SIX_MONTHS", promotionEnd) === 9000 &&
+      getPremiumPlanAmount("NINE_MONTHS", promotionStart - 1) === 13500 &&
+      getPremiumPlanAmount("THREE_MONTHS", promotionStart, 1050) === 840,
+    "Abonnements Premium : les forfaits de 3, 6 et 9 mois restent disponibles au tarif normal hors promotion",
   );
 
   const previousEnvironment = {

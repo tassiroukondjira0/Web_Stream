@@ -16,6 +16,7 @@ import {
 import {
   calculatePremiumPromotionalAmount,
   isPremiumPromotionActive,
+  PREMIUM_PROMOTION_OFFERS,
   type PremiumPromotionPlan,
 } from "@/lib/premium-promotion";
 
@@ -102,6 +103,10 @@ export default function PremiumClient({ user, isPremium }: PremiumClientProps) {
     config?.promotion &&
       isPremiumPromotionActive(now, config.promotion.startsAt, config.promotion.endsAt),
   );
+  const premiumOffers = config?.promotion?.offers ?? PREMIUM_PROMOTION_OFFERS;
+  const additionalOffers = promotionActive
+    ? premiumOffers
+    : premiumOffers.filter((offer) => offer.months !== 1 && offer.months !== 12);
 
   // Persiste le pays choisi sur le profil utilisateur (appel serveur, côté client).
   useEffect(() => {
@@ -387,9 +392,13 @@ export default function PremiumClient({ user, isPremium }: PremiumClientProps) {
               </div>
             </div>
             ) : null}
-            {promotionActive && config?.promotion?.offers.length ? (
-              <div className="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {config.promotion.offers.map((offer) => {
+            {additionalOffers.length ? (
+              <div className="mx-auto mt-10 max-w-5xl">
+                <h2 className="text-center text-lg font-bold text-white">
+                  {promotionActive ? "Offres de fin d'année" : "Forfaits de 3, 6 et 9 mois disponibles toute l'année"}
+                </h2>
+                <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {additionalOffers.map((offer) => {
                   const prices = getPrices(selectedCountry);
                   const unitMultiplier = prices.currency === "€" ? 100 : 1;
                   const regularUnitPrice = offer.plan === "YEARLY" ? prices.yearly : prices.monthly;
@@ -397,26 +406,37 @@ export default function PremiumClient({ user, isPremium }: PremiumClientProps) {
                   const regularAmount = Math.round(
                     regularUnitAmount * unitMultiplier * (offer.plan === "YEARLY" ? 1 : offer.months),
                   );
-                  const promotionalAmount = calculatePremiumPromotionalAmount(regularAmount, offer.plan, now);
-                  if (promotionalAmount === null) return null;
+                  const promotionalAmount = promotionActive
+                    ? calculatePremiumPromotionalAmount(regularAmount, offer.plan, now)
+                    : null;
 
                   return (
                     <div
                       key={offer.plan}
-                      className="relative flex flex-col justify-between rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-950/40 to-zinc-900/80 p-6 shadow-lg shadow-amber-950/20"
+                      className={promotionActive
+                        ? "relative flex flex-col justify-between rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-950/40 to-zinc-900/80 p-6 shadow-lg shadow-amber-950/20"
+                        : "relative flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-900/60 p-6 shadow-lg"}
                     >
                       <div>
-                        <div className="mb-4 inline-flex rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300">
-                          -{offer.discountPercent}%
-                        </div>
+                        {promotionalAmount !== null ? (
+                          <div className="mb-4 inline-flex rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300">
+                            -{offer.discountPercent}%
+                          </div>
+                        ) : null}
                         <h3 className="text-lg font-bold text-white">Pass Premium {offer.months} mois</h3>
-                        <p className="mt-1 text-xs text-zinc-400">Offre valable du 10 décembre 2026 au 2 janvier 2027</p>
+                        <p className="mt-1 text-xs text-zinc-400">
+                          {promotionalAmount !== null
+                            ? "Offre valable du 10 décembre 2026 au 2 janvier 2027"
+                            : "Tarif standard, disponible toute l'année"}
+                        </p>
                         <div className="mt-5">
-                          <p className="text-sm text-zinc-500 line-through">
-                            {formatPromotionPrice(regularAmount, prices.currency)} {prices.currency}
-                          </p>
-                          <p className="mt-1 text-3xl font-black text-amber-300">
-                            {formatPromotionPrice(promotionalAmount, prices.currency)} {prices.currency}
+                          {promotionalAmount !== null ? (
+                            <p className="text-sm text-zinc-500 line-through">
+                              {formatPromotionPrice(regularAmount, prices.currency)} {prices.currency}
+                            </p>
+                          ) : null}
+                          <p className={`mt-1 text-3xl font-black ${promotionalAmount !== null ? "text-amber-300" : "text-white"}`}>
+                            {formatPromotionPrice(promotionalAmount ?? regularAmount, prices.currency)} {prices.currency}
                           </p>
                           <p className="text-xs text-zinc-400">pour {offer.months} mois</p>
                         </div>
@@ -425,13 +445,14 @@ export default function PremiumClient({ user, isPremium }: PremiumClientProps) {
                         type="button"
                         onClick={() => subscribe(offer.plan)}
                         disabled={loadingPlan !== null || isPremium || !canSubscribe}
-                        className="mt-6 w-full rounded-xl bg-amber-400 py-3 text-sm font-bold text-zinc-950 transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                        className={`mt-6 w-full rounded-xl py-3 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${promotionalAmount !== null ? "bg-amber-400 text-zinc-950 hover:bg-amber-300" : "bg-zinc-700 text-white hover:bg-zinc-600"}`}
                       >
                         {loadingPlan === offer.plan ? "Redirection…" : `Choisir ${offer.months} mois`}
                       </button>
                     </div>
                   );
-                })}
+                  })}
+                </div>
               </div>
             ) : null}
           </div>

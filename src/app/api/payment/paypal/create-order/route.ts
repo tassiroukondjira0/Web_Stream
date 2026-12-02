@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const cfg = PAYPAL_AMOUNTS[country];
     const amount = getPremiumPlanAmount(plan, new Date(), cfg[plan]);
     if (amount === null) {
-      return NextResponse.json({ error: "Cette formule est disponible uniquement pendant la promotion." }, { status: 400 });
+      return NextResponse.json({ error: "Le tarif de cette formule est invalide." }, { status: 400 });
     }
     const currency = cfg.currency;
     const appUrl = getAppUrl();

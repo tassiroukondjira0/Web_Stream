@@ -34,9 +34,8 @@ async function main() {
     try {
       const c = await t.count();
       total += c;
-      const bar = c > 0 ? "✓".repeat(Math.min(c, 20)) : "vide";
       console.log(`│ ${t.name.padEnd(22)} │ ${String(c).padEnd(7)} │`);
-    } catch (e) {
+    } catch {
       console.log(`│ ${t.name.padEnd(22)} │ erreur  │`);
     }
   }

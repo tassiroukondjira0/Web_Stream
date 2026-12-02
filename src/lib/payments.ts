@@ -44,7 +44,7 @@ export function getPremiumPlanAmount(
 
   const promotionalAmount = calculatePremiumPromotionalAmount(baseAmount, plan, at);
   if (promotionalAmount !== null) return promotionalAmount;
-  return plan === "MONTHLY" || plan === "YEARLY" ? baseAmount : null;
+  return baseAmount;
 }
 
 /**
