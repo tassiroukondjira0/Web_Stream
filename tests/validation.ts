@@ -151,7 +151,7 @@ async function runValidationTests() {
         generatedRequest.body.store === false &&
         generatedInput[0]?.type === "user_input" &&
         generatedInput[1]?.type === "model_output" &&
-        generatedInput[1]?.status === "done" &&
+        generatedInput[1]?.status === undefined &&
         generatedInput[2]?.type === "user_input" &&
         generatedInput[2]?.content[0]?.text === "Question actuelle" &&
         typeof generatedRequest.body.system_instruction === "string" &&

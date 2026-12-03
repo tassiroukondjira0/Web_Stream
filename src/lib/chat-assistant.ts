@@ -80,7 +80,6 @@ export async function generateChatReply(
 ): Promise<string> {
   const conversation = input.history.map((message) => ({
     type: message.role === "user" ? "user_input" : "model_output",
-    ...(message.role === "assistant" ? { status: "done" } : {}),
     content: [{ type: "text", text: message.content }],
   }));
   conversation.push({
