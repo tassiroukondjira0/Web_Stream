@@ -1,24 +1,54 @@
 import { NextResponse } from "next/server";
+import { generateChatReply, normalizeChatRequest } from "@/lib/chat-assistant";
+import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { readRequestBodyLimited } from "@/lib/request-body";
 
 export async function POST(request: Request) {
+  const retryAfter = rateLimit(request, "chat", 15, 60_000);
+  if (retryAfter) return tooManyRequests(retryAfter);
+
+  const body = await readRequestBodyLimited(request, 80_000);
+  if (!body) {
+    return NextResponse.json({ error: "La conversation est trop volumineuse." }, { status: 413 });
+  }
+
+  let payload: unknown;
   try {
-    const body = await request.json().catch(() => null);
-    const message = typeof body?.message === "string" ? body.message.trim() : "";
+    payload = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+  }
 
-    if (!message) {
-      return NextResponse.json({ reply: "Posez votre question, je vous réponds." });
-    }
+  const chatRequest = normalizeChatRequest(payload);
+  if (!chatRequest) {
+    return NextResponse.json(
+      { error: "Saisissez un message de 1 à 500 caractères et un historique valide." },
+      { status: 400 },
+    );
+  }
 
-    const lower = message.toLowerCase();
-    const reply = generateReply(lower);
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return NextResponse.json(
+      { reply: "L’assistant IA est momentanément indisponible. Réessayez plus tard." },
+      { status: 503 },
+    );
+  }
 
+  try {
+    const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+    const reply = await generateChatReply(chatRequest, apiKey, model);
     return NextResponse.json({ reply });
   } catch (error) {
-    console.error("chat error:", error);
-    return NextResponse.json({ reply: "Erreur serveur. Réessayez plus tard." }, { status: 500 });
+    console.error("Erreur de génération de réponse par l'assistant IA :", error);
+    return NextResponse.json(
+      { reply: "Je ne peux pas générer de réponse pour le moment. Réessayez dans quelques instants." },
+      { status: 502 },
+    );
   }
 }
 
+/*
 function generateReply(lower: string): string {
   // Compte & inscription
   if (lower.includes("compte") || lower.includes("profil") || lower.includes("mon compte")) {
@@ -152,3 +182,4 @@ function generateReply(lower: string): string {
   // Réponse par défaut
   return "🤔 Je n'ai pas trouvé de réponse précise à votre question, mais je peux vous aider sur de nombreux sujets :\n\n📋 **Compte** — inscription, connexion, mot de passe, profil\n⭐ **Premium** — abonnement, tarifs, paiement, annulation\n🎬 **Catalogue** — films, séries, animés, nouveautés\n🔍 **Recherche** — filtres, genres, navigation\n▶️ **Lecture** — lecteur, sources, langues, reprise\n❤️ **Favoris** — favoris, souhaits, historique\n🔔 **Notifications** — alertes et annonces\n🔗 **Partage** — partager des titres\n📱 **Mobile** — utilisation sur téléphone\n🎥 **Qualité** — dépannage vidéo\n⚖️ **Légal** — mentions, confidentialité, conditions\n🛡️ **Admin** — espace administrateur\n📞 **Support** — contact et aide\n\n💡 Essayez de reformuler votre question avec des mots-clés comme « compte », « premium », « lecture », « favoris », etc.\n\nPour une assistance personnalisée : **support@cinemax.local** ou /contact.";
 }
+*/

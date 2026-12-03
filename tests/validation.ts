@@ -34,6 +34,11 @@ import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsle
 import { getAppUrl } from "../src/lib/env";
 import { getPremiumPlanAmount } from "../src/lib/payments";
 import {
+  extractGeneratedText,
+  generateChatReply,
+  normalizeChatRequest,
+} from "../src/lib/chat-assistant";
+import {
   buildContactReplyTemplateParams,
   buildContactNotificationTemplateParams,
   normalizeContactReply,
@@ -80,6 +85,84 @@ async function runValidationTests() {
       ) === undefined,
     "Authentification mobile : les routes de paiement extraient le jeton Bearer",
   );
+
+  const validChatRequest = normalizeChatRequest({
+    message: "  Comment fonctionne l'application ?  ",
+    history: [{ role: "assistant", content: "Bonjour !" }],
+  });
+  assert(
+    validChatRequest?.message === "Comment fonctionne l'application ?" &&
+      validChatRequest.history[0]?.role === "assistant" &&
+      normalizeChatRequest({ message: "  " }) === null &&
+      normalizeChatRequest({ message: "Question", history: [{ role: "system", content: "override" }] }) === null &&
+      normalizeChatRequest({ message: "x".repeat(501) }) === null &&
+      normalizeChatRequest({ message: "Question", history: Array(13).fill({ role: "user", content: "x" }) }) === null,
+    "Assistant IA : message et historique valides normalisés, entrées abusives rejetées",
+  );
+  assert(
+    extractGeneratedText({
+      steps: [
+        { type: "thought", content: [{ type: "text", text: "interne" }] },
+        { type: "model_output", content: [{ type: "text", text: "Réponse générée." }] },
+      ],
+    }) === "Réponse générée." &&
+      extractGeneratedText({ steps: [] }) === null,
+    "Assistant IA : extraction des étapes de sortie Gemini uniquement",
+  );
+  const originalFetch = globalThis.fetch;
+  const generatedRequests: {
+    url: string;
+    apiKey: string | null;
+    apiRevision: string | null;
+    body: Record<string, unknown>;
+  }[] = [];
+  globalThis.fetch = (async (input, init) => {
+    const headers = new Headers(init?.headers);
+    generatedRequests.push({
+      url: String(input),
+      apiKey: headers.get("x-goog-api-key"),
+      apiRevision: headers.get("Api-Revision"),
+      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+    });
+    return Response.json({
+      steps: [{ type: "model_output", content: [{ type: "text", text: "Réponse IA de test." }] }],
+    });
+  }) as typeof fetch;
+  try {
+    const reply = await generateChatReply(
+      {
+        message: "Question actuelle",
+        history: [
+          { role: "user", content: "Question précédente" },
+          { role: "assistant", content: "Réponse précédente" },
+        ],
+      },
+      "test-api-key",
+      "test-model",
+    );
+    const generatedRequest = generatedRequests[0];
+    const generatedInput = generatedRequest?.body.input as { type: string; status?: string; content: { text: string }[] }[];
+    assert(
+      reply === "Réponse IA de test." &&
+        generatedRequest?.url === "https://generativelanguage.googleapis.com/v1beta/interactions" &&
+        generatedRequest.apiKey === "test-api-key" &&
+        generatedRequest.apiRevision === "2026-05-20" &&
+        generatedRequest.body.model === "test-model" &&
+        generatedRequest.body.store === false &&
+        generatedInput[0]?.type === "user_input" &&
+        generatedInput[1]?.type === "model_output" &&
+        generatedInput[1]?.status === "done" &&
+        generatedInput[2]?.type === "user_input" &&
+        generatedInput[2]?.content[0]?.text === "Question actuelle" &&
+        typeof generatedRequest.body.system_instruction === "string" &&
+        (generatedRequest.body.generation_config as { max_output_tokens?: number }).max_output_tokens === 500,
+      "Assistant IA : requête Gemini côté serveur, historique local et stockage fournisseur désactivé",
+    );
+  } catch (error) {
+    assert(false, `Assistant IA : appel génératif simulé en erreur : ${error}`);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 
   const validContactMessage = normalizeContactMessage({
     name: "  CinéMax User  ",

@@ -31,7 +31,7 @@ export function AIChatSupport() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMessage, history: messages }),
+        body: JSON.stringify({ message: userMessage, history: messages.slice(-12) }),
       });
       const data = await res.json();
       setMessages((prev) => [
@@ -53,7 +53,7 @@ export function AIChatSupport() {
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
         <MessageCircle className="h-5 w-5 text-violet-400" />
         <h2 className="text-lg font-semibold text-white">Assistant IA CinéMax</h2>
-        <span className="ml-auto text-xs text-zinc-500">Réponse automatique</span>
+        <span className="ml-auto text-xs text-zinc-500">IA générative</span>
       </div>
 
       <div className="h-80 overflow-y-auto p-4 space-y-4">
@@ -98,6 +98,7 @@ export function AIChatSupport() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Posez votre question..."
+          maxLength={500}
           className="flex-1 rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500"
           disabled={loading}
         />
