@@ -34,7 +34,9 @@ import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsle
 import { getAppUrl } from "../src/lib/env";
 import { getPremiumPlanAmount } from "../src/lib/payments";
 import {
+  buildContactReplyTemplateParams,
   buildContactNotificationTemplateParams,
+  normalizeContactReply,
   normalizeContactMessage,
 } from "../src/lib/contact-message";
 import {
@@ -113,6 +115,23 @@ async function runValidationTests() {
       contactNotificationParams.message === "Mon paiement n'a pas abouti." &&
       contactNotificationParams.site_url === "https://cinemax.example",
     "Contact : les données de notification sont mappées vers le template EmailJS",
+  );
+  const contactReply = normalizeContactReply({ messageId: " contact-id ", reply: "  Nous avons corrigé le problème.  " });
+  const contactReplyParams = validContactMessage
+    ? buildContactReplyTemplateParams(validContactMessage, contactReply?.reply || "", "https://cinemax.example")
+    : null;
+  assert(
+    contactReply?.messageId === "contact-id" &&
+      contactReply.reply === "Nous avons corrigé le problème." &&
+      normalizeContactReply({ messageId: "id", reply: " " }) === null &&
+      normalizeContactReply({ messageId: "id", reply: "x".repeat(5001) }) === null &&
+      contactReplyParams?.email === "user@example.com" &&
+      contactReplyParams.to_name === "CinéMax User" &&
+      contactReplyParams.contact_subject === "Problème de paiement" &&
+      contactReplyParams.original_message === "Mon paiement n'a pas abouti." &&
+      contactReplyParams.reply_message === "Nous avons corrigé le problème." &&
+      contactReplyParams.site_url === "https://cinemax.example",
+    "Contact : réponse administrateur validée et mappée vers le template EmailJS",
   );
 
   const promotionStart = Date.parse(PREMIUM_PROMOTION_START_AT);

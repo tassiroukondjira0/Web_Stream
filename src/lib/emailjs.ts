@@ -1,6 +1,10 @@
 import { randomInt } from 'crypto';
 import emailjs from '@emailjs/nodejs';
-import { buildContactNotificationTemplateParams, type ContactMessageInput } from './contact-message';
+import {
+  buildContactNotificationTemplateParams,
+  buildContactReplyTemplateParams,
+  type ContactMessageInput,
+} from './contact-message';
 
 /**
  * Vérifie que les variables d'environnement EmailJS sont configurées.
@@ -208,6 +212,39 @@ export async function sendContactMessageNotifications(
   }
 
   return { sent, failed };
+}
+
+export async function sendContactMessageReply(
+  contact: ContactMessageInput,
+  reply: string,
+): Promise<{ sent: boolean; error?: string }> {
+  const required = [
+    "EMAILJS_SERVICE_ID",
+    "EMAILJS_PUBLIC_KEY",
+    "EMAILJS_SECRET_KEY",
+    "EMAILJS_CONTACT_REPLY_TEMPLATE_ID",
+  ];
+  const missing = required.find((key) => !process.env[key]);
+  if (missing) {
+    return { sent: false, error: "L'envoi des réponses e-mail n'est pas configuré." };
+  }
+
+  const siteUrl = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/+$/, "");
+  try {
+    await emailjs.send(
+      process.env.EMAILJS_SERVICE_ID!,
+      process.env.EMAILJS_CONTACT_REPLY_TEMPLATE_ID!,
+      buildContactReplyTemplateParams(contact, reply, siteUrl),
+      {
+        publicKey: process.env.EMAILJS_PUBLIC_KEY!,
+        privateKey: process.env.EMAILJS_SECRET_KEY!,
+      },
+    );
+    return { sent: true };
+  } catch (error) {
+    console.error("Échec de l'envoi d'une réponse à un message de contact :", error);
+    return { sent: false, error: "Le fournisseur e-mail n'a pas pu envoyer la réponse." };
+  }
 }
 
 /**

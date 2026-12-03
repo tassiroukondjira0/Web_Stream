@@ -27,6 +27,11 @@ export interface ContactMessageInput {
   message: string;
 }
 
+export interface ContactReplyInput {
+  messageId: string;
+  reply: string;
+}
+
 export function buildContactNotificationTemplateParams(
   recipient: string,
   contact: ContactMessageInput,
@@ -41,6 +46,34 @@ export function buildContactNotificationTemplateParams(
     message: contact.message,
     site_url: siteUrl,
   };
+}
+
+export function buildContactReplyTemplateParams(
+  contact: ContactMessageInput,
+  reply: string,
+  siteUrl: string,
+) {
+  return {
+    email: contact.email,
+    to_name: contact.name,
+    contact_subject: CONTACT_SUBJECT_LABELS[contact.subject],
+    original_message: contact.message,
+    reply_message: reply,
+    site_url: siteUrl,
+  };
+}
+
+export function normalizeContactReply(value: unknown): ContactReplyInput | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+
+  const fields = value as Record<string, unknown>;
+  const messageId = typeof fields.messageId === "string" ? fields.messageId.trim() : "";
+  const reply = typeof fields.reply === "string" ? fields.reply.trim() : "";
+
+  if (messageId.length === 0 || messageId.length > 191) return null;
+  if (reply.length === 0 || reply.length > 5000) return null;
+
+  return { messageId, reply };
 }
 
 export function normalizeContactMessage(value: unknown): ContactMessageInput | null {

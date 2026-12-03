@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Mail, RefreshCw } from "lucide-react";
+import { ArrowLeft, Mail, RefreshCw, Send } from "lucide-react";
 import { CONTACT_SUBJECT_LABELS, type ContactSubject } from "@/lib/contact-message";
 
 interface ContactMessageRecord {
@@ -20,6 +20,10 @@ export default function AdminContactMessagesPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyErrors, setReplyErrors] = useState<Record<string, string>>({});
+  const [sendingMessageId, setSendingMessageId] = useState<string | null>(null);
+  const [sentMessageIds, setSentMessageIds] = useState<string[]>([]);
 
   const loadMessages = async (cursor?: string, append = false) => {
     if (append) setLoadingMore(true);
@@ -42,9 +46,35 @@ export default function AdminContactMessagesPage() {
     }
   };
 
+  const sendReply = async (message: ContactMessageRecord) => {
+    const reply = (replyDrafts[message.id] || "").trim();
+    if (!reply || sendingMessageId) return;
+
+    setSendingMessageId(message.id);
+    setReplyErrors((current) => ({ ...current, [message.id]: "" }));
+    try {
+      const response = await fetch("/api/admin/contact-messages/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId: message.id, reply }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error || "Impossible d'envoyer la réponse.");
+
+      setReplyDrafts((current) => ({ ...current, [message.id]: "" }));
+      setSentMessageIds((current) => current.includes(message.id) ? current : [...current, message.id]);
+    } catch (replyError) {
+      setReplyErrors((current) => ({
+        ...current,
+        [message.id]: replyError instanceof Error ? replyError.message : "Erreur réseau.",
+      }));
+    } finally {
+      setSendingMessageId(null);
+    }
+  };
+
   useEffect(() => {
     // Chargement initial des messages.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadMessages();
   }, []);
 
@@ -72,7 +102,7 @@ export default function AdminContactMessagesPage() {
       </div>
 
       <p className="mb-6 text-sm text-zinc-400">
-        Les messages les plus récents apparaissent en premier. La réponse s’ouvre dans votre application e-mail.
+        Les messages les plus récents apparaissent en premier. Répondez ici : votre message sera envoyé par e-mail.
       </p>
 
       {error ? <p role="alert" className="mb-4 text-sm text-rose-400">{error}</p> : null}
@@ -106,6 +136,35 @@ export default function AdminContactMessagesPage() {
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-400">
                 {message.message}
               </p>
+              <div className="mt-4 border-t border-white/10 pt-4">
+                <label htmlFor={`reply-${message.id}`} className="mb-2 block text-sm font-medium text-zinc-300">
+                  Votre réponse
+                </label>
+                <textarea
+                  id={`reply-${message.id}`}
+                  value={replyDrafts[message.id] || ""}
+                  onChange={(event) => setReplyDrafts((current) => ({ ...current, [message.id]: event.target.value }))}
+                  maxLength={5000}
+                  rows={4}
+                  placeholder={`Écrivez votre réponse à ${message.name}…`}
+                  className="w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+                />
+                {replyErrors[message.id] ? (
+                  <p role="alert" className="mt-2 text-sm text-rose-400">{replyErrors[message.id]}</p>
+                ) : null}
+                {sentMessageIds.includes(message.id) ? (
+                  <p role="status" className="mt-2 text-sm text-emerald-400">Réponse envoyée par e-mail.</p>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void sendReply(message)}
+                  disabled={!replyDrafts[message.id]?.trim() || sendingMessageId !== null}
+                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Send className="h-4 w-4" />
+                  {sendingMessageId === message.id ? "Envoi…" : "Envoyer la réponse"}
+                </button>
+              </div>
             </article>
           ))}
         </div>
