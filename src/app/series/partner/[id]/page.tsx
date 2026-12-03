@@ -51,15 +51,17 @@ export async function generateMetadata({ params }: PartnerSeriesPageProps): Prom
   const asset = await prisma.providerAsset
     .findFirst({
       where: { provider: PARTNER_PROVIDER, externalId: id },
-      select: { title: true },
+      select: { title: true, contentType: true, isPublished: true, isDuplicate: true, hasSources: true },
     })
     .catch(() => null);
   const title = asset?.title ?? "Série";
   const description = await fetchTmdbOverviewByTitle(title).catch(() => null);
+  const isIndexable = asset?.contentType === "SERIES" && asset.isPublished && !asset.isDuplicate && asset.hasSources;
   return {
     title: `${title} — CinéMax`,
     description: description?.slice(0, 160) ?? undefined,
-    robots: { index: false },
+    alternates: { canonical: `/series/partner/${encodeURIComponent(id)}` },
+    robots: { index: isIndexable, follow: true },
   };
 }
 

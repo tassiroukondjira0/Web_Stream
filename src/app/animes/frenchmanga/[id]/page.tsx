@@ -50,15 +50,17 @@ export async function generateMetadata({ params }: FrenchMangaAnimePageProps): P
   const asset = await prisma.providerAsset
     .findFirst({
       where: { provider: "FRENCHMANGA", externalId: id, contentType: "ANIME" },
-      select: { title: true },
+      select: { title: true, isPublished: true, isDuplicate: true, hasSources: true },
     })
     .catch(() => null);
   const title = asset?.title ?? "Manga";
   const description = await fetchTmdbOverviewByTitle(title).catch(() => null);
+  const isIndexable = !!asset?.isPublished && !asset.isDuplicate && asset.hasSources;
   return {
     title: `${title} – CinéMax`,
     description: description?.slice(0, 160) ?? undefined,
-    robots: { index: false },
+    alternates: { canonical: `/animes/frenchmanga/${encodeURIComponent(id)}` },
+    robots: { index: isIndexable, follow: true },
   };
 }
 

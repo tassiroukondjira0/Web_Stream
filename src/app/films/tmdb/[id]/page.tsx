@@ -35,15 +35,17 @@ export async function generateMetadata({ params }: TmdbMoviePageProps): Promise<
   const asset = await prisma.providerAsset
     .findFirst({
       where: { provider: TMDB_PROVIDER, externalId: id, contentType: "MOVIE" },
-      select: { title: true },
+      select: { title: true, isPublished: true, isDuplicate: true, hasSources: true },
     })
     .catch(() => null);
   const title = asset?.title ?? "Film";
   const description = await fetchTmdbOverviewById(id, "movie").catch(() => null);
+  const isIndexable = !!asset?.isPublished && !asset.isDuplicate && asset.hasSources;
   return {
     title: `${title} — CinéMax`,
     description: description?.slice(0, 160) ?? undefined,
-    robots: { index: false },
+    alternates: { canonical: `/films/tmdb/${encodeURIComponent(id)}` },
+    robots: { index: isIndexable, follow: true },
   };
 }
 

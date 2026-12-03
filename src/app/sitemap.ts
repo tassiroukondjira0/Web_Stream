@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { getAllMedias } from "@/lib/catalog";
 import { getAppUrl } from "@/lib/env";
+import { providerItemHref } from "@/lib/provider-catalog.types";
+import { prisma } from "@/lib/prisma";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
@@ -66,15 +68,52 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  // Pages dynamiques des films et séries publiables
+  // Les fiches anime ont des routes fournisseur dédiées, pas /animes/[slug].
   const dynamicPages: MetadataRoute.Sitemap = medias
-    .filter((m) => m.isPublished)
+    .filter((m) => m.isPublished && (m.type === "MOVIE" || m.type === "SERIES"))
     .map((item) => ({
-      url: item.type === "MOVIE" ? `${baseUrl}/films/${item.slug}` : item.type === "ANIME" ? `${baseUrl}/animes/${item.slug}` : `${baseUrl}/series/${item.slug}`,
+      url: item.type === "MOVIE" ? `${baseUrl}/films/${item.slug}` : `${baseUrl}/series/${item.slug}`,
       lastModified: new Date("2026-10-12"),
       changeFrequency: "weekly" as const,
       priority: 0.85,
     }));
 
-  return [...staticPages, ...dynamicPages];
+  const providerAssets =
+    process.env.DATABASE_READY === "true"
+      ? await prisma.providerAsset
+          .findMany({
+            where: {
+              isPublished: true,
+              isDuplicate: false,
+              hasSources: true,
+              OR: [
+                { provider: "FRENCHMANGA", contentType: "ANIME" },
+                { provider: "FRENCHSTREAM" },
+                { provider: "FSTREAMTV", contentType: { in: ["MOVIE", "SERIES"] } },
+                { provider: "TMDB" },
+              ],
+            },
+            select: {
+              provider: true,
+              externalId: true,
+              contentType: true,
+              lastSeenAt: true,
+            },
+          })
+          .catch(() => [])
+      : [];
+
+  const providerPages: MetadataRoute.Sitemap = providerAssets.map((asset) => ({
+    url: `${baseUrl}${providerItemHref({
+      provider: asset.provider,
+      externalId: asset.externalId,
+      contentType: asset.contentType,
+      sourceType: null,
+    })}`,
+    lastModified: asset.lastSeenAt,
+    changeFrequency: "weekly",
+    priority: 0.75,
+  }));
+
+  return [...staticPages, ...dynamicPages, ...providerPages];
 }

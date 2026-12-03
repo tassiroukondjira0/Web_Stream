@@ -40,11 +40,16 @@ export async function generateMetadata({ params }: PartnerAnimePageProps): Promi
   const asset = await prisma.providerAsset
     .findFirst({
       where: { provider: PARTNER_PROVIDER, externalId: id },
-      select: { title: true },
+      select: { title: true, contentType: true, isPublished: true, isDuplicate: true, hasSources: true },
     })
     .catch(() => null);
   const title = asset?.title ?? "Animé";
-  return { title: `${title} – CinéMax`, robots: { index: false } };
+  const isIndexable = asset?.contentType === "ANIME" && asset.isPublished && !asset.isDuplicate && asset.hasSources;
+  return {
+    title: `${title} – CinéMax`,
+    alternates: { canonical: `/animes/partner/${encodeURIComponent(id)}` },
+    robots: { index: isIndexable, follow: true },
+  };
 }
 
 /** Query string de navigation (langue, saison, épisode, hébergeur). */

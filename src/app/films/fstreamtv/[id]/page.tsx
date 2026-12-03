@@ -34,15 +34,17 @@ export async function generateMetadata({ params }: FStreamTvMoviePageProps): Pro
   const asset = await prisma.providerAsset
     .findFirst({
       where: { provider: FSTREAMTV_PROVIDER, externalId: id },
-      select: { title: true },
+      select: { title: true, contentType: true, isPublished: true, isDuplicate: true, hasSources: true },
     })
     .catch(() => null);
   const title = asset?.title ?? "Film";
   const description = await fetchTmdbOverviewByTitle(title).catch(() => null);
+  const isIndexable = asset?.contentType === "MOVIE" && asset.isPublished && !asset.isDuplicate && asset.hasSources;
   return {
     title: `${title} — CinéMax`,
     description: description?.slice(0, 160) ?? undefined,
-    robots: { index: false },
+    alternates: { canonical: `/films/fstreamtv/${encodeURIComponent(id)}` },
+    robots: { index: isIndexable, follow: true },
   };
 }
 
