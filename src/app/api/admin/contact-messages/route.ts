@@ -1,10 +1,12 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { getCurrentUserFromRequest, hasAdminAccess } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 const PAGE_SIZE = 50;
 
 export async function GET(request: Request) {
+  await connection();
+
   try {
     const user = await getCurrentUserFromRequest(request);
     if (!user || !hasAdminAccess(user.role)) {
