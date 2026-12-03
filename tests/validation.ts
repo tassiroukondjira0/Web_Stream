@@ -34,6 +34,10 @@ import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsle
 import { getAppUrl } from "../src/lib/env";
 import { getPremiumPlanAmount } from "../src/lib/payments";
 import {
+  buildContactNotificationTemplateParams,
+  normalizeContactMessage,
+} from "../src/lib/contact-message";
+import {
   calculatePremiumPromotionalAmount,
   isPremiumPromotionActive,
   PREMIUM_PROMOTION_END_AT,
@@ -73,6 +77,42 @@ async function runValidationTests() {
         }),
       ) === undefined,
     "Authentification mobile : les routes de paiement extraient le jeton Bearer",
+  );
+
+  const validContactMessage = normalizeContactMessage({
+    name: "  CinéMax User  ",
+    email: "  USER@example.com ",
+    subject: "payment",
+    message: "  Mon paiement n'a pas abouti.  ",
+  });
+  assert(
+    validContactMessage?.name === "CinéMax User" &&
+      validContactMessage.email === "user@example.com" &&
+      validContactMessage.message === "Mon paiement n'a pas abouti." &&
+      normalizeContactMessage({
+        name: "A",
+        email: "not-an-email",
+        subject: "unknown",
+        message: "",
+      }) === null,
+    "Contact : les messages valides sont normalisés et les champs invalides rejetés",
+  );
+  const contactNotificationParams = validContactMessage
+    ? buildContactNotificationTemplateParams(
+        "admin@example.com",
+        validContactMessage,
+        "https://cinemax.example",
+      )
+    : null;
+  assert(
+    contactNotificationParams?.email === "admin@example.com" &&
+      contactNotificationParams.from_name === "CinéMax User" &&
+      contactNotificationParams.from_email === "user@example.com" &&
+      contactNotificationParams.reply_to === "user@example.com" &&
+      contactNotificationParams.contact_subject === "Problème de paiement" &&
+      contactNotificationParams.message === "Mon paiement n'a pas abouti." &&
+      contactNotificationParams.site_url === "https://cinemax.example",
+    "Contact : les données de notification sont mappées vers le template EmailJS",
   );
 
   const promotionStart = Date.parse(PREMIUM_PROMOTION_START_AT);

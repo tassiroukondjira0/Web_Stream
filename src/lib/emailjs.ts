@@ -1,5 +1,6 @@
 import { randomInt } from 'crypto';
 import emailjs from '@emailjs/nodejs';
+import { buildContactNotificationTemplateParams, type ContactMessageInput } from './contact-message';
 
 /**
  * Vérifie que les variables d'environnement EmailJS sont configurées.
@@ -149,6 +150,52 @@ export async function sendNewsletterCampaign(
           link: newsletterLink,
           site_url: siteUrl,
         },
+        {
+          publicKey: process.env.EMAILJS_PUBLIC_KEY!,
+          privateKey: process.env.EMAILJS_SECRET_KEY!,
+        },
+      ),
+    ));
+
+    sent += results.filter((result) => result.status === "fulfilled").length;
+    failed += results.filter((result) => result.status === "rejected").length;
+  }
+
+  return { sent, failed };
+}
+
+export async function sendContactMessageNotifications(
+  recipients: string[],
+  contact: ContactMessageInput,
+): Promise<{ sent: number; failed: number; error?: string }> {
+  if (recipients.length === 0) return { sent: 0, failed: 0 };
+
+  const required = [
+    "EMAILJS_SERVICE_ID",
+    "EMAILJS_PUBLIC_KEY",
+    "EMAILJS_SECRET_KEY",
+    "EMAILJS_CONTACT_TEMPLATE_ID",
+  ];
+  const missing = required.find((key) => !process.env[key]);
+  if (missing) {
+    return {
+      sent: 0,
+      failed: recipients.length,
+      error: `Variable d'environnement ${missing} non configurée.`,
+    };
+  }
+
+  const siteUrl = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/+$/, "");
+  let sent = 0;
+  let failed = 0;
+
+  for (let index = 0; index < recipients.length; index += 10) {
+    const batch = recipients.slice(index, index + 10);
+    const results = await Promise.allSettled(batch.map((recipient) =>
+      emailjs.send(
+        process.env.EMAILJS_SERVICE_ID!,
+        process.env.EMAILJS_CONTACT_TEMPLATE_ID!,
+        buildContactNotificationTemplateParams(recipient, contact, siteUrl),
         {
           publicKey: process.env.EMAILJS_PUBLIC_KEY!,
           privateKey: process.env.EMAILJS_SECRET_KEY!,

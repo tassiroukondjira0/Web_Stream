@@ -362,6 +362,19 @@ model NewsletterSubscriber {
   @@map("newsletter_subscribers")
 }
 
+/// Messages reçus via le formulaire public de contact.
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
 /// Historique des campagnes envoyées par les administrateurs.
 model NotificationBroadcast {
   id                    String   @id @default(cuid())

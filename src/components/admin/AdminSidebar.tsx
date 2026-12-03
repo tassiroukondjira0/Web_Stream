@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  Mail,
 } from "lucide-react";
 import Image from "next/image";
 
@@ -23,6 +24,7 @@ type TabKey =
   | "sync"
   | "users"
   | "reviews"
+  | "contact"
   | "notifications"
   | "settings";
 
@@ -47,6 +49,7 @@ const navItems = (isSuperAdmin: boolean) => [
     : []),
   { key: "users" as const, label: "Utilisateurs", icon: Users, link: "/admin/users" },
   { key: "reviews" as const, label: "Avis", icon: Star, link: "/admin/reviews" },
+  { key: "contact" as const, label: "Messages", icon: Mail, link: "/admin/contact" },
   { key: "notifications" as const, label: "Notifications", icon: Bell, link: "/admin/notifications" },
   { key: "settings" as const, label: "Paramètres", icon: Settings },
 ];

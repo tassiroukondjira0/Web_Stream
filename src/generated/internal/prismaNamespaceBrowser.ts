@@ -70,6 +70,7 @@ export const ModelName = {
   ProviderAsset: 'ProviderAsset',
   ProviderSyncRun: 'ProviderSyncRun',
   NewsletterSubscriber: 'NewsletterSubscriber',
+  ContactMessage: 'ContactMessage',
   NotificationBroadcast: 'NotificationBroadcast',
   NewsletterCampaign: 'NewsletterCampaign',
   Review: 'Review'
@@ -358,6 +359,18 @@ export const NewsletterSubscriberScalarFieldEnum = {
 } as const
 
 export type NewsletterSubscriberScalarFieldEnum = (typeof NewsletterSubscriberScalarFieldEnum)[keyof typeof NewsletterSubscriberScalarFieldEnum]
+
+
+export const ContactMessageScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  email: 'email',
+  subject: 'subject',
+  message: 'message',
+  createdAt: 'createdAt'
+} as const
+
+export type ContactMessageScalarFieldEnum = (typeof ContactMessageScalarFieldEnum)[keyof typeof ContactMessageScalarFieldEnum]
 
 
 export const NotificationBroadcastScalarFieldEnum = {

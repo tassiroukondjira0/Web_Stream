@@ -122,6 +122,11 @@ export type ProviderSyncRun = Prisma.ProviderSyncRunModel
  */
 export type NewsletterSubscriber = Prisma.NewsletterSubscriberModel
 /**
+ * Model ContactMessage
+ * Messages reçus via le formulaire public de contact.
+ */
+export type ContactMessage = Prisma.ContactMessageModel
+/**
  * Model NotificationBroadcast
  * Historique des campagnes envoyées par les administrateurs.
  */

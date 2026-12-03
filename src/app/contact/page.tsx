@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Mail, MapPin, Clock, MessageCircle } from "lucide-react";
+import { ContactForm } from "./contact-form";
 
 export const metadata: Metadata = {
   title: "Nous contacter — CinéMax",
@@ -31,10 +32,10 @@ export default function ContactPage() {
                   Pour toute question générale ou demande d&apos;information.
                 </p>
                 <a
-                  href="mailto:contact@cinemax.local"
+                  href="mailto:cinemax.app221@gmail.com"
                   className="mt-1 inline-block text-sm font-medium text-purple-400 hover:text-purple-300"
                 >
-                  contact@cinemax.local
+                  cinemax.app221@gmail.com
                 </a>
               </div>
             </div>
@@ -51,10 +52,10 @@ export default function ContactPage() {
                   Problèmes de lecture, de compte ou de paiement.
                 </p>
                 <a
-                  href="mailto:support@cinemax.local"
+                  href="mailto:cinemax.app221@gmail.com"
                   className="mt-1 inline-block text-sm font-medium text-sky-400 hover:text-sky-300"
                 >
-                  support@cinemax.local
+                  cinemax.app221@gmail.com
                 </a>
               </div>
             </div>
@@ -93,97 +94,7 @@ export default function ContactPage() {
           </div>
         </div>
 
-        {/* Formulaire de contact */}
-        <div>
-          <form
-            action="mailto:contact@cinemax.local"
-            method="POST"
-            encType="text/plain"
-            className="rounded-xl border border-white/10 bg-zinc-900/50 p-6 space-y-4"
-          >
-            <h3 className="text-lg font-bold text-white">Envoyez-nous un message</h3>
-
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-zinc-300">
-                Nom complet
-              </label>
-              <input
-                type="text"
-                id="name"
-                name="name"
-                required
-                className="mt-1 w-full rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                placeholder="Votre nom"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-zinc-300">
-                Adresse e-mail
-              </label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                required
-                className="mt-1 w-full rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                placeholder="votre@email.com"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="subject" className="block text-sm font-medium text-zinc-300">
-                Sujet
-              </label>
-              <select
-                id="subject"
-                name="subject"
-                required
-                className="mt-1 w-full rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
-              >
-                <option value="">Sélectionnez un sujet</option>
-                <option value="general">Question générale</option>
-                <option value="account">Problème de compte</option>
-                <option value="payment">Problème de paiement</option>
-                <option value="player">Problème de lecture</option>
-                <option value="premium">Abonnement Premium</option>
-                <option value="suggestion">Suggestion</option>
-                <option value="other">Autre</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="message" className="block text-sm font-medium text-zinc-300">
-                Message
-              </label>
-              <textarea
-                id="message"
-                name="message"
-                required
-                rows={5}
-                className="mt-1 w-full rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                placeholder="Décrivez votre demande en détail…"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-600/20 hover:bg-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-zinc-900"
-            >
-              Envoyer le message
-            </button>
-
-            <p className="text-xs text-zinc-500 text-center">
-              Ce formulaire ouvrira votre client e-mail par défaut.
-              <br />
-              Vous pouvez aussi nous écrire directement à{" "}
-              <a href="mailto:contact@cinemax.local" className="text-purple-400 hover:text-purple-300">
-                contact@cinemax.local
-              </a>
-              .
-            </p>
-          </form>
-        </div>
+        <ContactForm />
       </div>
 
       {/* FAQ rapide */}
