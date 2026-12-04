@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { fetchTmdbOverviewByTitle } from "@/lib/tmdb";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { providerSources, vidzySources } from "@/lib/player-sources";
+import { resolveComplementaryPartnerPlaybackSources } from "@/lib/partner-playback";
 import {
   fetchMovieEmbeds,
   PARTNER_PROVIDER,
@@ -76,10 +77,16 @@ export default async function PartnerMoviePage({
 
   const title = asset?.title ?? "Film";
 
-  const [overview, playback, embeds] = await Promise.all([
+  const [overview, playback, embeds, complementarySources] = await Promise.all([
     fetchTmdbOverviewByTitle(title),
     resolveCatalogPlayback(title, "MOVIE", asset?.releaseYear ?? null),
     fetchMovieEmbeds(id).catch(() => []),
+    resolveComplementaryPartnerPlaybackSources(
+      "frenchstream",
+      title,
+      "MOVIE",
+      asset?.releaseYear ?? null,
+    ).catch(() => []),
   ]);
 
   const sources = [
@@ -89,6 +96,7 @@ export default async function PartnerMoviePage({
       1,
       "frenchstream",
     ),
+    ...complementarySources,
   ];
 
   const poster = asset?.posterUrl ?? playback?.poster ?? null;

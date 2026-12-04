@@ -21,6 +21,7 @@ import {
 } from "@/lib/tmdb";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { providerSources, vidzySources } from "@/lib/player-sources";
+import { resolveComplementaryPartnerPlaybackSources } from "@/lib/partner-playback";
 import {
   episodeNumbersForSeason,
   pickActiveSeason,
@@ -119,9 +120,20 @@ export default async function FStreamTvSeriesPage({
     detail && ficheSeason === activeSeason
       ? providerSources(detail.streams, ficheSeason, "fstreamtv")
       : [];
+  const complementarySources =
+    ficheSeason === activeSeason
+      ? await resolveComplementaryPartnerPlaybackSources(
+          "fstreamtv",
+          title,
+          "SERIES",
+          asset?.releaseYear ?? null,
+          activeSeason,
+        ).catch(() => [])
+      : [];
   const sources = [
     ...(playback?.available ? vidzySources(playback) : []),
     ...providerSrcs,
+    ...complementarySources,
   ];
 
   if (sources.length === 0) {

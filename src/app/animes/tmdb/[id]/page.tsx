@@ -25,7 +25,7 @@ import {
   pickActiveSeason,
   resolveDisplayedEpisodes,
 } from "@/lib/episode-list";
-import { resolvePartnerPlaybackSources } from "@/lib/partner-playback";
+import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
 /**
@@ -94,7 +94,7 @@ export default async function TmdbAnimePage({ params, searchParams }: TmdbAnimeP
 
   // Le partenaire classe les animés comme des séries (fiche par saison) :
   // on ne récupère que la saison active, alignée sur la grille Vidzy.
-  const partnerSources = await resolvePartnerPlaybackSources(
+  const partnerSources = await resolveAllPartnerPlaybackSources(
     title,
     "ANIME",
     asset?.releaseYear ?? null,

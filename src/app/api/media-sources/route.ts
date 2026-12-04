@@ -12,7 +12,9 @@ import {
   fetchSeriesDetail as fetchPartnerSeriesDetail,
 } from "@/modules/providers/partner/partner.client";
 import {
-  resolvePartnerPlaybackSources,
+  resolveAllPartnerPlaybackSources,
+  resolveComplementaryPartnerPlaybackSources,
+  resolveFStreamTvPlaybackSources,
 } from "@/lib/partner-playback";
 import { publicOrigin } from "@/lib/public-origin";
 import {
@@ -71,7 +73,7 @@ export async function GET(request: NextRequest) {
       }
 
       if (title) {
-        const partnerSources = await resolvePartnerPlaybackSources(
+        const partnerSources = await resolveAllPartnerPlaybackSources(
           title,
           contentType,
           releaseYear
@@ -108,6 +110,17 @@ export async function GET(request: NextRequest) {
           sources.push(...providerSources(detail.streams, 1, "fstreamtv"));
         }
       }
+
+      if (title) {
+        sources.push(
+          ...(await resolveComplementaryPartnerPlaybackSources(
+            "fstreamtv",
+            title,
+            contentType,
+            releaseYear,
+          ).catch(() => [])),
+        );
+      }
     } else {
       // 4. Fournisseur Partenaire (FrenchStream)
       if (contentType === "MOVIE") {
@@ -134,6 +147,16 @@ export async function GET(request: NextRequest) {
         if (detail?.streams && detail.streams.length > 0) {
           sources.push(...providerSources(detail.streams, 1, "frenchstream"));
         }
+      }
+
+      if (title && (provider === "FRENCHSTREAM" || provider === "PARTNER")) {
+        sources.push(
+          ...(await resolveFStreamTvPlaybackSources(
+            title,
+            contentType,
+            releaseYear,
+          ).catch(() => [])),
+        );
       }
     }
 

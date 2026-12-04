@@ -25,10 +25,7 @@ import {
 } from "@/lib/tmdb";
 import { resolvePlaybackByTmdbId } from "@/lib/vidzy";
 import { vidzySources, type PlayerSource } from "@/lib/player-sources";
-import {
-  resolveFStreamTvPlaybackSources,
-  resolvePartnerPlaybackSources,
-} from "@/lib/partner-playback";
+import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
 import {
   episodeNumbersForSeason,
   pickActiveSeason,
@@ -138,7 +135,7 @@ export async function GET(request: NextRequest) {
   // 6. Sources partenaires
   const canResolvePartnerSources = type !== "tv" || activeSeason !== null;
   const partnerSources = canResolvePartnerSources
-    ? await resolvePartnerPlaybackSources(
+    ? await resolveAllPartnerPlaybackSources(
         mediaTitle,
         contentType,
         mediaYear,
@@ -146,20 +143,9 @@ export async function GET(request: NextRequest) {
       ).catch(() => [])
     : [];
 
-  const fallbackSources =
-    partnerSources.length > 0 || !canResolvePartnerSources
-      ? []
-      : await resolveFStreamTvPlaybackSources(
-          mediaTitle,
-          contentType,
-          mediaYear,
-          type === "tv" ? activeSeason ?? undefined : undefined,
-        ).catch(() => []);
-
   const sources: PlayerSource[] = [
     ...(playback?.available ? vidzySources(playback) : []),
     ...partnerSources,
-    ...fallbackSources,
   ];
 
   // 7. Langues disponibles

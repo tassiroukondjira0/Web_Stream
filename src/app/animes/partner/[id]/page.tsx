@@ -12,7 +12,7 @@ import { EpisodeList } from "@/components/EpisodeList";
 import { prisma } from "@/lib/prisma";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { vidzySources } from "@/lib/player-sources";
-import { resolvePartnerPlaybackSources } from "@/lib/partner-playback";
+import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
 import {
   fetchTvDetails,
   fetchTvSeasonsPosters,
@@ -115,7 +115,7 @@ export default async function PartnerAnimePage({
 
   // Le partenaire publie une fiche par saison : on résout les flux de la
   // saison active (et non systématiquement ceux de la saison 1).
-  const providerSrcs = await resolvePartnerPlaybackSources(
+  const providerSrcs = await resolveAllPartnerPlaybackSources(
     title,
     "ANIME",
     year,

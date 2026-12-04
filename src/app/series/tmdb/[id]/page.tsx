@@ -27,8 +27,7 @@ import {
   resolveDisplayedEpisodes,
 } from "@/lib/episode-list";
 import {
-  resolveFStreamTvPlaybackSources,
-  resolvePartnerPlaybackSources,
+  resolveAllPartnerPlaybackSources,
 } from "@/lib/partner-playback";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
@@ -129,28 +128,16 @@ export default async function TmdbSeriesPage({ params, searchParams }: TmdbSerie
 
   // Sources partenaire : le partenaire publie une fiche PAR saison, on ne
   // récupère donc que celle de la saison active (après la grille Vidzy).
-  const partnerSources = await resolvePartnerPlaybackSources(
+  const partnerSources = await resolveAllPartnerPlaybackSources(
     title,
     "SERIES",
     asset?.releaseYear ?? null,
     activeSeason,
   ).catch(() => []);
 
-  // Repli : fournisseur secondaire si le partenaire n'expose aucune source.
-  const fallbackSources =
-    partnerSources.length > 0
-      ? []
-      : await resolveFStreamTvPlaybackSources(
-          title,
-          "SERIES",
-          asset?.releaseYear ?? null,
-          activeSeason,
-        ).catch(() => []);
-
   const sources = [
     ...(playback?.available ? vidzySources(playback) : []),
     ...partnerSources,
-    ...fallbackSources,
   ];
 
   if (sources.length === 0) {

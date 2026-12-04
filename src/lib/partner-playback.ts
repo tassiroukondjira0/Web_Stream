@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeTitleKey } from "@/lib/title-key";
-import { providerSources, type PlayerSource } from "@/lib/player-sources";
+import { mergePlayerSources, providerSources, type PlayerSource } from "@/lib/player-sources";
 import { filterPlayableSources } from "@/lib/embed-health";
 import {
   PARTNER_PROVIDER,
@@ -36,9 +36,8 @@ export async function resolvePartnerPlaybackSources(
 }
 
 /**
- * Résout les flux du fournisseur de repli `french-streaming.tv` (mêmes règles
- * de correspondance que le partenaire principal). Appelé seulement quand le
- * partenaire principal n'expose aucune source lisible.
+ * Résout les flux de FStreamTV avec les mêmes règles de correspondance que le
+ * partenaire principal; les deux fournisseurs peuvent être combinés.
  */
 export async function resolveFStreamTvPlaybackSources(
   title: string,
@@ -55,6 +54,34 @@ export async function resolveFStreamTvPlaybackSources(
     season,
     { fetchSeriesDetail: fetchFStreamTvSeriesDetail, fetchMovieEmbeds: fetchFStreamTvMovieEmbeds },
   );
+}
+
+/** Résout les sources lisibles publiées par les deux fournisseurs partenaires. */
+export async function resolveAllPartnerPlaybackSources(
+  title: string,
+  contentType: "MOVIE" | "SERIES" | "ANIME",
+  year: number | null,
+  season = 1,
+): Promise<PlayerSource[]> {
+  const [partnerSources, fstreamTvSources] = await Promise.all([
+    resolvePartnerPlaybackSources(title, contentType, year, season).catch(() => []),
+    resolveFStreamTvPlaybackSources(title, contentType, year, season).catch(() => []),
+  ]);
+
+  return mergePlayerSources(partnerSources, fstreamTvSources);
+}
+
+/** Résout le fournisseur partenaire alternatif à celui de la fiche courante. */
+export function resolveComplementaryPartnerPlaybackSources(
+  primaryProvider: "frenchstream" | "fstreamtv",
+  title: string,
+  contentType: "MOVIE" | "SERIES" | "ANIME",
+  year: number | null,
+  season = 1,
+): Promise<PlayerSource[]> {
+  return primaryProvider === "fstreamtv"
+    ? resolvePartnerPlaybackSources(title, contentType, year, season)
+    : resolveFStreamTvPlaybackSources(title, contentType, year, season);
 }
 
 type ProviderDetail = Awaited<ReturnType<typeof fetchSeriesDetail>>;

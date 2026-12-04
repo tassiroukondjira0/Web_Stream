@@ -15,6 +15,7 @@ import { EXT_DOC_PREFIX, isExternalEmbedHost, originalEmbedUrl } from "../src/li
 import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
 import {
+  mergePlayerSources,
   providerSources,
   selectPlayerFallbackSources,
   selectPlayerSource,
@@ -411,6 +412,21 @@ async function runValidationTests() {
   const [partnerSource] = providerSources([
     { lang: "vf", episode: 1, host: "uqload", url: "https://uqload.to/embed/movie" },
   ]);
+  const secondProviderSource = {
+    ...partnerSource,
+    host: "ext:frenchstream:uqload",
+    url: "https://frenchstream.example/embed/movie",
+  };
+  const mergedPartnerSources = mergePlayerSources(
+    [partnerSource, secondProviderSource],
+    [partnerSource],
+  );
+  assert(
+    mergedPartnerSources.length === 2 &&
+      mergedPartnerSources.some((source) => source.host === partnerSource.host) &&
+      mergedPartnerSources.some((source) => source.host === secondProviderSource.host),
+    "Playback : les hébergeurs partenaires distincts sont conservés sans dupliquer une même source",
+  );
   assert(
     selectPlayerSource([vidzySource, partnerSource], null, "vf")?.host === partnerSource.host &&
       selectPlayerSource([partnerSource, vidzySource], null, "vf")?.host === partnerSource.host,

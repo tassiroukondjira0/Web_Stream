@@ -11,10 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { fetchTmdbOverviewById } from "@/lib/tmdb";
 import { resolvePlaybackByTmdbId } from "@/lib/vidzy";
 import { vidzySources } from "@/lib/player-sources";
-import {
-  resolveFStreamTvPlaybackSources,
-  resolvePartnerPlaybackSources,
-} from "@/lib/partner-playback";
+import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
 /**
@@ -66,23 +63,14 @@ export default async function TmdbMoviePage({ params, searchParams }: TmdbMovieP
   const [overview, playback, partnerSources] = await Promise.all([
     fetchTmdbOverviewById(id, "movie"),
     resolvePlaybackByTmdbId(id, "movie"),
-    resolvePartnerPlaybackSources(title, "MOVIE", asset?.releaseYear ?? null).catch(
+    resolveAllPartnerPlaybackSources(title, "MOVIE", asset?.releaseYear ?? null).catch(
       () => [],
     ),
   ]);
 
-  // Repli : fournisseur secondaire si le partenaire n'expose aucune source.
-  const fallbackSources =
-    partnerSources.length > 0
-      ? []
-      : await resolveFStreamTvPlaybackSources(title, "MOVIE", asset?.releaseYear ?? null).catch(
-          () => [],
-        );
-
   const sources = [
     ...(playback?.available ? vidzySources(playback) : []),
     ...partnerSources,
-    ...fallbackSources,
   ];
 
   const poster = asset?.posterUrl ?? playback?.poster ?? null;

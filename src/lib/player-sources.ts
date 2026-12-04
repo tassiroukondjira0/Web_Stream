@@ -38,6 +38,18 @@ export interface PlayerSelection {
   episode?: number | null;
 }
 
+/** Fusionne les sources sans dupliquer un même flux sur un même épisode. */
+export function mergePlayerSources(...collections: PlayerSource[][]): PlayerSource[] {
+  const seen = new Set<string>();
+
+  return collections.flat().filter((source) => {
+    const key = `${source.lang.toLowerCase()}|${source.season}|${source.episode}|${source.url}`;
+    if (!source.url || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /** Choisit la source demandée, ou un hébergeur partenaire non-Vidzy par défaut. */
 export function selectPlayerSource(
   sources: PlayerSource[],
