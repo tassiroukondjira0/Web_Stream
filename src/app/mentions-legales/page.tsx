@@ -69,7 +69,7 @@ export default function MentionsPage() {
             </p>
             <p>
               <strong className="text-white">Contact éditorial et réclamations</strong> :{" "}
-              <a href="mailto:contact@cinemax.local" className="text-amber-400 hover:text-amber-300">contact@cinemax.local</a>
+              <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>
             </p>
             <p className="text-xs text-zinc-400">
               CinéMax est un service indépendant. Il n&apos;est affilié à aucun studio, réseau de télévision ou
@@ -101,7 +101,7 @@ export default function MentionsPage() {
             </p>
             <p className="text-xs text-zinc-400">
               Les coordonnées complètes de chaque hébergeur, ainsi que ses conditions propres, sont disponibles sur
-              demande écrite adressée à l&apos;éditeur à <a href="mailto:contact@cinemax.local" className="text-amber-400 hover:text-amber-300">contact@cinemax.local</a>.
+              demande écrite adressée à l&apos;éditeur à <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
             </p>
           </div>
         </section>
@@ -155,7 +155,7 @@ export default function MentionsPage() {
           </p>
           <p className="mt-2">
             Pour exercer vos droits (accès, rectification, effacement, limitation, opposition, portabilité), écrivez à{" "}
-            <a href="mailto:privacy@cinemax.local" className="text-amber-400 hover:text-amber-300">privacy@cinemax.local</a>.
+            <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
             Nous nous engageons à vous répondre dans un délai de 30 jours maximum.
           </p>
         </section>
@@ -177,7 +177,7 @@ export default function MentionsPage() {
           </p>
           <p className="mt-2">
             <strong className="text-white">Contact dédié aux droits</strong> :{" "}
-            <a href="mailto:droits@cinemax.local" className="text-amber-400 hover:text-amber-300">droits@cinemax.local</a>
+            <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>
           </p>
           <p className="mt-2 text-xs text-zinc-400">
             CinéMax s&apos;engage à traiter tout signalement légitime dans un délai de 48 heures ouvrées et à prendre les
@@ -238,7 +238,7 @@ export default function MentionsPage() {
           </p>
           <p className="mt-2 text-xs text-zinc-400">
             Pour toute question relative à ces mentions légales, contactez-nous à{" "}
-            <a href="mailto:contact@cinemax.local" className="text-amber-400 hover:text-amber-300">contact@cinemax.local</a>.
+            <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
           </p>
         </section>
 
@@ -272,7 +272,7 @@ export default function MentionsPage() {
             </p>
             <p className="text-xs text-zinc-400">
               Si vous estimez qu&apos;un contenu inapproprié est accessible aux mineurs, signalez-le à{" "}
-              <a href="mailto:contact@cinemax.local" className="text-amber-400 hover:text-amber-300">contact@cinemax.local</a>.
+              <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
             </p>
           </div>
         </section>
@@ -301,7 +301,7 @@ export default function MentionsPage() {
             <p>
               <strong className="text-white">Amélioration continue</strong> : Nous travaillons continuellement à améliorer
               l&apos;accessibilité de notre plateforme. Si vous rencontrez un obstacle ou avez des suggestions, contactez-nous
-              à <a href="mailto:accessibilite@cinemax.local" className="text-amber-400 hover:text-amber-300">accessibilite@cinemax.local</a>.
+              à <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
             </p>
             <p className="text-xs text-zinc-400">
               Conformément à la réglementation en vigueur, nous nous engageons à atteindre un niveau d&apos;accessibilité

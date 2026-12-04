@@ -62,11 +62,11 @@ export default function PrivacyPage() {
             </p>
             <p>
               <strong className="text-white">Contact DPO</strong> :{" "}
-              <a href="mailto:privacy@cinemax.local" className="text-amber-400 hover:text-amber-300">privacy@cinemax.local</a>
+              <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>
             </p>
             <p>
               <strong className="text-white">Contact général</strong> :{" "}
-              <a href="mailto:contact@cinemax.local" className="text-amber-400 hover:text-amber-300">contact@cinemax.local</a>
+              <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>
             </p>
             <p className="text-zinc-300">
               La présente politique décrit quelles données personnelles nous collectons, pourquoi nous les traitons,
@@ -299,7 +299,7 @@ export default function PrivacyPage() {
           </p>
           <ul className="mt-2 ml-4 list-disc space-y-1.5 text-zinc-300">
             <li>Depuis la page <Link href="/mon-compte" className="text-amber-400 hover:text-amber-300">Mon Compte</Link> pour certaines actions (modification du profil, suppression du compte).</li>
-            <li>Par e-mail à <a href="mailto:privacy@cinemax.local" className="text-amber-400 hover:text-amber-300">privacy@cinemax.local</a> pour les demandes plus complexes.</li>
+            <li>Par e-mail à <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a> pour les demandes plus complexes.</li>
           </ul>
           <p className="mt-2">
             Nous nous engageons à traiter votre demande dans un délai de 30 jours maximum, et à vous fournir une réponse
@@ -327,7 +327,7 @@ export default function PrivacyPage() {
           </p>
           <p className="mt-3 text-xs text-zinc-400">
             Pour toute question relative à cette politique, contactez-nous à{" "}
-            <a href="mailto:privacy@cinemax.local" className="text-amber-400 hover:text-amber-300">privacy@cinemax.local</a>.
+            <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
           </p>
         </section>
 
@@ -347,7 +347,7 @@ export default function PrivacyPage() {
               sciemment les données personnelles de mineurs de moins de 13 ans sans le consentement d&apos;un parent
               ou d&apos;un tuteur légal. Si un parent ou tuteur estime que son enfant nous a fourni des données sans
               consentement, il peut nous contacter à{" "}
-              <a href="mailto:privacy@cinemax.local" className="text-amber-400 hover:text-amber-300">privacy@cinemax.local</a>
+              <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>
               {" "}pour demander la suppression de ces données.
             </p>
             <p>
@@ -372,11 +372,11 @@ export default function PrivacyPage() {
             <p>
               <strong className="text-white">Version simplifiée</strong> : Une version simplifiée de cette politique
               est disponible sur demande à{" "}
-              <a href="mailto:privacy@cinemax.local" className="text-amber-400 hover:text-amber-300">privacy@cinemax.local</a>.
+              <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
             </p>
             <p className="text-xs text-zinc-400">
               Si vous rencontrez un obstacle d&apos;accessibilité, contactez-nous à{" "}
-              <a href="mailto:accessibilite@cinemax.local" className="text-amber-400 hover:text-amber-300">accessibilite@cinemax.local</a>.
+              <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
             </p>
           </div>
         </section>

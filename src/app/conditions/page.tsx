@@ -159,7 +159,7 @@ export default function TermsPage() {
             sur CinéMax porte atteinte à vos prérogatives, veuillez suivre la procédure suivante :
           </p>
           <ol className="mt-3 list-decimal list-inside space-y-2 text-sm text-zinc-300">
-            <li><strong className="text-white">Signalement</strong> : Adressez un avis complet à <strong>droits@cinemax.local</strong> en précisant le titre de l&apos;œuvre, l&apos;URL exacte du contenu, la nature de votre droit, et toute preuve de titularité.</li>
+            <li><strong className="text-white">Signalement</strong> : Adressez un avis complet à <strong>cinemax.app221@gmail.com</strong> en précisant le titre de l&apos;œuvre, l&apos;URL exacte du contenu, la nature de votre droit, et toute preuve de titularité.</li>
             <li><strong className="text-white">Accusé de réception</strong> : Vous recevrez un accusé de réception sous 24 heures ouvrées confirmant la prise en compte de votre signalement.</li>
             <li><strong className="text-white">Mesure conservatoire</strong> : Désactivation immédiate du contenu contesté sous 48 heures maximum, à titre conservatoire, durant l&apos;instruction du litige.</li>
             <li><strong className="text-white">Instruction</strong> : L&apos;équipe juridique examinera votre demande et vous informera de la décision dans un délai de 15 jours ouvrées.</li>
@@ -308,7 +308,7 @@ export default function TermsPage() {
           </p>
           <p className="mt-4 text-xs text-zinc-400">
             Pour toute question relative à ces conditions, contactez-nous à{" "}
-            <a href="mailto:contact@cinemax.local" className="text-amber-400 hover:text-amber-300">contact@cinemax.local</a>.
+            <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
           </p>
         </section>
 
@@ -364,7 +364,7 @@ export default function TermsPage() {
             </ul>
             <p className="text-xs text-zinc-400">
               Si vous rencontrez un obstacle d&apos;accessibilité, contactez-nous à{" "}
-              <a href="mailto:accessibilite@cinemax.local" className="text-amber-400 hover:text-amber-300">accessibilite@cinemax.local</a>.
+              <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">cinemax.app221@gmail.com</a>.
             </p>
           </div>
         </section>
