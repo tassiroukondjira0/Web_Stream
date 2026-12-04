@@ -412,9 +412,9 @@ async function runValidationTests() {
     { lang: "vf", episode: 1, host: "uqload", url: "https://uqload.to/embed/movie" },
   ]);
   assert(
-    selectPlayerSource([vidzySource, partnerSource], null, "vf")?.host === vidzySource.host &&
-      selectPlayerSource([partnerSource, vidzySource], null, "vf")?.host === vidzySource.host,
-    "Playback : Vidzy est sélectionné par défaut même si une source partenaire est disponible",
+    selectPlayerSource([vidzySource, partnerSource], null, "vf")?.host === partnerSource.host &&
+      selectPlayerSource([partnerSource, vidzySource], null, "vf")?.host === partnerSource.host,
+    "Playback : un lecteur partenaire non-Vidzy est prioritaire par défaut",
   );
   assert(
     selectPlayerSource([partnerSource, vidzySource], VIDZY_HOST, "vf")?.host === VIDZY_HOST,
@@ -425,13 +425,17 @@ async function runValidationTests() {
   const uqloadSource = { ...partnerSource, host: "ext:fstreamtv:uqload", label: "Uqload" };
   const premiumSource = { ...partnerSource, host: "ext:fstreamtv:premium", label: "Premium" };
   assert(
-    selectPlayerSource([providerVidzySource, kokoflixSource], null, "vf")?.host === providerVidzySource.host &&
-      selectPlayerSource([kokoflixSource, providerVidzySource], null, "vf")?.host === providerVidzySource.host,
-    "Playback : un embed fournisseur Vidzy est sélectionné avant les autres partenaires",
+    selectPlayerSource([providerVidzySource, kokoflixSource], null, "vf")?.host === kokoflixSource.host &&
+      selectPlayerSource([kokoflixSource, providerVidzySource], null, "vf")?.host === kokoflixSource.host,
+    "Playback : un hébergeur partenaire non-Vidzy est choisi avant l'embed Vidzy défaillant",
   );
   assert(
     selectPlayerSource([providerVidzySource, kokoflixSource], providerVidzySource.host, "vf")?.host === providerVidzySource.host,
     "Playback : le choix manuel d'un embed Vidzy reste sélectionné",
+  );
+  assert(
+    selectPlayerSource([providerVidzySource], null, "vf")?.host === providerVidzySource.host,
+    "Playback : Vidzy reste disponible comme source de repli quand aucun autre hébergeur n'existe",
   );
   assert(
     selectPlayerFallbackSources(

@@ -38,7 +38,7 @@ export interface PlayerSelection {
   episode?: number | null;
 }
 
-/** Choisit la source demandée, ou Vidzy par défaut avant les partenaires. */
+/** Choisit la source demandée, ou un hébergeur partenaire non-Vidzy par défaut. */
 export function selectPlayerSource(
   sources: PlayerSource[],
   requestedHost: string | null | undefined,
@@ -54,6 +54,12 @@ export function selectPlayerSource(
       /vidzy/i.test(`${source.host} ${source.label}`) &&
       source.lang.toLowerCase() === language,
   );
+  const nonVidzyProviderSource = sources.find(
+    (source) =>
+      source.host.startsWith("ext:") &&
+      !/vidzy/i.test(`${source.host} ${source.label}`) &&
+      source.lang.toLowerCase() === language,
+  );
   const providerSource = sources.find(
     (source) => source.host.startsWith("ext:") && source.lang.toLowerCase() === language,
   );
@@ -61,7 +67,8 @@ export function selectPlayerSource(
   return (
     selectedByRequest ??
     (!requestedHost
-      ? preferredVidzySource ??
+      ? nonVidzyProviderSource ??
+        preferredVidzySource ??
         providerSource ??
         sources.find(
           (source) => source.host === VIDZY_HOST && source.lang.toLowerCase() === language,
