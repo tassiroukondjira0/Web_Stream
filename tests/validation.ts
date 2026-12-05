@@ -13,6 +13,7 @@ import {
 import { getAllMedias } from "../src/lib/catalog";
 import { EXT_DOC_PREFIX, isExternalEmbedHost, originalEmbedUrl } from "../src/lib/embed-ext";
 import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
+import { buildUnavailableEmbedHtml } from "../src/lib/embed-unavailable";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
 import {
   mergePlayerSources,
@@ -354,6 +355,10 @@ async function runValidationTests() {
       uqloadCsp.includes("sandbox allow-scripts") &&
       !buildExternalEmbedCsp("uqload.example.attacker").includes("'unsafe-eval'"),
     "Lecture : eval est limité aux embeds UQload/FSVID, avec sandbox et sans exception pour les autres hôtes",
+  );
+  assert(
+    buildUnavailableEmbedHtml("L'hébergeur ne répond pas.").includes("videoError"),
+    "Lecture : une page proxy indisponible signale immédiatement l'échec au lecteur parent",
   );
 
   const tmdbEpisodes = resolveDisplayedEpisodes({
