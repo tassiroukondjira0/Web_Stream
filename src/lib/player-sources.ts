@@ -146,12 +146,7 @@ function hostLabel(host: string, url: string): string {
   return hostname ?? host;
 }
 
-/** Sources Vidzy (TMDB) : une entrée par langue × saison × épisode.
- *
- * Les URLs passent par notre proxy `/api/embed` qui injecte le token `gk`
- * (obtenu côté serveur avec des param whitelistés) dans le HTML d'embed.
- * Sans ce token, le CDN Vidzy rejette les segments HLS après ~90 s de grâce
- * et la lecture stalle. */
+/** Sources Vidzy (TMDB) : une entrée par langue × saison × épisode. */
 export function vidzySources(playback: CatalogPlayback): PlayerSource[] {
   const langs = playback.languages.length > 0 ? playback.languages : ["vf"];
 
@@ -162,7 +157,7 @@ export function vidzySources(playback: CatalogPlayback): PlayerSource[] {
       lang,
       season: 1,
       episode: 1,
-      url: proxiedVidzyUrl(vidzyMovieUrl(playback.tmdbId, { lang })),
+      url: vidzyMovieUrl(playback.tmdbId, { lang }),
     }));
   }
 
@@ -178,9 +173,7 @@ export function vidzySources(playback: CatalogPlayback): PlayerSource[] {
           lang,
           season: s.season,
           episode,
-          url: proxiedVidzyUrl(
-            vidzySeriesUrl(playback.tmdbId, s.season, episode, { lang, autonext: true }),
-          ),
+          url: vidzySeriesUrl(playback.tmdbId, s.season, episode, { lang, autonext: true }),
         });
       }
     }
@@ -188,18 +181,10 @@ export function vidzySources(playback: CatalogPlayback): PlayerSource[] {
   return sources;
 }
 
-/**
- * Enveloppe une URL wrapper Vidzy dans notre proxy `/api/embed?src=…`.
- * Le proxy récupère le HTML d'embed et y injecte le token `gk`.
- */
-function proxiedVidzyUrl(wrapperUrl: string): string {
-  return `/api/embed?src=${encodeURIComponent(wrapperUrl)}`;
-}
-
 /** Sources du fournisseur (iframes bruts) → une entrée par flux.
  *
- * Les embeds Vidzy exposés par le partenaire (vidzy.cc, vidzy.live…) subissent
- * le même problème de token `gk` : ils passent aussi par `/api/embed`.
+ * Les embeds Vidzy restent sur leur origine officielle afin que le fournisseur
+ * puisse appliquer ses propres règles d'origine et de lecture.
  * Les autres hébergeurs (uqload, voe, fsvid…) refusent le hotlink : ils
  * passent par `/api/embed/ext`, qui rejoue la requête avec le référent du
  * fournisseur et réécrit les appels runtime. */
@@ -223,7 +208,7 @@ export function providerSources(
       url: isVidaraUrl(s.url)
         ? s.url
         : isVidzyUrl(s.url)
-          ? proxiedVidzyUrl(s.url)
+          ? s.url
           : canSignExternalEmbeds() || isExternalEmbedHost(s.url)
             ? externalEmbedUrl(s.url)
             : s.url,

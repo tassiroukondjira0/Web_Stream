@@ -11,7 +11,7 @@
  *    automatiquement (`loadedmetadata`/`durationchange`).
  */
 export const PLAYER_BRIDGE_SCRIPT = `<script>(function(){
-var pending=null,lastPost=0;
+var pending=null,lastPost=0,attachedPlayer=null;
 function video(){return document.querySelector("video");}
 function post(m){try{if(window.parent&&window.parent!==window)window.parent.postMessage(m,"*");}catch(e){}}
 function ready(v){return !!v&&isFinite(v.duration)&&v.duration>0;}
@@ -28,9 +28,17 @@ function player(){
     return k&&ps[k]?ps[k]:null;
   }catch(e){return null;}
 }
+function attachPlayerError(){
+  var pl=player();
+  if(!pl||pl===attachedPlayer||typeof pl.on!=="function")return false;
+  attachedPlayer=pl;
+  pl.on("error",function(){post({action:"videoError"});});
+  return true;
+}
 document.addEventListener("loadedmetadata",function(e){
   if(e.target&&e.target.tagName==="VIDEO"){
     applyPending();
+    attachPlayerError();
     post({action:"videoReady"});
   }
 },true);
@@ -96,6 +104,11 @@ window.addEventListener("message",function(ev){
 if(document.documentElement){
   new MutationObserver(function(){
     if(pending!==null)applyPending();
+    attachPlayerError();
   }).observe(document.documentElement,{childList:true,subtree:true});
 }
+var playerErrorPoll=setInterval(function(){
+  if(attachPlayerError())clearInterval(playerErrorPoll);
+},250);
+setTimeout(function(){clearInterval(playerErrorPoll);},30000);
 })();</script>`;

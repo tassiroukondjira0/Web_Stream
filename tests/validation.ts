@@ -14,6 +14,7 @@ import { getAllMedias } from "../src/lib/catalog";
 import { EXT_DOC_PREFIX, isExternalEmbedHost, originalEmbedUrl } from "../src/lib/embed-ext";
 import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
 import { buildUnavailableEmbedHtml } from "../src/lib/embed-unavailable";
+import { PLAYER_BRIDGE_SCRIPT } from "../src/lib/player-bridge";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
 import {
   mergePlayerSources,
@@ -360,6 +361,11 @@ async function runValidationTests() {
     buildUnavailableEmbedHtml("L'hébergeur ne répond pas.").includes("videoError"),
     "Lecture : une page proxy indisponible signale immédiatement l'échec au lecteur parent",
   );
+  assert(
+    PLAYER_BRIDGE_SCRIPT.includes('pl.on("error"') &&
+      PLAYER_BRIDGE_SCRIPT.includes('post({action:"videoError"})'),
+    "Lecture : les erreurs fatales Video.js déclenchent immédiatement le repli de source",
+  );
 
   const tmdbEpisodes = resolveDisplayedEpisodes({
     tmdbEpisodes: [{ episode_number: 4, season_number: 3, name: "Épisode quatre" }],
@@ -397,6 +403,21 @@ async function runValidationTests() {
     emptySeasonalPlayback.length === 0,
     "Playback : aucune source Vidzy n'est créée avec une saison ou un épisode inventé",
   );
+  const vidzyMovieSources = vidzySources({
+    kind: "movie",
+    tmdbId: 123,
+    available: true,
+    title: "Film",
+    year: 2024,
+    poster: null,
+    languages: ["vf"],
+    seasons: [],
+    embedUrl: null,
+  });
+  assert(
+    vidzyMovieSources[0]?.url === "https://vidzy.org/movie/123/vf?color=7c3aed",
+    "Playback : le wrapper officiel Vidzy est chargé directement, sans réécriture du lecteur",
+  );
 
   const unknownEpisodeSources = providerSources(
     [{ lang: "vf", episode: 0, host: "host", url: "https://example.com/embed" }],
@@ -405,6 +426,13 @@ async function runValidationTests() {
     unknownEpisodeSources.length === 0,
     "Playback : les flux sans numéro d'épisode ne sont pas renommés épisode 1",
   );
+  const [partnerVidzySource] = providerSources([
+    { lang: "vf", episode: 1, host: "vidzy", url: "https://vidzy.cc/embed-player.html" },
+  ]);
+  assert(
+    partnerVidzySource?.url === "https://vidzy.cc/embed-player.html",
+    "Playback : les embeds Vidzy partenaires restent sur leur origine officielle",
+  );
 
   const vidzySource = {
     host: VIDZY_HOST,
@@ -412,7 +440,7 @@ async function runValidationTests() {
     lang: "vf",
     season: 1,
     episode: 1,
-    url: "/api/embed?src=https%3A%2F%2Fvidzy.org%2Fmovie%2F123%2Fvf",
+    url: "https://vidzy.org/movie/123/vf?color=7c3aed",
   };
   const [partnerSource] = providerSources([
     { lang: "vf", episode: 1, host: "uqload", url: "https://uqload.to/embed/movie" },

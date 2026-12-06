@@ -8,12 +8,10 @@ import { AlertTriangle, Loader2, RotateCw } from "lucide-react";
 /**
  * Cadre de lecture (client) : iframe + rechargement + détection de blocage.
  *
- * Les embeds gratuits (Vidzy) signent leurs segments CDN avec un token qui
- * expire parfois en cours de lecture (403 sur les segments). Changer la clé
- * React (nouveau document) régénère le token côté serveur du lecteur sans
- * recharger notre page ni perdre la sélection langue/épisode.
+ * Les lecteurs tiers Vidzy sont chargés directement depuis leur origine; les
+ * autorisations et renouvellements de leurs flux restent gérés par Vidzy.
  *
- * Le script injecté dans l'iframe (`PLAYER_BRIDGE_SCRIPT`) poste
+ * Quand un bridge est disponible, le script injecté dans l'iframe poste
  * `{action:'timeupdate'|'play'|'pause'|'videoEnded'|'videoError'}` au parent.
  * Une pause manuelle n'est PAS un blocage : le watchdog est suspendu tant que
  * la vidéo est en pause. Un silence prolongé pendant la lecture signale un
@@ -128,14 +126,14 @@ export function EmbedFrame({
 
   const isProxiedEmbed = src.startsWith("/api/embed?src=");
   const isExtEmbed = src.startsWith("/api/embed/ext?u=");
+  const isDirectVidzyEmbed = !isProxiedEmbed && /vidzy/i.test(sourceHost);
   const failureStorageKey = `cinemax:player-failures:${selectionKey}`;
   const progressKey = mediaSlug
     ? localKey(mediaSlug, season ?? null, episode ?? null)
     : null;
 
-  // Raccourci sandbox :
-  // - Vidzy a besoin d'une origine opaque (sans allow-same-origin) pour que
-  //   ses requêtes CDN partent avec `Origin: null`.
+  // Les anciens embeds proxifiés restent sandboxés; le lecteur Vidzy officiel
+  // est désormais chargé directement depuis l'origine du fournisseur.
   const sandboxPolicy = isProxiedEmbed
     ? "allow-scripts allow-forms allow-popups allow-presentation"
     : isExtEmbed
@@ -204,12 +202,18 @@ export function EmbedFrame({
 
   const handleIframeLoad = useCallback(() => {
     if (hasPlayerRespondedRef.current) return;
+    if (isDirectVidzyEmbed) {
+      // Le lecteur tiers est cross-origin : on ne peut pas vérifier son état
+      // interne ni déclencher un fallback fiable sur un simple événement load.
+      markPlayerResponded();
+      return;
+    }
     if (startupTimer.current) clearTimeout(startupTimer.current);
     startupTimer.current = setTimeout(() => {
       startupTimer.current = null;
       if (!hasPlayerRespondedRef.current) reportPlayerFailure();
     }, PLAYER_STARTUP_TIMEOUT_MS);
-  }, [reportPlayerFailure]);
+  }, [isDirectVidzyEmbed, markPlayerResponded, reportPlayerFailure]);
 
   useEffect(() => {
     hasPlayerRespondedRef.current = false;
