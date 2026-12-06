@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { sendNewsletterCampaign } from "@/lib/emailjs";
 import { buildNewsletterDigest, getNewsletterPeriodKey } from "@/lib/newsletter-digest";
+import { sendNewsletterCampaign } from "@/lib/resend-newsletter";
 
 const CONTENT_TYPES = ["MOVIE", "SERIES", "ANIME"] as const;
 const NEWSLETTER_PROVIDERS = ["FRENCHMANGA", "FRENCHSTREAM", "FSTREAMTV", "TMDB"];
@@ -26,7 +26,10 @@ export async function runWeeklyNewsletter(): Promise<NewsletterRunResult> {
     throw new Error("Base de données indisponible.");
   }
 
-  const subscribers = await prisma.newsletterSubscriber.findMany({ select: { email: true } });
+  const subscribers = await prisma.newsletterSubscriber.findMany({
+    where: { unsubscribedAt: null },
+    select: { email: true, unsubscribeToken: true },
+  });
   if (subscribers.length === 0) {
     return { success: true, skipped: true, reason: "Aucun inscrit." };
   }
@@ -81,7 +84,7 @@ export async function runWeeklyNewsletter(): Promise<NewsletterRunResult> {
   }
 
   const delivery = await sendNewsletterCampaign(
-    subscribers.map((subscriber) => subscriber.email),
+    subscribers,
     content,
   );
   const status = delivery.failed === 0 ? "SENT" : delivery.sent === 0 ? "FAILED" : "PARTIAL";

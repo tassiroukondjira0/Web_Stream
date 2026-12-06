@@ -2443,6 +2443,8 @@ export type ProviderSyncRunScalarFieldEnum = (typeof ProviderSyncRunScalarFieldE
 export const NewsletterSubscriberScalarFieldEnum = {
   id: 'id',
   email: 'email',
+  unsubscribeToken: 'unsubscribeToken',
+  unsubscribedAt: 'unsubscribedAt',
   createdAt: 'createdAt'
 } as const
 

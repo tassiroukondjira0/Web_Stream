@@ -34,6 +34,12 @@ import { shouldResolveTmdbSources } from "../src/lib/media-sources-routing";
 import { parseMovieEmbeds } from "../src/modules/providers/partner/partner.client";
 import { buildNotificationRecipientWhere } from "../src/lib/notification-target";
 import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsletter-digest";
+import { buildNewsletterEmailMessage, deliverNewsletterCampaign } from "../src/lib/resend-newsletter";
+import {
+  buildNewsletterUnsubscribeUrl,
+  isNewsletterUnsubscribeRequest,
+  renderNewsletterUnsubscribePage,
+} from "../src/lib/newsletter-unsubscribe";
 import { getAppUrl } from "../src/lib/env";
 import { getPremiumPlanAmount } from "../src/lib/payments";
 import {
@@ -320,6 +326,67 @@ async function runValidationTests() {
       weeklyDigest.message.includes("Nouvelle sortie") &&
       weeklyDigest.message.includes("application"),
     "Newsletter : le digest contient les tendances, les derniers ajouts et les accès site/application",
+  );
+  const newsletterMessage = buildNewsletterEmailMessage(
+    { title: "<Nouveautés>", message: "TENDANCES\n• <script>non fiable</script>", link: "/nouveautes" },
+    {
+      appUrl: "https://cinemax.example",
+      unsubscribeUrl: buildNewsletterUnsubscribeUrl("test-token", "https://cinemax.example"),
+    },
+  );
+  assert(
+    newsletterMessage.subject === "<Nouveautés>" &&
+      newsletterMessage.text.includes("https://cinemax.example/nouveautes") &&
+      newsletterMessage.html.includes("&lt;script&gt;non fiable&lt;/script&gt;") &&
+      !newsletterMessage.html.includes("<script>") &&
+      newsletterMessage.html.includes("Web_Stream") &&
+      newsletterMessage.html.includes("<h2") &&
+      newsletterMessage.html.includes("<li") &&
+      newsletterMessage.html.includes("role=\"presentation\"") &&
+      newsletterMessage.html.includes("Se désinscrire de la newsletter") &&
+      newsletterMessage.text.includes("/api/newsletter/unsubscribe?token=test-token") &&
+      newsletterMessage.headers["List-Unsubscribe"] === "<https://cinemax.example/api/newsletter/unsubscribe?token=test-token>" &&
+      newsletterMessage.headers["List-Unsubscribe-Post"] === "List-Unsubscribe=One-Click",
+    "Newsletter Resend : template sécurisé, lien de désinscription visible et en-têtes one-click présents",
+  );
+  assert(
+    isNewsletterUnsubscribeRequest("List-Unsubscribe=One-Click") &&
+      isNewsletterUnsubscribeRequest("unsubscribe=confirm") &&
+      !isNewsletterUnsubscribeRequest("unexpected=value") &&
+      renderNewsletterUnsubscribePage("/api/newsletter/unsubscribe?token=a&b").includes("token=a&amp;b") &&
+      renderNewsletterUnsubscribePage("#", true).includes("Désinscription effectuée"),
+    "Newsletter : formulaires de confirmation et one-click identifiés, pages de résultat échappées",
+  );
+  let unsafeNewsletterLinkRejected = false;
+  try {
+    buildNewsletterEmailMessage(
+      { title: "Campagne", message: "Message", link: "javascript:alert(1)" },
+      { appUrl: "https://cinemax.example", unsubscribeUrl: "https://cinemax.example/unsubscribe" },
+    );
+  } catch {
+    unsafeNewsletterLinkRejected = true;
+  }
+  assert(unsafeNewsletterLinkRejected, "Newsletter Resend : les URL non HTTP(S) sont rejetées");
+  const newsletterDelivery = await deliverNewsletterCampaign(
+    Array.from({ length: 11 }, (_, index) => ({
+      email: `subscriber${index}@example.com`,
+      unsubscribeToken: `token-${index}`,
+    })),
+    { title: "Campagne", message: "Message", link: null },
+    "CinéMax <newsletter@example.com>",
+    async (recipient, email) => {
+      if (!email.text.includes(`token-${recipient.match(/subscriber(\d+)/)?.[1]}`)) {
+        throw new Error("Lien de désinscription incorrect");
+      }
+      if (recipient === "subscriber3@example.com") throw new Error("Adresse refusée");
+    },
+    "https://cinemax.example",
+  );
+  assert(
+    newsletterDelivery.sent === 10 &&
+      newsletterDelivery.failed === 1 &&
+      newsletterDelivery.error === "Adresse refusée",
+    "Newsletter Resend : les erreurs individuelles sont comptées sans arrêter les envois suivants",
   );
 
   assert(

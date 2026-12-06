@@ -191,6 +191,8 @@ Renseigner les variables pour **Production** et **Preview** (cocher les deux col
 | `NEXT_PUBLIC_APP_NAME` | `CinéMax` | Nom affiché |
 | `NEXT_PUBLIC_APP_URL` | *(optionnel)* | Voir encadré ci-dessous |
 | `TMDB_API_TOKEN` | Token TMDB (v4) | Affiches et métadonnées |
+| `RESEND_API_KEY` | Clé API Resend | Nécessaire aux newsletters automatiques et administrateur |
+| `RESEND_FROM_EMAIL` | Adresse sur un domaine vérifié | Expéditeur des newsletters, par ex. `CinéMax <newsletter@exemple.com>` |
 | `CRON_SECRET` | Secret aléatoire fort | Optionnel : protège le déclenchement HTTP manuel du digest |
 
 > `NEXT_PUBLIC_APP_URL` : laisser vide pour le premier déploiement. Renseigner
@@ -198,7 +200,7 @@ Renseigner les variables pour **Production** et **Preview** (cocher les deux col
 
 ### Newsletter hebdomadaire sur Render
 
-Le fichier `render.yaml` définit un Cron Job indépendant des annonces admin, exécuté chaque lundi à 09:00 UTC (`0 9 * * 1`). Après avoir créé/synchronisé ce service Cron dans Render, renseignez-y `DATABASE_URL`, `DATABASE_READY=true`, les clés EmailJS (`EMAILJS_SERVICE_ID`, `EMAILJS_PUBLIC_KEY`, `EMAILJS_SECRET_KEY`, `EMAILJS_NEWSLETTER_TEMPLATE_ID`) et `NEXT_PUBLIC_APP_URL`. Ces variables doivent aussi être configurées sur le Cron Job, car elles ne sont pas automatiquement partagées avec le service web. Le template EmailJS doit utiliser les variables `email`, `title`, `message`, `link` et `site_url`; le digest hebdomadaire inclut les titres tendances et les derniers ajouts publiés.
+Le fichier `render.yaml` définit un Cron Job indépendant des annonces admin, exécuté chaque lundi à 09:00 UTC (`0 9 * * 1`). Après avoir créé/synchronisé ce service Cron dans Render, renseignez-y `DATABASE_URL`, `DATABASE_READY=true`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL` et `NEXT_PUBLIC_APP_URL`. Ces variables doivent être configurées sur le Cron Job, car elles ne sont pas automatiquement partagées avec le service web. Créez la clé API dans Resend et vérifiez le domaine utilisé dans `RESEND_FROM_EMAIL` avant l’envoi. Le digest hebdomadaire inclut les titres tendances et les derniers ajouts publiés. Chaque e-mail propose un lien de désinscription confirmé et les en-têtes standard de désinscription en un clic; les adresses désinscrites sont exclues des campagnes suivantes. Appliquez la migration `20261206_add_newsletter_unsubscribe` avant de réactiver `DATABASE_READY=true`. EmailJS reste utilisé pour l’authentification et les courriels de contact.
 
 ### 4. Vérifier la base de données
 
@@ -257,6 +259,7 @@ Ou sur l'interface Netlify : **Deploys** → **Trigger deploy**.
 | `NEXT_PUBLIC_APP_URL` | `src/lib/env.ts` | Build (inliné) |
 | `NEXT_PUBLIC_APP_NAME` | — *(non lue actuellement)* | Build |
 | `TMDB_API_TOKEN` / `TMDB_API_KEY` | `src/lib/tmdb.ts` | Runtime |
+| `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | `src/lib/resend-newsletter.ts` | Runtime |
 
 **Non utilisée** (ne la renseignez pas) : `NEXTAUTH_URL`.
 

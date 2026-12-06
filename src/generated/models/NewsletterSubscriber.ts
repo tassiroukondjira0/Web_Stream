@@ -27,18 +27,24 @@ export type AggregateNewsletterSubscriber = {
 export type NewsletterSubscriberMinAggregateOutputType = {
   id: string | null
   email: string | null
+  unsubscribeToken: string | null
+  unsubscribedAt: Date | null
   createdAt: Date | null
 }
 
 export type NewsletterSubscriberMaxAggregateOutputType = {
   id: string | null
   email: string | null
+  unsubscribeToken: string | null
+  unsubscribedAt: Date | null
   createdAt: Date | null
 }
 
 export type NewsletterSubscriberCountAggregateOutputType = {
   id: number
   email: number
+  unsubscribeToken: number
+  unsubscribedAt: number
   createdAt: number
   _all: number
 }
@@ -47,18 +53,24 @@ export type NewsletterSubscriberCountAggregateOutputType = {
 export type NewsletterSubscriberMinAggregateInputType = {
   id?: true
   email?: true
+  unsubscribeToken?: true
+  unsubscribedAt?: true
   createdAt?: true
 }
 
 export type NewsletterSubscriberMaxAggregateInputType = {
   id?: true
   email?: true
+  unsubscribeToken?: true
+  unsubscribedAt?: true
   createdAt?: true
 }
 
 export type NewsletterSubscriberCountAggregateInputType = {
   id?: true
   email?: true
+  unsubscribeToken?: true
+  unsubscribedAt?: true
   createdAt?: true
   _all?: true
 }
@@ -138,6 +150,8 @@ export type NewsletterSubscriberGroupByArgs<ExtArgs extends runtime.Types.Extens
 export type NewsletterSubscriberGroupByOutputType = {
   id: string
   email: string
+  unsubscribeToken: string
+  unsubscribedAt: Date | null
   createdAt: Date
   _count: NewsletterSubscriberCountAggregateOutputType | null
   _min: NewsletterSubscriberMinAggregateOutputType | null
@@ -165,27 +179,35 @@ export type NewsletterSubscriberWhereInput = {
   NOT?: Prisma.NewsletterSubscriberWhereInput | Prisma.NewsletterSubscriberWhereInput[]
   id?: Prisma.StringFilter<"NewsletterSubscriber"> | string
   email?: Prisma.StringFilter<"NewsletterSubscriber"> | string
+  unsubscribeToken?: Prisma.StringFilter<"NewsletterSubscriber"> | string
+  unsubscribedAt?: Prisma.DateTimeNullableFilter<"NewsletterSubscriber"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"NewsletterSubscriber"> | Date | string
 }
 
 export type NewsletterSubscriberOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
+  unsubscribeToken?: Prisma.SortOrder
+  unsubscribedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
 export type NewsletterSubscriberWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   email?: string
+  unsubscribeToken?: string
   AND?: Prisma.NewsletterSubscriberWhereInput | Prisma.NewsletterSubscriberWhereInput[]
   OR?: Prisma.NewsletterSubscriberWhereInput[]
   NOT?: Prisma.NewsletterSubscriberWhereInput | Prisma.NewsletterSubscriberWhereInput[]
+  unsubscribedAt?: Prisma.DateTimeNullableFilter<"NewsletterSubscriber"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"NewsletterSubscriber"> | Date | string
-}, "id" | "email">
+}, "id" | "email" | "unsubscribeToken">
 
 export type NewsletterSubscriberOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
+  unsubscribeToken?: Prisma.SortOrder
+  unsubscribedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.NewsletterSubscriberCountOrderByAggregateInput
   _max?: Prisma.NewsletterSubscriberMaxOrderByAggregateInput
@@ -198,66 +220,88 @@ export type NewsletterSubscriberScalarWhereWithAggregatesInput = {
   NOT?: Prisma.NewsletterSubscriberScalarWhereWithAggregatesInput | Prisma.NewsletterSubscriberScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"NewsletterSubscriber"> | string
   email?: Prisma.StringWithAggregatesFilter<"NewsletterSubscriber"> | string
+  unsubscribeToken?: Prisma.StringWithAggregatesFilter<"NewsletterSubscriber"> | string
+  unsubscribedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"NewsletterSubscriber"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"NewsletterSubscriber"> | Date | string
 }
 
 export type NewsletterSubscriberCreateInput = {
   id?: string
   email: string
+  unsubscribeToken: string
+  unsubscribedAt?: Date | string | null
   createdAt?: Date | string
 }
 
 export type NewsletterSubscriberUncheckedCreateInput = {
   id?: string
   email: string
+  unsubscribeToken: string
+  unsubscribedAt?: Date | string | null
   createdAt?: Date | string
 }
 
 export type NewsletterSubscriberUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
+  unsubscribeToken?: Prisma.StringFieldUpdateOperationsInput | string
+  unsubscribedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type NewsletterSubscriberUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
+  unsubscribeToken?: Prisma.StringFieldUpdateOperationsInput | string
+  unsubscribedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type NewsletterSubscriberCreateManyInput = {
   id?: string
   email: string
+  unsubscribeToken: string
+  unsubscribedAt?: Date | string | null
   createdAt?: Date | string
 }
 
 export type NewsletterSubscriberUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
+  unsubscribeToken?: Prisma.StringFieldUpdateOperationsInput | string
+  unsubscribedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type NewsletterSubscriberUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
+  unsubscribeToken?: Prisma.StringFieldUpdateOperationsInput | string
+  unsubscribedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type NewsletterSubscriberCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
+  unsubscribeToken?: Prisma.SortOrder
+  unsubscribedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
 export type NewsletterSubscriberMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
+  unsubscribeToken?: Prisma.SortOrder
+  unsubscribedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
 export type NewsletterSubscriberMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
+  unsubscribeToken?: Prisma.SortOrder
+  unsubscribedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -266,28 +310,36 @@ export type NewsletterSubscriberMinOrderByAggregateInput = {
 export type NewsletterSubscriberSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   email?: boolean
+  unsubscribeToken?: boolean
+  unsubscribedAt?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["newsletterSubscriber"]>
 
 export type NewsletterSubscriberSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   email?: boolean
+  unsubscribeToken?: boolean
+  unsubscribedAt?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["newsletterSubscriber"]>
 
 export type NewsletterSubscriberSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   email?: boolean
+  unsubscribeToken?: boolean
+  unsubscribedAt?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["newsletterSubscriber"]>
 
 export type NewsletterSubscriberSelectScalar = {
   id?: boolean
   email?: boolean
+  unsubscribeToken?: boolean
+  unsubscribedAt?: boolean
   createdAt?: boolean
 }
 
-export type NewsletterSubscriberOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "createdAt", ExtArgs["result"]["newsletterSubscriber"]>
+export type NewsletterSubscriberOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "unsubscribeToken" | "unsubscribedAt" | "createdAt", ExtArgs["result"]["newsletterSubscriber"]>
 
 export type $NewsletterSubscriberPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "NewsletterSubscriber"
@@ -295,6 +347,8 @@ export type $NewsletterSubscriberPayload<ExtArgs extends runtime.Types.Extension
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     email: string
+    unsubscribeToken: string
+    unsubscribedAt: Date | null
     createdAt: Date
   }, ExtArgs["result"]["newsletterSubscriber"]>
   composites: {}
@@ -721,6 +775,8 @@ export interface Prisma__NewsletterSubscriberClient<T, Null = never, ExtArgs ext
 export interface NewsletterSubscriberFieldRefs {
   readonly id: Prisma.FieldRef<"NewsletterSubscriber", 'String'>
   readonly email: Prisma.FieldRef<"NewsletterSubscriber", 'String'>
+  readonly unsubscribeToken: Prisma.FieldRef<"NewsletterSubscriber", 'String'>
+  readonly unsubscribedAt: Prisma.FieldRef<"NewsletterSubscriber", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"NewsletterSubscriber", 'DateTime'>
 }
     

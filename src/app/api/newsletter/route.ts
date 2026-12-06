@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readRequestBodyLimited } from "@/lib/request-body";
@@ -40,11 +41,18 @@ export async function POST(request: Request) {
     }
 
     if (process.env.DATABASE_READY === "true") {
-      await prisma.newsletterSubscriber.upsert({
+      const subscriber = await prisma.newsletterSubscriber.upsert({
         where: { email: normalized },
         update: {},
-        create: { email: normalized },
+        create: { email: normalized, unsubscribeToken: randomUUID() },
+        select: { id: true, unsubscribedAt: true },
       });
+      if (subscriber.unsubscribedAt) {
+        await prisma.newsletterSubscriber.updateMany({
+          where: { id: subscriber.id, unsubscribedAt: { not: null } },
+          data: { unsubscribeToken: randomUUID(), unsubscribedAt: null },
+        });
+      }
     } else {
       newsletterSubscribers.add(normalized);
     }

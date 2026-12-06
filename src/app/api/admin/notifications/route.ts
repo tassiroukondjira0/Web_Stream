@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserFromRequest, hasAdminAccess } from "@/lib/auth";
-import { sendNewsletterCampaign } from "@/lib/emailjs";
+import { sendNewsletterCampaign } from "@/lib/resend-newsletter";
 import { buildNotificationRecipientWhere, type NotificationTarget } from "@/lib/notification-target";
 
 async function requireAdmin(request: Request) {
@@ -62,7 +62,10 @@ export async function POST(request: Request) {
       : [];
     const shouldSendNewsletter = target === "NEWSLETTER";
     const newsletterSubscribers = shouldSendNewsletter
-      ? await prisma.newsletterSubscriber.findMany({ select: { email: true } })
+      ? await prisma.newsletterSubscriber.findMany({
+          where: { unsubscribedAt: null },
+          select: { email: true, unsubscribeToken: true },
+        })
       : [];
 
     if (users.length === 0 && newsletterSubscribers.length === 0) {
@@ -110,7 +113,7 @@ export async function POST(request: Request) {
 
     const newsletterResult = shouldSendNewsletter
       ? await sendNewsletterCampaign(
-          newsletterSubscribers.map((subscriber) => subscriber.email),
+          newsletterSubscribers,
           { title, message, link },
         )
       : { sent: 0, failed: 0 };
