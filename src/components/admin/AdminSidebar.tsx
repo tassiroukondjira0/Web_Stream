@@ -64,6 +64,7 @@ export function AdminSidebar({
   isSuperAdmin,
 }: AdminSidebarProps) {
   const items = navItems(isSuperAdmin);
+  const isCollapsed = collapsed && !mobileOpen;
 
   return (
     <>
@@ -79,11 +80,11 @@ export function AdminSidebar({
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/[0.08] bg-[#0d1220]/85 shadow-[0_0_60px_rgba(0,0,0,0.28)] backdrop-blur-2xl transition-all duration-300 lg:z-30 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        } ${collapsed ? "w-[72px]" : "w-[260px]"}`}
+        } ${mobileOpen ? "w-[260px]" : collapsed ? "w-[72px]" : "w-[260px]"}`}
       >
         {/* Logo / header */}
         <div className="flex h-16 items-center justify-between border-b border-white/[0.06] px-4">
-          {!collapsed && (
+          {!isCollapsed && (
             <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight text-white">
               <Image src="/logo.svg" alt="CinéMax" width={32} height={32} className="h-8 w-8" />
               <span className="bg-gradient-to-r from-violet-400 to-purple-300 bg-clip-text text-transparent">
@@ -91,7 +92,7 @@ export function AdminSidebar({
               </span>
             </Link>
           )}
-          {collapsed && (
+          {isCollapsed && (
             <Link href="/" className="flex items-center justify-center">
               <Image src="/logo.svg" alt="CinéMax" width={28} height={28} className="h-7 w-7" />
             </Link>
@@ -132,11 +133,11 @@ export function AdminSidebar({
                   isActive
                     ? "border border-violet-300/10 bg-gradient-to-r from-violet-500/25 via-violet-500/10 to-transparent text-violet-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                     : "border border-transparent text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
-                } ${collapsed ? "justify-center" : ""}`}
-                title={collapsed ? item.label : undefined}
+                } ${isCollapsed ? "justify-center" : ""}`}
+                title={isCollapsed ? item.label : undefined}
               >
                 <Icon className={`h-5 w-5 shrink-0 ${isActive ? "text-violet-400" : ""}`} />
-                {!collapsed && <span>{item.label}</span>}
+                {!isCollapsed && <span>{item.label}</span>}
               </button>
             );
           })}
@@ -147,11 +148,11 @@ export function AdminSidebar({
           <Link
             href="/"
             className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-zinc-400 transition-all hover:bg-white/5 hover:text-zinc-200 ${
-              collapsed ? "justify-center" : ""
+              isCollapsed ? "justify-center" : ""
             }`}
           >
             <LayoutDashboard className="h-5 w-5 shrink-0" />
-            {!collapsed && <span>Retour au site</span>}
+            {!isCollapsed && <span>Retour au site</span>}
           </Link>
         </div>
       </aside>

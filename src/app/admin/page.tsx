@@ -22,7 +22,6 @@ import {
   TrendingUp,
   Users,
   Film,
-  Eye as EyeIcon,
   Crown,
   Settings,
   Target,
@@ -53,6 +52,7 @@ interface MediaRecord {
   id: string;
   title: string;
   slug: string;
+  posterUrl?: string | null;
   type: string;
   accessLevel: string;
   releaseYear: number;
@@ -94,13 +94,18 @@ function isTargetedProviderAsset(value: unknown): value is TargetedProviderAsset
 export default function AdminDashboardPage() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [adminIdentity, setAdminIdentity] = useState<{
+    name: string;
+    email: string;
+    role: string;
+  } | null>(null);
   const [medias, setMedias] = useState<MediaRecord[]>([]);
   const [stats, setStats] = useState({ totalMedias: 0, published: 0, premium: 0, free: 0, partnerTotal: 0 });
   const [loading, setLoading] = useState(true);
 
   // Dashboard layout
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Formulaire d'ajout
@@ -201,21 +206,23 @@ export default function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     fetch("/api/auth/me", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.user?.role === "SUPER_ADMIN") setIsSuperAdmin(true);
+        const user = data?.user;
+        if (!active || !user) return;
+        setIsSuperAdmin(user.role === "SUPER_ADMIN");
+        setAdminIdentity({
+          name: typeof user.name === "string" && user.name.trim() ? user.name : "Administrateur",
+          email: typeof user.email === "string" ? user.email : "",
+          role: user.role === "SUPER_ADMIN" ? "Super administrateur" : "Administrateur",
+        });
       })
       .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    fetch("/api/auth/me", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.user?.role === "SUPER_ADMIN") setIsSuperAdmin(true);
-      })
-      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Chargement des titres partenaires (publication admin) — rechargé à chaque
@@ -672,26 +679,40 @@ export default function AdminDashboardPage() {
           {/* ===== OVERVIEW TAB ===== */}
           {(activeTab === "overview") && (
             <>
-              {/* Stat cards */}
-              <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.07] via-white/[0.035] to-white/[0.015] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl sm:flex-row sm:items-center sm:justify-between sm:p-6">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-violet-300/80">
-                    Votre espace de pilotage
-                  </p>
-                  <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                    Tout ce qui se passe sur CinéMax.
+                  <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/15 bg-emerald-400/[0.06] px-3 py-1 text-[10px] font-medium text-emerald-300/90">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
+                    Vue d&apos;ensemble
+                  </span>
+                  <h2 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                    Bonjour, {adminIdentity?.name.split(/\s+/)[0] ?? "Administrateur"}.
                   </h2>
                   <p className="mt-2 max-w-2xl text-sm text-zinc-400">
                     Suivez votre catalogue, votre audience et vos abonnements en un coup d&apos;œil.
                   </p>
                 </div>
-                <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-400/15 bg-emerald-400/[0.06] px-3 py-1.5 text-[11px] font-medium text-emerald-300/90">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
-                  Vue d&apos;ensemble
-                </span>
+                <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-black/20 p-3 sm:min-w-[220px]">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-violet-400/20 bg-violet-500/15 text-base font-bold text-violet-200">
+                    {adminIdentity?.name.trim().charAt(0).toUpperCase() || "A"}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-white">
+                      {adminIdentity?.name || "Administrateur"}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] text-zinc-400">
+                      {adminIdentity?.role || "Espace administrateur"}
+                    </span>
+                    {adminIdentity?.email && (
+                      <span className="mt-0.5 block truncate text-[10px] text-zinc-500">
+                        {adminIdentity.email}
+                      </span>
+                    )}
+                  </span>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 <div className="group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.015] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl transition-all hover:-translate-y-0.5 hover:border-violet-400/30 hover:shadow-lg hover:shadow-violet-500/10">
                   <div className="flex items-center gap-2 text-zinc-400">
                     <Film className="h-4 w-4 text-violet-400" />
@@ -699,7 +720,13 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="mt-3 flex items-end justify-between">
                     <span className="text-3xl font-black text-white">{stats.totalMedias}</span>
-                    <TrendingUp className="h-4 w-4 text-emerald-400 opacity-0 transition-opacity group-hover:opacity-100" />
+                    <span className="flex items-end gap-3">
+                      <span className="text-right">
+                        <span className="block text-sm font-bold text-blue-400">{stats.free}</span>
+                        <span className="block text-[10px] text-zinc-500">gratuits</span>
+                      </span>
+                      <TrendingUp className="mb-1 h-4 w-4 text-emerald-400 opacity-0 transition-opacity group-hover:opacity-100" />
+                    </span>
                   </div>
                 </div>
                 <div className="group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.015] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl transition-all hover:-translate-y-0.5 hover:border-emerald-400/30 hover:shadow-lg hover:shadow-emerald-500/10">
@@ -729,21 +756,134 @@ export default function AdminDashboardPage() {
                     <span className="text-3xl font-black text-amber-400">{stats.premium}</span>
                   </div>
                 </div>
-                <div className="group relative col-span-2 overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.015] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl transition-all hover:-translate-y-0.5 hover:border-blue-400/30 hover:shadow-lg hover:shadow-blue-500/10 lg:col-span-1">
-                  <div className="flex items-center gap-2 text-zinc-400">
-                    <EyeIcon className="h-4 w-4 text-blue-400" />
-                    <span className="text-xs font-medium">Gratuits</span>
-                  </div>
-                  <div className="mt-3 flex items-end justify-between">
-                    <span className="text-3xl font-black text-blue-400">{stats.free}</span>
-                  </div>
-                </div>
               </div>
 
-              {/* Traffic charts */}
+              <div className="mt-5 grid gap-4 xl:grid-cols-12">
+                <section className="rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl xl:col-span-8">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-white">Statistiques du catalogue</h3>
+                      <p className="mt-1 text-[11px] text-zinc-500">État des œuvres disponibles sur CinéMax</p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab("medias")}
+                      className="shrink-0 rounded-lg border border-white/[0.08] px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    >
+                      Voir le catalogue
+                    </button>
+                  </div>
+                  <div className="mt-5 space-y-4">
+                    {[
+                      { label: "Œuvres publiées", value: stats.published, color: "bg-emerald-400", text: "text-emerald-300" },
+                      { label: "Accès gratuit", value: stats.free, color: "bg-sky-400", text: "text-sky-300" },
+                      { label: "Accès premium", value: stats.premium, color: "bg-amber-400", text: "text-amber-300" },
+                    ].map((item) => {
+                      const percentage = stats.totalMedias > 0
+                        ? Math.round((item.value / stats.totalMedias) * 100)
+                        : 0;
+                      return (
+                        <div key={item.label}>
+                          <div className="mb-1.5 flex items-center justify-between text-xs">
+                            <span className="text-zinc-400">{item.label}</span>
+                            <span className={`font-semibold ${item.text}`}>
+                              {item.value.toLocaleString("fr-FR")}
+                              <span className="ml-1 text-[10px] font-normal text-zinc-500">{percentage}%</span>
+                            </span>
+                          </div>
+                          <div
+                            className="h-2 overflow-hidden rounded-full bg-white/[0.07]"
+                            role="progressbar"
+                            aria-label={item.label}
+                            aria-valuenow={percentage}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                          >
+                            <div className={`h-full rounded-full ${item.color} transition-[width]`} style={{ width: `${percentage}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-2 border-t border-white/[0.07] pt-4">
+                    <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] text-zinc-400">
+                      {stats.totalMedias.toLocaleString("fr-FR")} œuvres au total
+                    </span>
+                    <span className="rounded-full border border-violet-400/15 bg-violet-400/[0.06] px-3 py-1.5 text-[11px] text-violet-300">
+                      {stats.partnerTotal.toLocaleString("fr-FR")} titres partenaires
+                    </span>
+                  </div>
+                </section>
+
+                <section className="overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl xl:col-span-4">
+                  <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-4 sm:px-5">
+                    <div>
+                      <h3 className="text-sm font-bold text-white">Dernières œuvres</h3>
+                      <p className="mt-1 text-[11px] text-zinc-500">Ajouts récents au catalogue</p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab("medias")}
+                      className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                      aria-label="Ouvrir le catalogue"
+                    >
+                      <Library className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="space-y-1 p-3">
+                    {medias.length === 0 ? (
+                      <p className="px-2 py-6 text-center text-xs text-zinc-500">Aucune œuvre dans le catalogue.</p>
+                    ) : medias.slice(0, 4).map((media) => (
+                      <Link
+                        key={media.id}
+                        href={`/films/${media.slug}`}
+                        className="flex min-w-0 items-center gap-3 rounded-xl p-2 transition-colors hover:bg-white/[0.045]"
+                      >
+                        <Image
+                          src={media.posterUrl || "/placeholder-poster.svg"}
+                          alt=""
+                          width={40}
+                          height={56}
+                          unoptimized={!shouldOptimizeImage(media.posterUrl || "/placeholder-poster.svg")}
+                          className="h-14 w-10 shrink-0 rounded-lg bg-zinc-800 object-cover"
+                          loading="lazy"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-semibold text-zinc-100">{media.title}</span>
+                          <span className="mt-1 block text-[10px] text-zinc-500">
+                            {media.type === "SERIES" ? "Série" : media.type === "ANIME" ? "Animé" : "Film"}
+                            {media.releaseYear ? ` · ${media.releaseYear}` : ""}
+                          </span>
+                        </span>
+                        <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold ${
+                          media.isPublished ? "bg-emerald-400/10 text-emerald-300" : "bg-white/[0.06] text-zinc-500"
+                        }`}>
+                          {media.isPublished ? "Publié" : "Brouillon"}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 border-t border-white/[0.07] p-3">
+                    <button
+                      onClick={() => setShowModal(true)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-violet-500"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Ajouter
+                    </button>
+                    <button
+                      onClick={() => setShowImportModal(true)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.035] px-3 py-2.5 text-[11px] font-semibold text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Importer
+                    </button>
+                  </div>
+                </section>
+              </div>
+
               <div className="mt-8">
                 <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-white">Trafic & audience</h2>
+                  <div>
+                    <h2 className="text-lg font-bold text-white">Trafic & audience</h2>
+                    <p className="mt-1 text-xs text-zinc-500">Les tendances de fréquentation et d’abonnement</p>
+                  </div>
                 </div>
                 <TrafficCharts />
               </div>

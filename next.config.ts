@@ -77,7 +77,9 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' https: blob:",
+              process.env.NODE_ENV === "development"
+                ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https: blob:"
+                : "script-src 'self' 'unsafe-inline' https: blob:",
               "script-src-elem 'self' 'unsafe-inline' https: blob:",
               "worker-src 'self' blob:",
               "child-src 'self' blob:",
