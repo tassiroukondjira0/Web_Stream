@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { isHoneypotTriggered } from "@/lib/anti-spam";
 
 const newsletterSubscribers = new Set<string>();
 
@@ -21,6 +22,12 @@ export async function POST(request: Request) {
     }
     if (!input || typeof input !== "object") {
       return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+    }
+    if (isHoneypotTriggered(input)) {
+      return NextResponse.json({
+        success: true,
+        message: "Merci ! Votre inscription aux actualités a été enregistrée.",
+      });
     }
     const { email, consent } = input as Record<string, unknown>;
 

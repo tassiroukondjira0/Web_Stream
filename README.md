@@ -80,6 +80,8 @@ git push origin main
 | `NEXTAUTH_SECRET` | `openssl rand -base64 32` | Signature des sessions. **Aucun repli** |
 | `NEXT_PUBLIC_APP_NAME` | `CinéMax` | Nom affiché |
 | `NEXT_PUBLIC_APP_URL` | `https://cinemax-stream.site` | URL canonique du site; surcharge facultative |
+| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | Identifiant du site Umami | Facultatif; l'audience externe ne démarre qu'après consentement |
+| `NEXT_PUBLIC_UMAMI_SCRIPT_URL` | `https://cloud.umami.is/script.js` | Facultatif; URL du script Umami, HTTPS uniquement |
 | `TMDB_API_TOKEN` | Token v4 | Affiches et métadonnées |
 
 #### Automatiser l'envoi (recommandé)

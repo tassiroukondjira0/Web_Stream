@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { parseCookieConsent } from "@/lib/cookie-consent";
 
 let nextRetentionSweepAt = 0;
 
@@ -13,6 +14,11 @@ let nextRetentionSweepAt = 0;
  */
 export async function POST(request: Request) {
   try {
+    const cookieConsent = parseCookieConsent(request.headers.get("cookie") ?? "");
+    if (!cookieConsent?.analytics) {
+      return NextResponse.json({ success: true, skipped: true });
+    }
+
     const retryAfter = rateLimit(request, "page-track", 60, 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
     const body = await readRequestBodyLimited(request, 2 * 1024);

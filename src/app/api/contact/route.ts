@@ -4,6 +4,7 @@ import { sendContactMessageNotifications } from "@/lib/emailjs";
 import { prisma } from "@/lib/prisma";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { isHoneypotTriggered } from "@/lib/anti-spam";
 
 export async function POST(request: Request) {
   const retryAfter = rateLimit(request, "contact", 5, 15 * 60_000);
@@ -19,6 +20,10 @@ export async function POST(request: Request) {
     input = JSON.parse(new TextDecoder().decode(body));
   } catch {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+  }
+
+  if (isHoneypotTriggered(input)) {
+    return NextResponse.json({ success: true }, { status: 201 });
   }
 
   const contactMessage = normalizeContactMessage(input);

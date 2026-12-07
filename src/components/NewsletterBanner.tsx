@@ -9,8 +9,9 @@ export function NewsletterBanner() {
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const website = String(new FormData(e.currentTarget).get("website") ?? "");
     if (!consent) {
       setStatus("error");
       setMessage("Veuillez cocher la case de consentement.");
@@ -22,7 +23,7 @@ export function NewsletterBanner() {
       const res = await fetch("/api/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, consent }),
+        body: JSON.stringify({ email, consent, website }),
       });
 
       const data = await res.json();
@@ -58,6 +59,10 @@ export function NewsletterBanner() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+            <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+              <label htmlFor="newsletter-website">Ne pas remplir</label>
+              <input id="newsletter-website" name="website" type="text" autoComplete="off" tabIndex={-1} />
+            </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="email"

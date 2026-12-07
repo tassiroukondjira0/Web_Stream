@@ -39,8 +39,9 @@ export default function RegisterPage() {
 
   const selectedCountry = COUNTRIES.find((c) => c.code === country);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const website = String(new FormData(e.currentTarget).get("website") ?? "");
     setError("");
     setLoading(true);
 
@@ -48,7 +49,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password, country, phoneNumber }),
+        body: JSON.stringify({ name, email, password, country, phoneNumber, website }),
       });
 
       const data = await res.json();
@@ -86,6 +87,10 @@ export default function RegisterPage() {
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+            <label htmlFor="register-website">Ne pas remplir</label>
+            <input id="register-website" name="website" type="text" autoComplete="off" tabIndex={-1} />
+          </div>
           <div>
             <label className="block text-xs font-medium text-zinc-300">Nom complet ou pseudonyme</label>
             <div className="relative mt-1">

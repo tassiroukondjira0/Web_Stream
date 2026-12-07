@@ -49,7 +49,7 @@ export function AIChatSupport() {
   };
 
   return (
-    <div className="mt-10 rounded-2xl border border-white/10 bg-zinc-900/60 overflow-hidden">
+    <div id="chat" className="mt-10 rounded-2xl border border-white/10 bg-zinc-900/60 overflow-hidden">
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
         <MessageCircle className="h-5 w-5 text-violet-400" />
         <h2 className="text-lg font-semibold text-white">Assistant IA CinéMax</h2>

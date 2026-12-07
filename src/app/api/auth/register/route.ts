@@ -4,6 +4,7 @@ import { hashPassword, signSessionToken, COOKIE_NAME, sessionCookieOptions } fro
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { sendVerificationEmail, generateVerificationCode } from "@/lib/emailjs";
+import { isHoneypotTriggered } from "@/lib/anti-spam";
 
 // Mémoire tampon pour tests si la base PostgreSQL locale n'est pas encore démarrée
 const memoryUsers = new Map<string, { id: string; email: string; name: string; passwordHash: string; country: string | null; phoneNumber: string | null; role: "USER" | "SUBSCRIBER" | "ADMIN" | "SUPER_ADMIN" }>();
@@ -23,6 +24,12 @@ export async function POST(request: Request) {
     }
     if (!input || typeof input !== "object") {
       return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+    }
+    if (isHoneypotTriggered(input)) {
+      return NextResponse.json(
+        { success: true, message: "Compte créé avec succès." },
+        { status: 201 },
+      );
     }
     const { name, email, password, country, phoneNumber } = input as Record<string, unknown>;
 

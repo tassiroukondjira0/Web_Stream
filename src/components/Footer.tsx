@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Smartphone, Mail, Headphones, Users, ArrowUpRight } from "lucide-react";
+import { useCookieConsent } from "@/components/CookieConsentProvider";
 
 interface SessionUser {
   role: "USER" | "SUBSCRIBER" | "ADMIN" | "SUPER_ADMIN";
@@ -11,6 +12,7 @@ interface SessionUser {
 
 export function Footer() {
   const pathname = usePathname();
+  const { openPreferences } = useCookieConsent();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [apkUrl, setApkUrl] = useState<string | null>(null);
 
@@ -216,6 +218,13 @@ export function Footer() {
         <div className="mt-12 border-t border-white/5 pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
           <span>© 2026 CinéMax</span>
           <span>Tous droits réservés.</span>
+          <button
+            type="button"
+            onClick={openPreferences}
+            className="text-violet-300 underline underline-offset-2 hover:text-violet-200"
+          >
+            Préférences cookies
+          </button>
         </div>
       </div>
     </footer>

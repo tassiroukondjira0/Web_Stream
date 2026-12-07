@@ -53,6 +53,10 @@ export function ContactForm() {
         className="space-y-4 rounded-xl border border-white/10 bg-zinc-900/50 p-6"
       >
         <h3 className="text-lg font-bold text-white">Envoyez-nous un message</h3>
+        <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+          <label htmlFor="contact-website">Ne pas remplir</label>
+          <input id="contact-website" name="website" type="text" autoComplete="off" tabIndex={-1} />
+        </div>
 
         <div>
           <label htmlFor="name" className="block text-sm font-medium text-zinc-300">

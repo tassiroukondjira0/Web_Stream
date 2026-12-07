@@ -8,6 +8,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import { AdScript } from "@/components/AdScript";
+import { CookieConsentProvider } from "@/components/CookieConsentProvider";
 import { AndroidAppBanner } from "@/components/AndroidAppBanner";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { getMetadataBase } from "@/lib/env";
@@ -89,21 +90,23 @@ export default function RootLayout({
   return (
     <html lang="fr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}>
       <body className="min-h-full flex flex-col bg-background text-zinc-100">
-        <Suspense fallback={null}>
-          <PageViewTracker />
-          <PullToRefresh />
-        </Suspense>
-        <Suspense fallback={null}>
-          <AndroidAppBanner />
-        </Suspense>
-        <AdScript />
-        <Suspense fallback={<NavbarFallback />}>
-          <Navbar />
-        </Suspense>
-        <main className="flex-1">{children}</main>
-        <Suspense fallback={null}>
-          <Footer />
-        </Suspense>
+        <CookieConsentProvider>
+          <Suspense fallback={null}>
+            <PageViewTracker />
+            <PullToRefresh />
+          </Suspense>
+          <Suspense fallback={null}>
+            <AndroidAppBanner />
+          </Suspense>
+          <AdScript />
+          <Suspense fallback={<NavbarFallback />}>
+            <Navbar />
+          </Suspense>
+          <main className="flex-1">{children}</main>
+          <Suspense fallback={null}>
+            <Footer />
+          </Suspense>
+        </CookieConsentProvider>
       </body>
     </html>
   );

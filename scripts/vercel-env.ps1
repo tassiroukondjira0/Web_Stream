@@ -36,6 +36,8 @@ $Whitelist = [ordered]@{
     "NEXTAUTH_SECRET"                     = $null   # signature des sessions JWT
     "NEXT_PUBLIC_APP_NAME"                = $null
     "NEXT_PUBLIC_APP_URL"                 = $null   # vide => fallback Vercel
+    "NEXT_PUBLIC_UMAMI_WEBSITE_ID"        = $null   # identifiant du site Umami
+    "NEXT_PUBLIC_UMAMI_SCRIPT_URL"        = $null   # facultatif, HTTPS uniquement
     "TMDB_API_TOKEN"                      = $null
     "TMDB_API_KEY"                        = $null
 }

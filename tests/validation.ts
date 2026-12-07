@@ -60,6 +60,8 @@ import {
   PREMIUM_PROMOTION_END_AT,
   PREMIUM_PROMOTION_START_AT,
 } from "../src/lib/premium-promotion";
+import { isHoneypotTriggered } from "../src/lib/anti-spam";
+import { parseCookieConsent } from "../src/lib/cookie-consent";
 
 /** Slugs des anciens contenus de démonstration (désormais supprimés). */
 const DEMO_SLUGS = ["sintel", "tears-of-steel", "cosmos-laundromat", "chroniques-pionnieres"];
@@ -81,6 +83,24 @@ async function runValidationTests() {
       failed++;
     }
   }
+
+  assert(
+    isHoneypotTriggered({ website: "https://spam.example" }) &&
+      !isHoneypotTriggered({ website: "  " }) &&
+      !isHoneypotTriggered(null),
+    "Anti-spam : le champ honeypot rejette une valeur remplie sans bloquer un formulaire normal",
+  );
+
+  const consentCookie = encodeURIComponent(
+    JSON.stringify({ version: 1, analytics: true, advertising: false }),
+  );
+  const cookieConsent = parseCookieConsent(`other=value; cinemax_consent=${consentCookie}`);
+  assert(
+    cookieConsent?.analytics === true &&
+      cookieConsent.advertising === false &&
+      parseCookieConsent("cinemax_consent=invalid") === null,
+    "Cookies : les préférences valides sont lues et les valeurs invalides ignorées",
+  );
 
   assert(
     getBearerTokenFromRequest(

@@ -236,8 +236,9 @@ export default function PrivacyPage() {
               comptables et fiscales applicables (généralement 10 ans).
             </p>
             <p>
-              <strong className="text-white">Données techniques anonymes</strong> : conservées pour une durée maximale de
-              12 mois à des fins statistiques, puis anonymisées de manière irréversible.
+              <strong className="text-white">Statistiques de navigation</strong> : les chemins de pages sont conservés
+              pendant 13 mois maximum. Avec un compte connecté, ils peuvent être associés à votre compte ; sans connexion,
+              l&apos;application ne stocke pas d&apos;identifiant de compte pour ces visites.
             </p>
             <p>
               <strong className="text-white">Logs de connexion</strong> : conservés pendant 6 mois maximum pour la détection
@@ -260,18 +261,25 @@ export default function PrivacyPage() {
               du service et ne peuvent être désactivés.
             </p>
             <p>
-              <strong className="text-white">Cookies analytiques</strong> : statistiques de fréquentation anonymes pour
-              comprendre l&apos;usage du site et améliorer l&apos;expérience utilisateur.
+              <strong className="text-white">Statistiques d&apos;audience</strong> : si vous les acceptez, les pages
+              consultées sont comptabilisées par notre application et peuvent être associées à votre compte lorsque vous
+              êtes connecté. Le script Umami est chargé uniquement si l&apos;outil est configuré et après votre accord.
             </p>
             <p>
-              <strong className="text-white">Aucun cookie publicitaire</strong> : nous n&apos;utilisons pas de cookies
-              publicitaires tiers, de pixels de suivi, ni de pistage à des fins de profilage commercial ou de publicité
-              ciblée.
+              <strong className="text-white">Publicités tierces</strong> : si vous les acceptez, les scripts de nos
+              régies publicitaires sont chargés. Ces fournisseurs peuvent déposer des traceurs ou cookies tiers.
+              Les publicités ne sont pas chargées pour les abonnés Premium.
+            </p>
+            <p>
+              <strong className="text-white">Votre choix</strong> : le cookie de première partie
+              <code className="mx-1 rounded bg-white/10 px-1">cinemax_consent</code>
+              mémorise vos préférences pendant 180 jours. Les catégories facultatives restent désactivées tant que vous
+              ne les avez pas acceptées.
             </p>
           </div>
           <p className="mt-2">
-            Vous pouvez à tout moment configurer votre navigateur pour refuser les cookies non essentiels ou les supprimer.
-            Consultez l&apos;aide de votre navigateur pour connaître la procédure.
+            Vous pouvez modifier ou retirer votre choix à tout moment avec le bouton « Préférences cookies » en bas de
+            page. Le refus n&apos;empêche pas l&apos;utilisation des fonctions essentielles du site.
           </p>
         </section>
 

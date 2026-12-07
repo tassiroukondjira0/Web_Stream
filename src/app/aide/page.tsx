@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AIChatSupport } from "@/components/AIChatSupport";
 
 export const metadata: Metadata = {
-  title: "Aide & Questions Fréquentess",
+  title: "Aide & Questions Fréquentes",
   description:
     "Trouvez les réponses à vos questions sur CinéMax : compte, abonnement, paiement, reprise de lecture et confidentialité.",
 };
@@ -16,7 +16,7 @@ const FAQS: FaqItem[] = [
   {
     question: "Comment créer un compte ?",
     answer:
-      "Cliquez sur « S'inscrire » depuis la page de connexion, renseignez votre e-mail et un mot de passe d'au moins 6 caractères. Votre compte est créé immédiatement et vous pouvez accéder à vos favoris et votre historique.",
+      "Cliquez sur « S'inscrire » depuis la page de connexion et renseignez votre e-mail ainsi qu'un mot de passe d'au moins 12 caractères. Votre compte est créé et vous pouvez accéder à vos favoris et votre historique.",
   },
   {
     question: "Comment me connecter ?",
@@ -62,8 +62,8 @@ export default function AidePage() {
         <h1 className="text-3xl font-extrabold text-white">Aide & Questions Fréquentes</h1>
         <p className="mt-2 text-xs text-zinc-400">
           Vous ne trouvez pas la réponse à votre question ? Écrivez-nous à{" "}
-          <a href="mailto:support@cinemax.local" className="text-amber-400 hover:text-amber-300">
-            support@cinemax.local
+          <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300">
+            cinemax.app221@gmail.com
           </a>
           .
         </p>
@@ -83,8 +83,8 @@ export default function AidePage() {
       <div className="mt-12 rounded-xl border border-white/10 bg-zinc-900/50 p-6 text-center">
         <p className="text-sm text-zinc-400">
           Besoin d&apos;aide supplémentaire ? Contactez notre support à{" "}
-          <a href="mailto:support@cinemax.local" className="text-amber-400 hover:text-amber-300 font-medium">
-            support@cinemax.local
+          <a href="mailto:cinemax.app221@gmail.com" className="text-amber-400 hover:text-amber-300 font-medium">
+            cinemax.app221@gmail.com
           </a>
           .
         </p>

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { useCookieConsent } from "@/components/CookieConsentProvider";
 
 /**
  * Enregistre chaque page vue (trafic mensuel du dashboard admin).
@@ -9,16 +10,17 @@ import { usePathname } from "next/navigation";
  */
 export function PageViewTracker() {
   const pathname = usePathname();
+  const { preferences } = useCookieConsent();
 
   useEffect(() => {
-    if (!pathname) return;
+    if (!pathname || !preferences?.analytics) return;
     fetch("/api/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path: pathname }),
       keepalive: true,
     }).catch(() => {});
-  }, [pathname]);
+  }, [pathname, preferences?.analytics]);
 
   return null;
 }
