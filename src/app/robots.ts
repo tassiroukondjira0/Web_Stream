@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { getAppUrl } from "@/lib/env";
+import { getAdditionalSitemapIds } from "@/lib/sitemap-data";
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   await connection();
   const baseUrl = getAppUrl();
+  const additionalSitemaps = await getAdditionalSitemapIds();
 
   return {
     rules: [
@@ -22,6 +24,9 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         ],
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: [
+      `${baseUrl}/sitemap.xml`,
+      ...additionalSitemaps.map(({ id }) => `${baseUrl}/sitemaps/sitemap/${id}.xml`),
+    ],
   };
 }

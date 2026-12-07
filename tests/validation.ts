@@ -41,6 +41,7 @@ import {
   renderNewsletterUnsubscribePage,
 } from "../src/lib/newsletter-unsubscribe";
 import { getAppUrl } from "../src/lib/env";
+import { getSitemapIds, getSitemapRange, SITEMAP_URL_LIMIT } from "../src/lib/sitemap";
 import { getPremiumPlanAmount } from "../src/lib/payments";
 import {
   extractGeneratedText,
@@ -93,6 +94,19 @@ async function runValidationTests() {
         }),
       ) === undefined,
     "Authentification mobile : les routes de paiement extraient le jeton Bearer",
+  );
+  const sitemapIds = getSitemapIds(SITEMAP_URL_LIMIT + 1);
+  const firstSitemapRange = getSitemapRange(sitemapIds[0].id);
+  const secondSitemapRange = getSitemapRange(sitemapIds[1].id);
+  assert(
+    sitemapIds.length === 2 &&
+      firstSitemapRange?.start === 0 &&
+      firstSitemapRange.end === SITEMAP_URL_LIMIT &&
+      secondSitemapRange?.start === SITEMAP_URL_LIMIT &&
+      secondSitemapRange.end === SITEMAP_URL_LIMIT * 2 &&
+      getSitemapIds(0).length === 0 &&
+      getSitemapRange("-1") === null,
+    "Sitemap : les URL sont réparties en segments contigus de 50 000 au maximum",
   );
 
   const validChatRequest = normalizeChatRequest({
