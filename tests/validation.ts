@@ -64,9 +64,36 @@ import { isHoneypotTriggered } from "../src/lib/anti-spam";
 import { parseCookieConsent } from "../src/lib/cookie-consent";
 import { isPasswordResetCodeValid } from "../src/lib/password-reset-code";
 import { isPasswordReused, PASSWORD_HISTORY_LIMIT } from "../src/lib/password-reset-policy";
+import {
+  createNotificationSocketTicket,
+  verifyNotificationSocketTicket,
+} from "../src/lib/notification-socket";
+import { createNotificationSocketServer } from "../src/realtime/notification-socket-server";
+import { WebSocket } from "ws";
 
 /** Slugs des anciens contenus de démonstration (désormais supprimés). */
 const DEMO_SLUGS = ["sintel", "tears-of-steel", "cosmos-laundromat", "chroniques-pionnieres"];
+
+function waitForSocketMessage(socket: WebSocket, expectedType: string, timeoutMs = 3000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => {
+      socket.off("message", handleMessage);
+      resolve(false);
+    }, timeoutMs);
+    const handleMessage = (data: Buffer) => {
+      try {
+        const message = JSON.parse(data.toString()) as { type?: string };
+        if (message.type !== expectedType) return;
+        clearTimeout(timeout);
+        socket.off("message", handleMessage);
+        resolve(true);
+      } catch {
+        // Ignore invalid socket messages in the test helper.
+      }
+    };
+    socket.on("message", handleMessage);
+  });
+}
 
 async function runValidationTests() {
   console.log("==================================================================");
@@ -84,6 +111,81 @@ async function runValidationTests() {
       console.error(`❌ [ÉCHEC]  ${testName}`);
       failed++;
     }
+  }
+
+  // Notifications WebSocket : authentification courte et événements isolés par utilisateur.
+  try {
+    const secret = "test-notification-socket-secret-32chars";
+    const userA = "socket-test-user-a";
+    const userB = "socket-test-user-b";
+    const realtime = createNotificationSocketServer({ secret });
+    const clients: WebSocket[] = [];
+    try {
+      await new Promise<void>((resolve, reject) => {
+        realtime.server.once("error", reject);
+        realtime.server.listen(0, "127.0.0.1", resolve);
+      });
+      const address = realtime.server.address();
+      if (!address || typeof address === "string") throw new Error("Port du service WebSocket introuvable.");
+
+      const ticketA = await createNotificationSocketTicket(userA, secret);
+      const verifiedUser = await verifyNotificationSocketTicket(ticketA, secret);
+      const rejectedTicket = await verifyNotificationSocketTicket(`${ticketA}x`, secret);
+      assert(verifiedUser === userA && rejectedTicket === null, "WebSocket : Les tickets courts sont vérifiés et un ticket falsifié est refusé");
+
+      const connectUser = async (userId: string) => {
+        const client = new WebSocket(`ws://127.0.0.1:${address.port}/ws`);
+        clients.push(client);
+        client.on("error", () => {});
+        const ready = waitForSocketMessage(client, "ready");
+        client.on("open", () => {
+          void createNotificationSocketTicket(userId, secret).then((ticket) => {
+            client.send(JSON.stringify({ type: "authenticate", ticket }));
+          });
+        });
+        if (!await ready) throw new Error("Le client WebSocket n'a pas été authentifié.");
+        return client;
+      };
+
+      const clientA = await connectUser(userA);
+      const clientB = await connectUser(userB);
+      const updateForA = waitForSocketMessage(clientA, "notifications.updated");
+      let userBReceivedUpdate = false;
+      clientB.on("message", (data) => {
+        try {
+          if ((JSON.parse(data.toString()) as { type?: string }).type === "notifications.updated") {
+            userBReceivedUpdate = true;
+          }
+        } catch {
+          // Ignore invalid test messages.
+        }
+      });
+
+      const publishUrl = `http://127.0.0.1:${address.port}/publish`;
+      const denied = await fetch(publishUrl, {
+        method: "POST",
+        headers: { Authorization: "Bearer incorrect-secret", "Content-Type": "application/json" },
+        body: JSON.stringify({ userIds: [userA] }),
+      });
+      const published = await fetch(publishUrl, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ userIds: [userA] }),
+      });
+      const eventReceived = await updateForA;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const publishResult = await published.json() as { delivered?: number };
+      assert(denied.status === 401, "WebSocket : Le point de publication exige le secret interne");
+      assert(
+        published.status === 202 && publishResult.delivered === 1 && eventReceived && !userBReceivedUpdate,
+        "WebSocket : Une publication atteint le compte visé sans divulguer l'événement à un autre compte",
+      );
+    } finally {
+      clients.forEach((client) => client.terminate());
+      await realtime.close();
+    }
+  } catch (error) {
+    assert(false, `Test WebSocket notifications en erreur : ${error}`);
   }
 
   assert(

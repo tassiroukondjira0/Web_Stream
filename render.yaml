@@ -1,4 +1,16 @@
 services:
+  - type: web
+    name: web-stream-notifications
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev
+    startCommand: npm run realtime:start
+    healthCheckPath: /health
+    envVars:
+      - key: NOTIFICATION_SOCKET_SECRET
+        sync: false
+      - key: NOTIFICATION_SOCKET_ALLOWED_ORIGINS
+        value: https://cinemax-stream.site,https://www.cinemax-stream.site
   - type: cron
     name: web-stream-weekly-newsletter
     runtime: node

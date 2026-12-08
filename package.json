@@ -19,6 +19,7 @@
     "mangas:sync": "tsx scripts/sync-frenchmanga.ts",
     "tmdb:sync": "tsx scripts/sync-tmdb.ts",
     "platform:sync": "tsx scripts/sync-platforms.ts",
+    "realtime:start": "tsx src/realtime/start.ts",
     "tmdb:dedupe": "tsx scripts/dedupe-tmdb.ts",
     "animes:reclass": "tsx scripts/reclass-animes.ts",
     "partner:sync": "tsx scripts/sync-partner.ts",
@@ -44,7 +45,8 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "resend": "^6.42.0",
-    "stripe": "^23.0.0"
+    "stripe": "^23.0.0",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
@@ -53,6 +55,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
     "eslint-plugin-react": "^7.37.5",

@@ -157,6 +157,25 @@ npm run deploy       # vercel --prod
 
 Ou pousser sur `main` : chaque commit déclenche un déploiement automatique.
 
+## Notifications temps réel sur Render
+
+Le site de production est hébergé sur Render. Le fichier `render.yaml` ajoute
+un service web dédié, `web-stream-notifications`, pour les connexions WebSocket
+et conserve la tâche cron existante. Synchronisez le Blueprint puis renseignez
+sur le service WebSocket et sur le service Next.js du site le même
+`NOTIFICATION_SOCKET_SECRET` (générez-le avec `openssl rand -base64 32`).
+Sur le service Next.js du site, renseignez aussi `NOTIFICATION_SOCKET_URL` avec
+l'URL HTTPS publique attribuée au service WebSocket, sans suffixe `/ws`, puis
+redéployez le site. L'application mobile récupère cette configuration via l'API
+du site ; aucune URL WebSocket supplémentaire n'est à définir dans sa build.
+
+Le signal transmis ne contient pas le texte de l'annonce : les clients
+rechargent les notifications autorisées via l'API. Les connexions sont gardées
+en mémoire sur une seule instance ; garder le service à une instance sauf ajout
+d'un broker partagé. Le plan gratuit Render peut se mettre en veille sans
+connexion ; les clients se reconnectent avec temporisation exponentielle et
+utilisent une actualisation REST de secours si le service est indisponible.
+
 
 ## Déploiement sur Netlify
 

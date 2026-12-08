@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserFromRequest, hasAdminAccess } from "@/lib/auth";
 import { sendNewsletterCampaign } from "@/lib/resend-newsletter";
 import { buildNotificationRecipientWhere, type NotificationTarget } from "@/lib/notification-target";
+import { publishNotificationUpdates } from "@/lib/notification-socket";
 
 async function requireAdmin(request: Request) {
   const user = await getCurrentUserFromRequest(request);
@@ -73,8 +74,9 @@ export async function POST(request: Request) {
     }
 
     // Les nouveautés préviennent tous les inscrits à la newsletter, en plus de la cible choisie.
+    const notificationIdsByUserId = new Map<string, string>();
     if (target !== "NEWSLETTER" && users.length > 0) {
-      await prisma.notification.createMany({
+      const createdNotifications = await prisma.notification.createManyAndReturn({
         data: users.map((u) => ({
           userId: u.id,
           title,
@@ -82,23 +84,43 @@ export async function POST(request: Request) {
           link,
           type,
         })),
+        select: { id: true, userId: true },
       });
+      createdNotifications.forEach((notification) => {
+        notificationIdsByUserId.set(notification.userId, notification.id);
+      });
+      await publishNotificationUpdates(createdNotifications.map((notification) => notification.userId));
     }
 
     // Envoyer les push notifications Expo aux appareils mobiles
-    const tokens = Array.from(new Set(users
-      .map((u) => u.pushToken)
-      .filter((t): t is string => !!t && t.trim() !== '')));
+    const recipientsByToken = new Map<string, { token: string; notificationId?: string }>();
+    users.forEach((user) => {
+      const token = user.pushToken?.trim();
+      if (!token || recipientsByToken.has(token)) return;
+      const notificationId = notificationIdsByUserId.get(user.id);
+      recipientsByToken.set(token, {
+        token,
+        ...(notificationId ? { notificationId } : {}),
+      });
+    });
+    const pushRecipients = Array.from(recipientsByToken.values());
     let pushSent = 0;
 
-    for (let offset = 0; offset < tokens.length; offset += 100) {
-      const messages = tokens.slice(offset, offset + 100).map((token) => ({
+    for (let offset = 0; offset < pushRecipients.length; offset += 100) {
+      const messages = pushRecipients.slice(offset, offset + 100).map(({ token, notificationId }) => ({
         to: token,
         sound: "default",
         title,
         body: message,
-        data: link ? { link } : undefined,
+        data: notificationId || link
+          ? {
+              ...(notificationId ? { notificationId } : {}),
+              ...(link ? { link } : {}),
+            }
+          : undefined,
         channelId: "default",
+        priority: "high",
+        ttl: 86400,
       }));
       try {
         const response = await fetch("https://exp.host/--/api/v2/push/send", {
