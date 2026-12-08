@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock, Mail, ArrowRight, KeyRound, RefreshCw, CheckCircle2 } from "lucide-react";
+import { AuthLayout } from "@/components/AuthLayout";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -184,18 +184,14 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[75vh] max-w-md flex-col justify-center px-4 py-12 sm:px-6">
-      <div className="rounded-3xl border border-white/10 bg-zinc-900/70 p-8 shadow-2xl backdrop-blur-xl">
-        <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600 font-black text-white shadow-lg shadow-violet-600/30">
-            C
-          </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">Connexion</h1>
-          <p className="mt-1 text-xs text-zinc-400">
-            Accédez à vos favoris, votre historique et vos contenus exclusifs
-          </p>
-        </div>
-
+    <AuthLayout
+      mode="login"
+      title={emailUnverified ? "Vérifiez votre adresse e-mail" : "Connexion"}
+      description={emailUnverified
+        ? "Confirmez votre adresse pour activer votre compte et continuer."
+        : "Accédez à vos favoris, votre historique et vos contenus exclusifs."}
+    >
+      <div>
         {/* Mode vérification email */}
         {emailUnverified ? (
           <>
@@ -225,19 +221,20 @@ export default function LoginPage() {
                   </div>
                 )}
 
-                <form onSubmit={handleVerifyCode} className="mt-6 space-y-4">
+                <form onSubmit={handleVerifyCode} className="mt-5 space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-300">Code de vérification</label>
+                    <label htmlFor="login-verify-code" className="block text-xs font-medium text-zinc-300">Code de vérification</label>
                     <div className="relative mt-1">
                       <KeyRound className="absolute left-3.5 top-3 h-4 w-4 text-zinc-500" />
                       <input
+                        id="login-verify-code"
                         type="text"
                         required
                         maxLength={6}
                         value={verifyCode}
                         onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ""))}
                         placeholder="123456"
-                        className="w-full rounded-xl border border-white/10 bg-black/50 py-2.5 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 tracking-[0.5em] font-mono text-center"
+                        className="w-full rounded-xl border border-white/10 bg-[#0b0913]/75 py-3 pl-10 pr-4 text-sm font-mono tracking-[0.5em] text-center text-white placeholder-zinc-500 transition-colors focus:border-violet-400 focus:outline-none focus:ring-1 focus:ring-violet-500/70"
                       />
                     </div>
                   </div>
@@ -245,7 +242,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={verifyLoading || verifyCode.length < 4}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 hover:bg-violet-500 disabled:opacity-50 transition-colors"
+                    className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-violet-700 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition-all hover:brightness-110 disabled:opacity-50"
                   >
                     {verifyLoading ? "Vérification..." : "Vérifier mon email"}
                     <ArrowRight className="h-4 w-4" />
@@ -292,33 +289,35 @@ export default function LoginPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmit} className="mt-5 space-y-3">
               <div>
-                <label className="block text-xs font-medium text-zinc-300">Adresse e-mail</label>
+                <label htmlFor="login-email" className="sr-only">Adresse e-mail</label>
                 <div className="relative mt-1">
                   <Mail className="absolute left-3.5 top-3 h-4 w-4 text-zinc-500" />
                   <input
+                    id="login-email"
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nom@exemple.com"
-                    className="w-full rounded-xl border border-white/10 bg-black/50 py-2.5 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                    className="w-full rounded-xl border border-white/10 bg-[#0b0913]/75 py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-500 transition-colors focus:border-violet-400 focus:outline-none focus:ring-1 focus:ring-violet-500/70"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300">Mot de passe</label>
+                <label htmlFor="login-password" className="sr-only">Mot de passe</label>
                 <div className="relative mt-1">
                   <Lock className="absolute left-3.5 top-3 h-4 w-4 text-zinc-500" />
                   <input
+                    id="login-password"
                     type="password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full rounded-xl border border-white/10 bg-black/50 py-2.5 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                    className="w-full rounded-xl border border-white/10 bg-[#0b0913]/75 py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-500 transition-colors focus:border-violet-400 focus:outline-none focus:ring-1 focus:ring-violet-500/70"
                   />
                 </div>
               </div>
@@ -326,22 +325,16 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading || rateLimitRemaining > 0}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 hover:bg-violet-500 disabled:opacity-50 transition-colors"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-violet-700 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition-all hover:brightness-110 disabled:opacity-50"
               >
                 {loading ? "Connexion..." : rateLimitRemaining > 0 ? `Verrouillé (${rateLimitRemaining}s)` : "Se connecter"}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
 
-            <p className="mt-6 text-center text-xs text-zinc-500">
-              Pas encore de compte ?{" "}
-              <Link href="/inscription" className="text-violet-400 hover:underline">
-                Créer un compte
-              </Link>
-            </p>
           </>
         )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }

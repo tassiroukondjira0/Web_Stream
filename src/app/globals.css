@@ -80,3 +80,93 @@ textarea {
     font-size: 16px;
   }
 }
+
+@keyframes auth-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes auth-welcome-enter-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes auth-welcome-enter-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes auth-form-enter-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes auth-form-enter-right {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.auth-card-enter {
+  animation: auth-card-enter 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.auth-welcome-enter-left {
+  animation: auth-welcome-enter-left 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.auth-welcome-enter-right {
+  animation: auth-welcome-enter-right 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.auth-form-enter-left {
+  animation: auth-form-enter-left 450ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.auth-form-enter-right {
+  animation: auth-form-enter-right 450ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-card-enter,
+  .auth-welcome-enter-left,
+  .auth-welcome-enter-right,
+  .auth-form-enter-left,
+  .auth-form-enter-right {
+    animation: none;
+  }
+}
