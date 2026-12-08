@@ -62,6 +62,8 @@ import {
 } from "../src/lib/premium-promotion";
 import { isHoneypotTriggered } from "../src/lib/anti-spam";
 import { parseCookieConsent } from "../src/lib/cookie-consent";
+import { isPasswordResetCodeValid } from "../src/lib/password-reset-code";
+import { isPasswordReused, PASSWORD_HISTORY_LIMIT } from "../src/lib/password-reset-policy";
 
 /** Slugs des anciens contenus de démonstration (désormais supprimés). */
 const DEMO_SLUGS = ["sintel", "tears-of-steel", "cosmos-laundromat", "chroniques-pionnieres"];
@@ -100,6 +102,25 @@ async function runValidationTests() {
       cookieConsent.advertising === false &&
       parseCookieConsent("cinemax_consent=invalid") === null,
     "Cookies : les préférences valides sont lues et les valeurs invalides ignorées",
+  );
+
+  const resetCodeExpiry = new Date("2026-01-01T00:10:00.000Z");
+  const resetCodeNow = new Date("2026-01-01T00:00:00.000Z");
+  assert(
+    isPasswordResetCodeValid("123456", resetCodeExpiry, "123456", resetCodeNow) &&
+      !isPasswordResetCodeValid("123456", resetCodeExpiry, "123457", resetCodeNow) &&
+      !isPasswordResetCodeValid("123456", resetCodeNow, "123456", resetCodeNow) &&
+      !isPasswordResetCodeValid("123456", resetCodeExpiry, "12345x", resetCodeNow),
+    "Réinitialisation : le code à six chiffres doit correspondre et être encore valide",
+  );
+  const currentPasswordHash = await hashPassword("CurrentPassword42!");
+  const previousPasswordHash = await hashPassword("PreviousPassword41!");
+  assert(
+    (await isPasswordReused("CurrentPassword42!", [currentPasswordHash, previousPasswordHash])) &&
+      (await isPasswordReused("PreviousPassword41!", [currentPasswordHash, previousPasswordHash])) &&
+      !(await isPasswordReused("NewPassword43!", [currentPasswordHash, previousPasswordHash])) &&
+      PASSWORD_HISTORY_LIMIT === 5,
+    "Mot de passe : le mot de passe actuel et les précédents ne peuvent pas être réutilisés",
   );
 
   assert(

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
+import { updatePasswordWithHistory } from "@/lib/password-reset-policy";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
@@ -79,24 +79,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Service indisponible." }, { status: 503 });
     }
 
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { id: true, passwordHash: true, email: true },
-    });
-    if (!dbUser || !dbUser.passwordHash) {
-      return NextResponse.json({ error: "Impossible de modifier le mot de passe." }, { status: 400 });
-    }
-
-    const valid = await verifyPassword(currentPassword, dbUser.passwordHash);
-    if (!valid) {
+    const result = await updatePasswordWithHistory(user.id, newPassword, { mode: "change", currentPassword });
+    if (result === "current-password-invalid") {
       return NextResponse.json({ error: "Mot de passe actuel incorrect." }, { status: 401 });
     }
-
-    const hashed = await hashPassword(newPassword);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash: hashed },
-    });
+    if (result === "password-reused") {
+      return NextResponse.json(
+        { error: "Le nouveau mot de passe doit être différent de l’actuel et des cinq précédents." },
+        { status: 400 },
+      );
+    }
+    if (result !== "updated") {
+      return NextResponse.json({ error: "Impossible de modifier le mot de passe." }, { status: 400 });
+    }
 
     return NextResponse.json({ success: true, message: "Mot de passe modifié avec succès." });
   } catch (error) {

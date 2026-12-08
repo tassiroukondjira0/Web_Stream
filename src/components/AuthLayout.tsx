@@ -6,10 +6,33 @@ type AuthLayoutProps = {
   title: string;
   description: string;
   children: ReactNode;
+  verification?: boolean;
 };
 
-export function AuthLayout({ mode, title, description, children }: AuthLayoutProps) {
+export function AuthLayout({ mode, title, description, children, verification = false }: AuthLayoutProps) {
   const isRegister = mode === "register";
+
+  if (verification) {
+    return (
+      <section className="relative isolate mx-auto flex min-h-[calc(100vh-4rem)] w-full flex-1 items-center justify-center overflow-hidden px-4 py-10 sm:px-6 lg:px-8">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_at_50%_10%,rgba(124,58,237,0.24),transparent_38%),radial-gradient(ellipse_at_90%_88%,rgba(180,83,9,0.18),transparent_35%),linear-gradient(145deg,#0b0913,#15111c_55%,#0a0c12)]">
+          <div className="absolute left-1/2 top-1/2 h-72 w-[min(90vw,34rem)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-500/10 blur-3xl" />
+          <div className="absolute inset-x-0 top-[48%] h-28 bg-gradient-to-r from-transparent via-amber-900/10 to-transparent blur-2xl" />
+        </div>
+
+        <div className="relative w-full max-w-md">
+          <div className="verification-brand-enter mb-5 text-center">
+            <p className="text-lg font-black tracking-[0.22em] text-white">CINÉMAX</p>
+            <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-violet-200/70">Confirmation du compte</p>
+          </div>
+          <div className="auth-card-enter relative overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#17141a]/75 px-6 py-8 shadow-[0_24px_70px_rgba(0,0,0,0.45),0_0_48px_rgba(124,58,237,0.13)] backdrop-blur-2xl sm:px-9 sm:py-10">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+            {children}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="relative isolate mx-auto flex min-h-[calc(100vh-4rem)] w-full flex-1 items-center justify-center overflow-hidden px-4 py-10 sm:px-6 lg:px-8">

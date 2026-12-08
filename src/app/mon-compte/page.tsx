@@ -13,12 +13,11 @@ import {
   Sparkles,
   Play,
   X,
-  Eye,
-  EyeOff,
   KeyRound,
 } from "lucide-react";
 import { providerSlugHref } from "@/lib/provider-catalog.types";
 import { cleanTitle } from "@/lib/title-clean";
+import { PasswordVisibilityToggle } from "@/components/PasswordVisibilityToggle";
 
 interface UserProfile {
   id: string;
@@ -264,9 +263,11 @@ export default function AccountPage() {
                   className="w-full rounded-xl bg-zinc-950 border border-white/10 px-3 py-2 text-sm text-white pr-10"
                   required
                 />
-                <button type="button" onClick={() => setShowCurrent((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white">
-                  {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+                <PasswordVisibilityToggle
+                  visible={showCurrent}
+                  onToggle={() => setShowCurrent((visible) => !visible)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-zinc-400 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+                />
               </div>
             </div>
             <div>
@@ -280,9 +281,11 @@ export default function AccountPage() {
                   required
                   minLength={8}
                 />
-                <button type="button" onClick={() => setShowNew((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white">
-                  {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+                <PasswordVisibilityToggle
+                  visible={showNew}
+                  onToggle={() => setShowNew((visible) => !visible)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-zinc-400 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+                />
               </div>
             </div>
             <div>
@@ -296,9 +299,11 @@ export default function AccountPage() {
                   required
                   minLength={8}
                 />
-                <button type="button" onClick={() => setShowConfirm((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white">
-                  {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+                <PasswordVisibilityToggle
+                  visible={showConfirm}
+                  onToggle={() => setShowConfirm((visible) => !visible)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-zinc-400 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+                />
               </div>
             </div>
             {pwdError && <div className="sm:col-span-2 text-xs text-red-400">{pwdError}</div>}

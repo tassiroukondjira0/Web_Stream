@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Mail, User, ArrowRight, MapPin, Phone } from "lucide-react";
 import { AuthLayout } from "@/components/AuthLayout";
+import { PasswordVisibilityToggle } from "@/components/PasswordVisibilityToggle";
 
 const COUNTRIES = [
   { code: "CI", name: "Côte d'Ivoire", prefix: "+225" },
@@ -32,6 +33,7 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [country, setCountry] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [error, setError] = useState("");
@@ -123,14 +125,18 @@ export default function RegisterPage() {
               <Lock className="absolute left-3.5 top-3 h-4 w-4 text-zinc-500" />
               <input
                 id="register-password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 required
                 minLength={8}
                 maxLength={128}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="8 caractères minimum"
-                className="min-w-0 w-full rounded-xl border border-white/10 bg-[#0b0913]/75 py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-500 transition-colors focus:border-violet-400 focus:outline-none focus:ring-1 focus:ring-violet-500/70"
+                className="min-w-0 w-full rounded-xl border border-white/10 bg-[#0b0913]/75 py-3 pl-10 pr-12 text-sm text-white placeholder-zinc-500 transition-colors focus:border-violet-400 focus:outline-none focus:ring-1 focus:ring-violet-500/70"
+              />
+              <PasswordVisibilityToggle
+                visible={showPassword}
+                onToggle={() => setShowPassword((visible) => !visible)}
               />
             </div>
           </div>

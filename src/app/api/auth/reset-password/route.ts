@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/auth";
+import { updatePasswordWithHistory } from "@/lib/password-reset-policy";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { cleanupExpiredCodes } from "@/lib/cleanup-codes";
@@ -75,16 +75,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Le code a expiré. Demandez un nouveau code." }, { status: 400 });
     }
 
-    // Mettre à jour le mot de passe et nettoyer le code
-    const hashedPassword = await hashPassword(newPassword);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        passwordHash: hashedPassword,
-        resetCode: null,
-        resetCodeExpiry: null,
-      },
-    });
+    const result = await updatePasswordWithHistory(user.id, newPassword, { mode: "reset", resetCode: code });
+    if (result === "password-reused") {
+      return NextResponse.json(
+        { error: "Le nouveau mot de passe doit être différent de l’actuel et des cinq précédents." },
+        { status: 400 },
+      );
+    }
+    if (result === "reset-code-invalid") {
+      return NextResponse.json({ error: "Code de réinitialisation incorrect." }, { status: 400 });
+    }
+    if (result === "reset-code-expired") {
+      return NextResponse.json({ error: "Le code a expiré. Demandez un nouveau code." }, { status: 400 });
+    }
+    if (result !== "updated") {
+      return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
+    }
 
     return NextResponse.json({
       success: true,
