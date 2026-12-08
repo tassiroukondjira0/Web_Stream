@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     }
 
     // Les nouveautés préviennent tous les inscrits à la newsletter, en plus de la cible choisie.
-    if (target !== "MOBILE_APP" && target !== "NEWSLETTER" && users.length > 0) {
+    if (target !== "NEWSLETTER" && users.length > 0) {
       await prisma.notification.createMany({
         data: users.map((u) => ({
           userId: u.id,
@@ -86,26 +86,39 @@ export async function POST(request: Request) {
     }
 
     // Envoyer les push notifications Expo aux appareils mobiles
-    const tokens = users
+    const tokens = Array.from(new Set(users
       .map((u) => u.pushToken)
-      .filter((t): t is string => !!t && t.trim() !== '');
+      .filter((t): t is string => !!t && t.trim() !== '')));
+    let pushSent = 0;
 
-    if (tokens.length > 0) {
+    for (let offset = 0; offset < tokens.length; offset += 100) {
+      const messages = tokens.slice(offset, offset + 100).map((token) => ({
+        to: token,
+        sound: "default",
+        title,
+        body: message,
+        data: link ? { link } : undefined,
+        channelId: "default",
+      }));
       try {
-        await fetch('https://exp.host/--/api/v2/push/send', {
+        const response = await fetch("https://exp.host/--/api/v2/push/send", {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({
-            to: tokens,
-            sound: 'default',
-            title,
-            body: message,
-            data: link ? { link } : undefined,
-          }),
+          body: JSON.stringify(messages),
         });
-        console.log(`Push Expo envoyé à ${tokens.length} appareil(s)`);
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(`Expo Push Service a répondu HTTP ${response.status}.`);
+
+        const tickets = Array.isArray(result?.data)
+          ? result.data
+          : result?.data
+            ? [result.data]
+            : [];
+        pushSent += tickets.filter((ticket: { status?: string }) => ticket.status === "ok").length;
+        const failedTickets = tickets.length - tickets.filter((ticket: { status?: string }) => ticket.status === "ok").length;
+        if (failedTickets > 0) console.warn(`${failedTickets} notification(s) push Expo n'ont pas été acceptées.`);
       } catch (pushError) {
         console.error('Erreur push Expo:', pushError);
       }
@@ -117,7 +130,7 @@ export async function POST(request: Request) {
           { title, message, link },
         )
       : { sent: 0, failed: 0 };
-    const inAppCount = target === "MOBILE_APP" || target === "NEWSLETTER" ? 0 : users.length;
+    const inAppCount = target === "NEWSLETTER" ? 0 : users.length;
     const broadcast = await prisma.notificationBroadcast.create({
       data: {
         senderId: admin.id,
@@ -129,7 +142,7 @@ export async function POST(request: Request) {
         target,
         type,
         recipientCount: users.length,
-        pushCount: tokens.length,
+        pushCount: pushSent,
         newsletterSentCount: newsletterResult.sent,
         newsletterFailedCount: newsletterResult.failed,
       },
@@ -141,11 +154,11 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       count: inAppCount,
-      pushSent: tokens.length,
+      pushSent,
       newsletterSent: newsletterResult.sent,
       newsletterFailed: newsletterResult.failed,
       broadcastId: broadcast.id,
-      message: `${inAppCount} notification(s) in-app, ${tokens.length} push${newsletterSummary}${newsletterResult.error ? `. ${newsletterResult.error}` : ""}`,
+      message: `${inAppCount} notification(s) in-app, ${pushSent} push acceptée(s)${newsletterSummary}${newsletterResult.error ? `. ${newsletterResult.error}` : ""}`,
     });
   } catch (error) {
     console.error("admin notifications error:", error);
