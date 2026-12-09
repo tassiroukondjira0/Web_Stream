@@ -50,6 +50,7 @@ export interface SessionUser {
   id: string;
   email: string;
   name: string;
+  image?: string | null;
   role: "USER" | "SUBSCRIBER" | "ADMIN" | "SUPER_ADMIN";
 }
 
@@ -117,13 +118,14 @@ export async function getCurrentUser(token?: string): Promise<SessionUser | null
 
   const current = await prisma.user.findUnique({
     where: { id: claims.id },
-    select: { id: true, email: true, name: true, role: true },
+    select: { id: true, email: true, name: true, image: true, role: true },
   }).catch(() => null);
   if (!current) return null;
   return {
     id: current.id,
     email: current.email,
     name: current.name || "Utilisateur",
+    image: current.image ?? null,
     role: current.role,
   };
 }

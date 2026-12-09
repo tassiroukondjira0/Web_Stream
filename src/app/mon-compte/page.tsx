@@ -36,6 +36,7 @@ interface UserProfile {
   id: string;
   name: string;
   email: string;
+  image?: string | null;
   role: "USER" | "SUBSCRIBER" | "ADMIN" | "SUPER_ADMIN";
 }
 
@@ -112,6 +113,7 @@ export default function AccountPage() {
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [twoFactorLoading, setTwoFactorLoading] = useState(false);
   const [errorTwoFactor, setErrorTwoFactor] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const [monthLabel, setMonthLabel] = useState("");
   const [activeSection, setActiveSection] = useState<string>("vue");
@@ -266,6 +268,34 @@ export default function AccountPage() {
       setErrorTwoFactor("Une erreur réseau est survenue.");
     } finally {
       setTwoFactorLoading(false);
+    }
+  };
+
+  // Mettre à jour la photo de profil
+  const handleProfileImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const res = await fetch("/api/auth/profile/image", {
+        method: "PUT",
+        credentials: "include",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorTwoFactor(data.error || "Impossible de mettre à jour la photo.");
+        return;
+      }
+      // Rafraîchir le profil pour refléter la nouvelle image
+      router.refresh();
+    } catch {
+      setErrorTwoFactor("Une erreur réseau est survenue.");
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
     }
   };
 
@@ -951,6 +981,42 @@ export default function AccountPage() {
                 Mon compte
               </h2>
 
+              {/* Photo de profil */}
+              <div className="flex flex-col items-center gap-3 mb-4">
+                <div className="relative group">
+                  {user.image ? (
+                    <Image
+                      src={user.image}
+                      alt="Photo de profil"
+                      width={110}
+                      height={110}
+                      className="rounded-full border border-white/10 object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-44 w-44 items-center justify-center rounded-full border-2 border-white/10 bg-white/5 text-zinc-500 text-2xl font-semibold">
+                      {user.name.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <label
+                    htmlFor="profile-image-upload"
+                    className="absolute right-0 bottom-0 flex h-8 w-8 items-center justify-center rounded-full border border-white bg-violet-600 text-white cursor-pointer transition-colors hover:bg-violet-500 group-hover:opacity-100"
+                  >
+                    <input
+                      id="profile-image-upload"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      onChange={handleProfileImageUpload}
+                      disabled={uploadingImage}
+                    />
+                    <RefreshCw className="h-4 w-4" />
+                  </label>
+                </div>
+                {uploadingImage && (
+                  <p className="text-[11px] text-zinc-500">Mise à jour en cours…</p>
+                )}
+              </div>
+
               <dl className="space-y-3 text-xs">
                 <div>
                   <dt className="text-zinc-500">Adresse e-mail</dt>
@@ -972,21 +1038,37 @@ export default function AccountPage() {
                     </dd>
                   </div>
                 )}
+                {user.image && (
+                  <div>
+                    <dt className="text-zinc-500">Photo de profil</dt>
+                    <dd className="mt-0.5 text-[11px] text-zinc-400">
+                      Image personnalisée
+                    </dd>
+                  </div>
+                )}
               </dl>
 
               <div className="mt-5 space-y-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowChangePassword((value) => !value);
-                    setPwdError(null);
-                    setPwdSuccess(null);
-                  }}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-violet-500/40 hover:text-white"
-                >
-                  <KeyRound className="h-4 w-4" />
-                  {showChangePassword ? "Masquer" : "Changer le mot de passe"}
-                </button>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowChangePassword((value) => !value);
+                      setPwdError(null);
+                      setPwdSuccess(null);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-violet-500/40 hover:text-white"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    {showChangePassword ? "Masquer" : "Changer le mot de passe"}
+                  </button>
+                  <Link
+                    href="/mot-de-passe-oublie"
+                    className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white"
+                  >
+                    Mot de passe oublié ?
+                  </Link>
+                </div>
                 <button
                   type="button"
                   onClick={handleLogout}
