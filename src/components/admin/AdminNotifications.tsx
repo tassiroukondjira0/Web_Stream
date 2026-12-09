@@ -132,7 +132,7 @@ export function AdminNotifications() {
   };
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-zinc-900/60 overflow-hidden">
+    <div className="dash-rise rounded-3xl border border-white/10 bg-[#121829]/90 overflow-hidden">
       <div className="flex items-center gap-2 border-b border-white/10 px-6 py-4">
         <Bell className="h-5 w-5 text-violet-400" />
         <h2 className="text-lg font-semibold text-white">Notifications &amp; campagnes</h2>
@@ -152,7 +152,7 @@ export function AdminNotifications() {
               required
               maxLength={120}
               placeholder={announcementType === "NOUVEAUTE" ? "Ex: Nouveau film ajouté" : "Ex: Maintenance prévue"}
-              className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-white"
+              className="w-full rounded-xl border border-white/10 bg-[#0b1120]/60 px-3 py-2 text-white outline-none transition-colors focus:border-violet-500/60"
             />
           </div>
 
@@ -167,7 +167,7 @@ export function AdminNotifications() {
               rows={3}
               maxLength={500}
               placeholder={announcementType === "NOUVEAUTE" ? "Message à afficher dans la cloche de notification" : "Message à afficher aux utilisateurs"}
-              className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-white"
+              className="w-full rounded-xl border border-white/10 bg-[#0b1120]/60 px-3 py-2 text-white outline-none transition-colors focus:border-violet-500/60"
             />
           </div>
 
@@ -180,7 +180,7 @@ export function AdminNotifications() {
               value={link}
               onChange={(e) => setLink(e.target.value)}
               placeholder={announcementType === "NOUVEAUTE" ? "Ex: /nouveautes ou /film/123" : "Ex: /premium ou /aide"}
-              className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-white"
+              className="w-full rounded-xl border border-white/10 bg-[#0b1120]/60 px-3 py-2 text-white outline-none transition-colors focus:border-violet-500/60"
             />
           </div>
 
@@ -193,7 +193,7 @@ export function AdminNotifications() {
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm ${
                   announcementType === "NOUVEAUTE"
                     ? "bg-emerald-600 text-white"
-                    : "border border-white/10 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                    : "border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
                 }`}
               >
                 🎬 Nouveautés
@@ -204,7 +204,7 @@ export function AdminNotifications() {
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm ${
                   announcementType === "ANNONCE"
                     ? "bg-violet-600 text-white"
-                    : "border border-white/10 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                    : "border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
                 }`}
               >
                 📢 Autre annonce
@@ -226,7 +226,7 @@ export function AdminNotifications() {
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm ${
                   target === "ALL"
                     ? "bg-violet-600 text-white"
-                    : "border border-white/10 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                    : "border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
                 }`}
               >
                 <Users className="h-4 w-4" />
@@ -238,7 +238,7 @@ export function AdminNotifications() {
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm ${
                   target === "SUBSCRIBERS"
                     ? "bg-amber-500 text-black"
-                    : "border border-white/10 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                    : "border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
                 }`}
               >
                 <Star className="h-4 w-4" />
@@ -250,7 +250,7 @@ export function AdminNotifications() {
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm ${
                   target === "MOBILE_APP"
                     ? "bg-sky-600 text-white"
-                    : "border border-white/10 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                    : "border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
                 }`}
               >
                 <Smartphone className="h-4 w-4" />
@@ -262,7 +262,7 @@ export function AdminNotifications() {
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm ${
                   target === "NEWSLETTER"
                     ? "bg-emerald-600 text-white"
-                    : "border border-white/10 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                    : "border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
                 }`}
               >
                 <Mail className="h-4 w-4" />

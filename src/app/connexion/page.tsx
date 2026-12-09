@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock, Mail, ArrowRight, RefreshCw, CheckCircle2, ShieldCheck } from "lucide-react";
 import { AuthLayout } from "@/components/AuthLayout";
+import { OtpInput } from "@/components/OtpInput";
 import { PasswordVisibilityToggle } from "@/components/PasswordVisibilityToggle";
-
-const emptyVerificationCode = () => Array.from({ length: 6 }, () => "");
 
 function maskEmailAddress(address: string) {
   const [localPart, domain] = address.split("@");
@@ -25,12 +24,19 @@ export default function LoginPage() {
 
   // État pour le flux de vérification email
   const [emailUnverified, setEmailUnverified] = useState(false);
-  const [verifyCode, setVerifyCode] = useState<string[]>(emptyVerificationCode);
+  const [verifyCode, setVerifyCode] = useState<string>("");
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [verifyResending, setVerifyResending] = useState(false);
   const [verifySuccess, setVerifySuccess] = useState(false);
   const [verifyError, setVerifyError] = useState("");
-  const verifyInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  // État pour le flux 2FA (authentification à deux facteurs)
+  const [twoFactorPending, setTwoFactorPending] = useState(false);
+  const [twoFactorEmail, setTwoFactorEmail] = useState("");
+  const [twoFactorCode, setTwoFactorCode] = useState<string>("");
+  const [twoFactorLoading, setTwoFactorLoading] = useState(false);
+  const [twoFactorResending, setTwoFactorResending] = useState(false);
+  const [twoFactorError, setTwoFactorError] = useState("");
 
   // État pour le rate limiting (erreur 429)
   const [rateLimitRemaining, setRateLimitRemaining] = useState(0);
@@ -71,18 +77,12 @@ export default function LoginPage() {
     }
   }, [rateLimitRemaining, updateRateLimitTimer]);
 
-  useEffect(() => {
-    if (emailUnverified && !verifySuccess) {
-      verifyInputRefs.current[0]?.focus();
-    }
-  }, [emailUnverified, verifySuccess]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setEmailUnverified(false);
     setVerifyError("");
-    setVerifyCode(emptyVerificationCode());
+    setVerifyCode("");
     setVerifySuccess(false);
     setRateLimitRemaining(0);
     setLoading(true);
@@ -96,10 +96,10 @@ export default function LoginPage() {
 
       // Rate limiting côté serveur — afficher le compte à rebours
       if (res.status === 429) {
-        const retryAfter = res.headers.get('Retry-After');
+        const retryAfter = res.headers.get("Retry-After");
         const seconds = retryAfter ? parseInt(retryAfter, 10) : 60;
         setRateLimitRemaining(seconds);
-        setError(`Trop de tentatives. Veuillez réessayer dans ${seconds} seconde${seconds > 1 ? 's' : ''}.`);
+        setError(`Trop de tentatives. Veuillez réessayer dans ${seconds} seconde${seconds > 1 ? "s" : ""}.`);
         setLoading(false);
         setPassword("");
         return;
@@ -115,6 +115,16 @@ export default function LoginPage() {
           setPassword("");
           return;
         }
+
+        // 2FA requise — afficher le formulaire de vérification à deux facteurs
+        if (data.twoFactorRequired === true) {
+          setTwoFactorPending(true);
+          setTwoFactorEmail(data.email || email);
+          setLoading(false);
+          setPassword("");
+          return;
+        }
+
         setError(data.error || "Identifiants invalides.");
         setLoading(false);
         // Effacer le mot de passe de la mémoire après un échec
@@ -133,34 +143,7 @@ export default function LoginPage() {
     }
   };
 
-  const handleVerificationDigitChange = (index: number, value: string) => {
-    const digits = value.replace(/\D/g, "");
-    const nextCode = [...verifyCode];
-
-    if (digits.length > 1) {
-      const pastedDigits = digits.slice(0, 6 - index).split("");
-      pastedDigits.forEach((digit, offset) => {
-        nextCode[index + offset] = digit;
-      });
-      setVerifyCode(nextCode);
-      verifyInputRefs.current[Math.min(index + pastedDigits.length, 5)]?.focus();
-      return;
-    }
-
-    nextCode[index] = digits.slice(-1);
-    setVerifyCode(nextCode);
-    if (digits && index < 5) verifyInputRefs.current[index + 1]?.focus();
-  };
-
-  const handleVerificationDigitKeyDown = (index: number, key: string) => {
-    if (key === "Backspace" && !verifyCode[index] && index > 0) {
-      verifyInputRefs.current[index - 1]?.focus();
-    }
-    if (key === "ArrowLeft" && index > 0) verifyInputRefs.current[index - 1]?.focus();
-    if (key === "ArrowRight" && index < 5) verifyInputRefs.current[index + 1]?.focus();
-  };
-
-  // Renvoyer un nouveau code de vérification
+  // Renvoyer un nouveau code de vérification email
   const handleResendCode = async () => {
     setVerifyError("");
     setVerifyResending(true);
@@ -183,9 +166,59 @@ export default function LoginPage() {
     }
   };
 
-  // Vérifier le code saisi
-  const handleVerifyCode = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Renvoyer un nouveau code 2FA
+  const handleResendTwoFactorCode = async () => {
+    setTwoFactorError("");
+    setTwoFactorResending(true);
+    try {
+      const res = await fetch("/api/auth/verify/2fa/resend", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: twoFactorEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTwoFactorError(data.error || "Impossible d'envoyer le code 2FA.");
+      } else {
+        setTwoFactorError("");
+      }
+    } catch {
+      setTwoFactorError("Une erreur réseau est survenue.");
+    } finally {
+      setTwoFactorResending(false);
+    }
+  };
+
+  // Vérifier le code 2FA et ouvrir la session
+  const handleVerifyTwoFactorCode = async () => {
+    setTwoFactorError("");
+    setTwoFactorLoading(true);
+
+    try {
+      const res = await fetch("/api/auth/verify/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: twoFactorEmail, code: twoFactorCode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTwoFactorError(data.error || "Code 2FA incorrect.");
+        setTwoFactorLoading(false);
+        return;
+      }
+
+      // Connexion 2FA réussie — session ouverte par le cookie serveur
+      setTwoFactorLoading(false);
+      router.push("/mon-compte");
+      router.refresh();
+    } catch {
+      setTwoFactorError("Une erreur réseau est survenue.");
+      setTwoFactorLoading(false);
+    }
+  };
+
+  // Vérifier le code email saisi (auto-déclenché quand les 6 cases sont remplies)
+  const handleVerifyCode = async () => {
     setVerifyError("");
     setVerifyLoading(true);
 
@@ -193,7 +226,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code: verifyCode.join("") }),
+        body: JSON.stringify({ email, code: verifyCode }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -228,6 +261,93 @@ export default function LoginPage() {
     }
   };
 
+  /* ========================================================================
+   * MODE 2FA — retour anticipé (évite les ternaires JSX imbriqués)
+   * ======================================================================== */
+  if (twoFactorPending) {
+    return (
+      <AuthLayout
+        mode="login"
+        title="Authentification à deux facteurs"
+        description="Saisissez le code 2FA à 6 chiffres envoyé à votre adresse e-mail."
+        verification
+      >
+        <div>
+          <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#121829]/80 backdrop-blur-xl p-6 sm:p-8 shadow-[0_0_60px_rgba(0,0,0,0.4)]">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_140%_at_0%_0%,rgba(124,58,237,0.25),transparent_55%),radial-gradient(90%_90%_at_100%_0%,rgba(245,158,11,0.12),transparent_60%)]"
+            />
+            <div className="relative text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-violet-200 shadow-[0_0_28px_rgba(124,58,237,0.16)]">
+                <Mail className="h-6 w-6" />
+              </div>
+              <h2 className="mt-4 text-xl font-bold tracking-tight text-white">
+                Authentification à deux facteurs
+              </h2>
+              <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-zinc-300">
+                Saisissez le code à 6 chiffres envoyé à{" "}
+                <span className="font-medium text-white">{maskEmailAddress(twoFactorEmail)}</span>.
+              </p>
+
+              {twoFactorError && (
+                <div role="alert" className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-left text-xs text-red-200">
+                  {twoFactorError}
+                </div>
+              )}
+
+              <OtpInput
+                length={6}
+                value={twoFactorCode}
+                onChange={setTwoFactorCode}
+                onComplete={handleVerifyTwoFactorCode}
+                disabled={twoFactorLoading}
+                status={twoFactorError ? "error" : "idle"}
+                errorMessage={twoFactorError}
+              />
+
+              <p role="status" aria-live="polite" className="mt-5 flex min-h-6 items-center justify-center gap-2 text-xs text-zinc-400">
+                {twoFactorLoading ? (
+                  <RefreshCw className="h-4 w-4 animate-spin text-violet-300 motion-reduce:animate-none" />
+                ) : null}
+                {twoFactorLoading
+                  ? "Vérification du code 2FA…"
+                  : "La vérification démarre automatiquement à la saisie complète."}
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-xs">
+                <button
+                  type="button"
+                  onClick={handleResendTwoFactorCode}
+                  disabled={twoFactorResending || twoFactorLoading}
+                  className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${twoFactorResending ? "animate-spin" : ""}`} />
+                  {twoFactorResending ? "Envoi en cours…" : "Renvoyer le code"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTwoFactorPending(false);
+                    setTwoFactorEmail("");
+                    setTwoFactorCode("");
+                    setTwoFactorError("");
+                  }}
+                  className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-400 transition-colors hover:border-violet-500/40 hover:text-white"
+                >
+                  Retour à la connexion
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  /* ========================================================================
+   * MODE CONNEXION NORMALE / VÉRIFICATION EMAIL
+   * ======================================================================== */
   return (
     <AuthLayout
       mode="login"
@@ -238,7 +358,7 @@ export default function LoginPage() {
       verification={emailUnverified}
     >
       <div>
-        {/* Mode vérification email */}
+        {/* Mode vérification email — style glassmorphism inspiré de "Glassy OTP V15" */}
         {emailUnverified ? (
           <>
             {verifySuccess ? (
@@ -266,81 +386,72 @@ export default function LoginPage() {
                 </div>
               </div>
             ) : (
-              <div className="verification-form-enter text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-violet-200 shadow-[0_0_28px_rgba(167,139,250,0.16)]">
-                  <Mail className="h-6 w-6" />
-                </div>
-                <h2 className="mt-4 text-xl font-bold tracking-tight text-white">Vérifiez votre boîte mail</h2>
-                <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-zinc-300">
-                  Saisissez le code à 6 chiffres envoyé à <span className="font-medium text-white">{maskEmailAddress(email)}</span>.
-                </p>
-
-                {verifyError && (
-                  <div role="alert" className="verification-error-enter mt-4 rounded-xl border border-rose-400/20 bg-rose-400/10 p-3 text-left text-xs text-rose-200">
-                    {verifyError}
+              <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#121829]/80 backdrop-blur-xl p-6 sm:p-8 shadow-[0_0_60px_rgba(0,0,0,0.4)]">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_140%_at_0%_0%,rgba(124,58,237,0.25),transparent_55%),radial-gradient(90%_90%_at_100%_0%,rgba(245,158,11,0.12),transparent_60%)]"
+                />
+                <div className="relative text-center">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-violet-200 shadow-[0_0_28px_rgba(124,58,237,0.16)]">
+                    <Mail className="h-6 w-6" />
                   </div>
-                )}
+                  <h2 className="mt-4 text-xl font-bold tracking-tight text-white">
+                    Vérifiez votre boîte mail
+                  </h2>
+                  <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-zinc-300">
+                    Saisissez le code à 6 chiffres envoyé à{" "}
+                    <span className="font-medium text-white">{maskEmailAddress(email)}</span>.
+                  </p>
 
-                <form onSubmit={handleVerifyCode} className="mt-7">
-                  <fieldset aria-describedby="verification-code-help">
-                    <legend className="sr-only">Code de vérification à 6 chiffres</legend>
-                    <div className="mx-auto flex max-w-[19rem] justify-between gap-2 sm:gap-2.5">
-                      {verifyCode.map((digit, index) => (
-                        <input
-                          key={index}
-                          ref={(element) => { verifyInputRefs.current[index] = element; }}
-                          id={`login-verify-code-${index + 1}`}
-                          type="text"
-                          maxLength={6}
-                          inputMode="numeric"
-                          autoComplete={index === 0 ? "one-time-code" : "off"}
-                          pattern="[0-9]*"
-                          value={digit}
-                          onChange={(event) => handleVerificationDigitChange(index, event.target.value)}
-                          onKeyDown={(event) => handleVerificationDigitKeyDown(index, event.key)}
-                          aria-label={`Chiffre ${index + 1} sur 6`}
-                          aria-invalid={Boolean(verifyError)}
-                          className={`h-12 min-w-0 flex-1 rounded-xl border text-center font-mono text-lg font-semibold text-white outline-none transition-all duration-200 focus:border-violet-300 focus:bg-violet-400/15 focus:ring-2 focus:ring-violet-400/30 sm:h-14 ${digit ? "verification-code-digit-filled border-violet-300/50 bg-violet-400/10" : "border-white/15 bg-black/20"}`}
-                        />
-                      ))}
+                  {verifyError && (
+                    <div role="alert" className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-left text-xs text-red-200">
+                      {verifyError}
                     </div>
-                    <p id="verification-code-help" className="sr-only">Le code contient six chiffres. Vous pouvez également le coller dans une case.</p>
-                  </fieldset>
+                  )}
 
-                  <button
-                    type="submit"
-                    disabled={verifyLoading || verifyCode.some((digit) => !digit)}
-                    className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-violet-700 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/25 transition-all duration-200 hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {verifyLoading ? <RefreshCw className="h-4 w-4 animate-spin" /> : null}
-                    {verifyLoading ? "Vérification…" : "Vérifier le code"}
-                    {!verifyLoading ? <ArrowRight className="h-4 w-4" /> : null}
-                  </button>
-                </form>
+                  <OtpInput
+                    length={6}
+                    value={verifyCode}
+                    onChange={(value) => setVerifyCode(value)}
+                    onComplete={() => handleVerifyCode()}
+                    disabled={verifyLoading || verifySuccess}
+                    status={verifyError ? "error" : (verifySuccess ? "verified" : "idle")}
+                    errorMessage={verifyError}
+                  />
 
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-xs">
-                  <button
-                    type="button"
-                    onClick={handleResendCode}
-                    disabled={verifyResending}
-                    className="flex items-center gap-1.5 text-violet-200 transition-colors hover:text-white disabled:opacity-50"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${verifyResending ? "animate-spin" : ""}`} />
-                    {verifyResending ? "Envoi en cours…" : "Renvoyer le code"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmailUnverified(false);
-                      setVerifyError("");
-                      setVerifyCode(emptyVerificationCode());
-                    }}
-                    className="text-zinc-400 transition-colors hover:text-white"
-                  >
-                    Modifier l&apos;adresse
-                  </button>
+                  <p role="status" aria-live="polite" className="mt-5 flex min-h-6 items-center justify-center gap-2 text-xs text-zinc-400">
+                    {verifyLoading ? (
+                      <RefreshCw className="h-4 w-4 animate-spin text-violet-300 motion-reduce:animate-none" />
+                    ) : null}
+                    {verifyLoading
+                      ? "Vérification du code…"
+                      : "La vérification démarre automatiquement à la saisie complète."}
+                  </p>
+
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-xs">
+                    <button
+                      type="button"
+                      onClick={handleResendCode}
+                      disabled={verifyResending || verifyLoading}
+                      className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${verifyResending ? "animate-spin" : ""}`} />
+                      {verifyResending ? "Envoi en cours…" : "Renvoyer le code"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmailUnverified(false);
+                        setVerifyError("");
+                        setVerifyCode("");
+                      }}
+                      className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-400 transition-colors hover:border-violet-500/40 hover:text-white"
+                    >
+                      Modifier l&apos;adresse
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </section>
             )}
           </>
         ) : (

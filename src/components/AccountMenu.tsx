@@ -40,6 +40,9 @@ export function AccountMenu() {
       method: "POST",
       credentials: "include",
     });
+    sessionStorage.removeItem("inscription_pending_email");
+    sessionStorage.removeItem("PASSWORD_RESET_EMAIL_KEY");
+    sessionStorage.removeItem("PASSWORD_RESET_CODE_KEY");
     setUser(null);
     setOpen(false);
     router.push("/");

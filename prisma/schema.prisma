@@ -33,6 +33,7 @@ model User {
   pushToken              String?
   verificationCode       String?
   verificationCodeExpiry DateTime?
+  twoFactorEnabled       Boolean      @default(false)
   resetCode              String?
   resetCodeExpiry        DateTime?
   createdAt              DateTime           @default(now())

@@ -53,22 +53,41 @@ export default function AdminReviewsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6 flex items-center gap-3">
-        <Link href="/admin" className="text-zinc-400 hover:text-white">
-          <ArrowLeft className="h-5 w-5" />
+    <div className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-64 bg-[radial-gradient(70%_100%_at_50%_0%,rgba(124,58,237,0.18),transparent_70%)]"
+      />
+      <div className="dash-rise mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+            Administration
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl">Avis des utilisateurs</h1>
+          <p className="mt-1 text-xs text-zinc-500">
+            {reviews.length} avis publié{reviews.length > 1 ? "s" : ""} sur le catalogue
+          </p>
+        </div>
+        <Link
+          href="/admin"
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#121829] px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Retour au dashboard
         </Link>
-        <h1 className="text-2xl font-bold text-white">Avis des utilisateurs</h1>
       </div>
 
       {error ? (
-        <p className="text-rose-400">{error}</p>
+        <p className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-400">{error}</p>
       ) : reviews.length === 0 ? (
-        <p className="text-zinc-400">Aucun avis.</p>
+        <div className="rounded-3xl border border-dashed border-white/10 px-6 py-14 text-center text-sm text-zinc-500">
+          Aucun avis pour le moment.
+        </div>
       ) : (
         <ul className="space-y-4">
           {reviews.map((r) => (
-            <li key={r.id} className="rounded-xl border border-white/10 bg-zinc-900/40 p-4">
+            <li key={r.id} className="dash-rise rounded-3xl border border-white/10 bg-[#121829]/90 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-sm font-semibold text-white">{r.userName}</span>

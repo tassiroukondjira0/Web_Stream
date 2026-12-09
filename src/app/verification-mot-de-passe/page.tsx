@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Mail, RefreshCw } from "lucide-react";
+import { OtpInput } from "@/components/OtpInput";
 import {
   getPasswordResetClientSnapshot,
   getPasswordResetEmailSnapshot,
@@ -12,8 +13,6 @@ import {
   PASSWORD_RESET_EMAIL_KEY,
   subscribeToPasswordResetSession,
 } from "@/lib/password-reset-session";
-
-const emptyCode = () => Array.from({ length: 6 }, () => "");
 
 function maskEmailAddress(address: string) {
   const [localPart, domain] = address.split("@");
@@ -33,20 +32,21 @@ export default function PasswordResetVerificationPage() {
     getPasswordResetClientSnapshot,
     getPasswordResetServerClientSnapshot,
   );
-  const [code, setCode] = useState<string[]>(emptyCode);
+  const [code, setCode] = useState<string>("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
-  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
-  const autoVerifyAttemptedRef = useRef(false);
+
 
   useEffect(() => {
     if (isClientReady && !email) router.replace("/mot-de-passe-oublie");
   }, [email, isClientReady, router]);
 
   useEffect(() => {
-    if (isClientReady && email) inputRefs.current[0]?.focus();
+    if (isClientReady && email) {
+      // Focus initial géré par OtpInput au montage.
+    }
   }, [email, isClientReady]);
 
   const verifyCode = useCallback(async (completeCode: string) => {
@@ -77,40 +77,6 @@ export default function PasswordResetVerificationPage() {
     }
   }, [email, router]);
 
-  const handleDigitChange = (index: number, value: string) => {
-    const digits = value.replace(/\D/g, "");
-    const nextCode = [...code];
-    autoVerifyAttemptedRef.current = false;
-
-    if (digits.length > 1) {
-      const pastedDigits = digits.slice(0, 6 - index).split("");
-      pastedDigits.forEach((digit, offset) => {
-        nextCode[index + offset] = digit;
-      });
-      setCode(nextCode);
-      inputRefs.current[Math.min(index + pastedDigits.length, 5)]?.focus();
-      if (nextCode.every(Boolean)) {
-        autoVerifyAttemptedRef.current = true;
-        void verifyCode(nextCode.join(""));
-      }
-      return;
-    }
-
-    nextCode[index] = digits.slice(-1);
-    setCode(nextCode);
-    if (digits && index < 5) inputRefs.current[index + 1]?.focus();
-    if (nextCode.every(Boolean)) {
-      autoVerifyAttemptedRef.current = true;
-      void verifyCode(nextCode.join(""));
-    }
-  };
-
-  const handleDigitKeyDown = (index: number, key: string) => {
-    if (key === "Backspace" && !code[index] && index > 0) inputRefs.current[index - 1]?.focus();
-    if (key === "ArrowLeft" && index > 0) inputRefs.current[index - 1]?.focus();
-    if (key === "ArrowRight" && index < 5) inputRefs.current[index + 1]?.focus();
-  };
-
   const handleResendCode = async () => {
     setError("");
     setNotice("");
@@ -130,8 +96,7 @@ export default function PasswordResetVerificationPage() {
       }
 
       window.sessionStorage.removeItem(PASSWORD_RESET_CODE_KEY);
-      autoVerifyAttemptedRef.current = false;
-      setCode(emptyCode());
+      setCode("");
       setNotice("Si un compte est associé à cette adresse, un nouveau code a été envoyé.");
     } catch {
       setError("Une erreur réseau est survenue. Réessayez dans un instant.");
@@ -158,28 +123,32 @@ export default function PasswordResetVerificationPage() {
       </div>
 
       <div className="relative w-full max-w-md">
-        <div className="verification-brand-enter mb-5 text-center">
+        <div className="mb-5 text-center">
           <p className="text-lg font-black tracking-[0.22em] text-white">CINÉMAX</p>
           <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-violet-200/70">Sécurité du compte</p>
         </div>
 
-        <section className="auth-card-enter relative overflow-hidden rounded-[1.75rem] border border-violet-400/20 bg-[linear-gradient(145deg,rgba(27,30,49,0.88),rgba(18,24,41,0.92)_58%,rgba(25,20,45,0.88))] px-5 py-7 shadow-[0_24px_70px_rgba(0,0,0,0.5),0_0_48px_rgba(124,58,237,0.14)] backdrop-blur-2xl sm:px-9 sm:py-9">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-violet-200/40 to-transparent" />
-
-          <div className="verification-form-enter text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-violet-200/20 bg-violet-400/[0.08] text-violet-200 shadow-[0_0_28px_rgba(124,58,237,0.2)]">
+        {/* Carte de vérification glassmorphism */}
+        <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#121829]/80 backdrop-blur-xl p-6 sm:p-8 shadow-[0_0_60px_rgba(0,0,0,0.4)]">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_140%_at_0%_0%,rgba(124,58,237,0.25),transparent_55%),radial-gradient(90%_90%_at_100%_0%,rgba(245,158,11,0.12),transparent_60%)]"
+          />
+          <div className="relative text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-violet-200 shadow-[0_0_28px_rgba(124,58,237,0.16)]">
               <Mail className="h-6 w-6" />
             </div>
             <h1 className="mt-4 text-xl font-bold tracking-tight text-white">Vérifiez votre boîte mail</h1>
             <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-zinc-300">
-              Saisissez le code à 6 chiffres envoyé à <span className="font-medium text-white">{maskEmailAddress(email)}</span>.
+              Saisissez le code à 6 chiffres envoyé à{" "}
+              <span className="font-medium text-white">{maskEmailAddress(email)}</span>.
             </p>
             <p className="mt-2 text-[11px] leading-5 text-zinc-400">
               Si un compte est associé à cette adresse, le code est valable 10 minutes.
             </p>
 
             {error && (
-              <div role="alert" className="verification-error-enter mt-4 rounded-xl border border-rose-300/20 bg-rose-950/30 p-3 text-left text-xs text-rose-100">
+              <div role="alert" className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-left text-xs text-red-200">
                 {error}
               </div>
             )}
@@ -189,45 +158,27 @@ export default function PasswordResetVerificationPage() {
               </p>
             )}
 
-            <div className="mt-6">
-              <fieldset aria-describedby="reset-verification-help">
-                <legend className="sr-only">Code de réinitialisation à six chiffres</legend>
-                <div className="mx-auto flex max-w-[21rem] justify-between gap-1.5 sm:gap-2">
-                  {code.map((digit, index) => (
-                    <input
-                      key={index}
-                      ref={(element) => { inputRefs.current[index] = element; }}
-                      id={`reset-verify-code-${index + 1}`}
-                      type="text"
-                      maxLength={6}
-                      inputMode="numeric"
-                      autoComplete={index === 0 ? "one-time-code" : "off"}
-                      pattern="[0-9]*"
-                      disabled={verifying || resending}
-                      value={digit}
-                      onChange={(event) => handleDigitChange(index, event.target.value)}
-                      onKeyDown={(event) => handleDigitKeyDown(index, event.key)}
-                      aria-label={`Chiffre ${index + 1} sur 6`}
-                      aria-invalid={Boolean(error)}
-                      className={`h-11 min-w-0 flex-1 rounded-xl border text-center font-mono text-lg font-semibold text-white outline-none transition-all duration-200 focus:border-violet-300 focus:bg-violet-400/15 focus:ring-2 focus:ring-violet-400/30 disabled:opacity-70 sm:h-12 ${digit ? "verification-code-digit-filled border-violet-300/50 bg-violet-400/15" : "border-white/15 bg-black/20"}`}
-                    />
-                  ))}
-                </div>
-                <p id="reset-verification-help" className="sr-only">Le code contient six chiffres. Vous pouvez le coller dans une case.</p>
-              </fieldset>
+            <OtpInput
+              length={6}
+              value={code}
+              onChange={setCode}
+              onComplete={verifyCode}
+              disabled={verifying || resending}
+              status={error ? "error" : "idle"}
+              errorMessage={error}
+            />
 
-              <p role="status" aria-live="polite" className="mt-5 flex min-h-6 items-center justify-center gap-2 text-xs text-zinc-400">
-                {verifying ? <RefreshCw className="h-3.5 w-3.5 animate-spin text-violet-300 motion-reduce:animate-none" /> : null}
-                {verifying ? "Vérification du code…" : "La vérification démarre automatiquement à la saisie complète."}
-              </p>
-            </div>
+            <p role="status" aria-live="polite" className="mt-5 flex min-h-6 items-center justify-center gap-2 text-xs text-zinc-400">
+              {verifying ? <RefreshCw className="h-3.5 w-3.5 animate-spin text-violet-300 motion-reduce:animate-none" /> : null}
+              {verifying ? "Vérification du code…" : "La vérification démarre automatiquement à la saisie complète."}
+            </p>
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-xs">
               <button
                 type="button"
                 onClick={handleResendCode}
                 disabled={resending || verifying}
-                className="flex items-center gap-1.5 text-violet-200 transition-colors hover:text-white disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${resending ? "animate-spin motion-reduce:animate-none" : ""}`} />
                 {resending ? "Envoi en cours…" : "Renvoyer le code"}
@@ -235,7 +186,7 @@ export default function PasswordResetVerificationPage() {
               <button
                 type="button"
                 onClick={handleChangeEmail}
-                className="flex items-center gap-1 text-zinc-400 transition-colors hover:text-white"
+                className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-400 transition-colors hover:border-violet-500/40 hover:text-white"
               >
                 <ArrowLeft className="h-3 w-3" />
                 Modifier l’adresse

@@ -19,7 +19,6 @@ import {
   Database,
   Library,
   Radio,
-  TrendingUp,
   Users,
   Film,
   Crown,
@@ -605,10 +604,10 @@ export default function AdminDashboardPage() {
   const sidebarWidth = sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-[260px]";
 
   return (
-    <div className="relative min-h-screen bg-[#080b14]">
+    <div className="relative min-h-screen bg-[#0b1120]">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-48 top-0 h-[34rem] w-[34rem] rounded-full bg-violet-600/10 blur-[140px]" />
-        <div className="absolute -right-48 top-[28rem] h-[30rem] w-[30rem] rounded-full bg-sky-500/[0.07] blur-[140px]" />
+        <div className="absolute -left-48 top-0 h-[34rem] w-[34rem] rounded-full bg-violet-600/12 blur-[140px]" />
+        <div className="absolute -right-48 top-[28rem] h-[30rem] w-[30rem] rounded-full bg-amber-500/[0.06] blur-[140px]" />
       </div>
       {/* Sidebar */}
       <AdminSidebar
@@ -624,11 +623,15 @@ export default function AdminDashboardPage() {
       {/* Main content area */}
       <div className={`relative z-10 transition-all duration-300 ${sidebarWidth}`}>
         {/* Top bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/[0.08] bg-[#090d18]/75 px-4 backdrop-blur-2xl sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/10 bg-[#0b1120]/80 px-4 backdrop-blur-2xl sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <MobileHamburger onClick={() => setMobileMenuOpen(true)} />
             <div>
-              <h1 className="text-base font-bold text-white">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+                <ShieldCheck className="h-3 w-3" />
+                Administration
+              </p>
+              <h1 className="text-base font-bold leading-tight text-white">
                 {activeTab === "overview" && "Vue d'ensemble"}
                 {activeTab === "medias" && "Catalogue"}
                 {activeTab === "partners" && "Partenaires"}
@@ -638,12 +641,6 @@ export default function AdminDashboardPage() {
                 {activeTab === "notifications" && "Notifications"}
                 {activeTab === "settings" && "Paramètres"}
               </h1>
-              <p className="text-[11px] text-zinc-500">
-                <span className="inline-flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3 text-violet-400" />
-                  Espace d&#39;Administration
-                </span>
-              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -679,87 +676,140 @@ export default function AdminDashboardPage() {
           {/* ===== OVERVIEW TAB ===== */}
           {(activeTab === "overview") && (
             <>
-              <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.07] via-white/[0.035] to-white/[0.015] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                <div>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/15 bg-emerald-400/[0.06] px-3 py-1 text-[10px] font-medium text-emerald-300/90">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
-                    Vue d&apos;ensemble
-                  </span>
-                  <h2 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                    Bonjour, {adminIdentity?.name.split(/\s+/)[0] ?? "Administrateur"}.
-                  </h2>
-                  <p className="mt-2 max-w-2xl text-sm text-zinc-400">
-                    Suivez votre catalogue, votre audience et vos abonnements en un coup d&apos;œil.
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-black/20 p-3 sm:min-w-[220px]">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-violet-400/20 bg-violet-500/15 text-base font-bold text-violet-200">
-                    {adminIdentity?.name.trim().charAt(0).toUpperCase() || "A"}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-white">
-                      {adminIdentity?.name || "Administrateur"}
+              <div className="dash-rise relative mb-6 overflow-hidden rounded-3xl border border-white/10 bg-[#121829] p-5 sm:p-6">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_140%_at_0%_0%,rgba(124,58,237,0.28),transparent_55%),radial-gradient(90%_90%_at_100%_0%,rgba(245,158,11,0.14),transparent_60%)]"
+                />
+                <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <span className="inline-flex items-center gap-2 rounded-full border border-violet-400/20 bg-violet-500/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+                      Vue d&apos;ensemble
                     </span>
-                    <span className="mt-0.5 block truncate text-[11px] text-zinc-400">
-                      {adminIdentity?.role || "Espace administrateur"}
+                    <h2 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                      Bonjour, {adminIdentity?.name.split(/\s+/)[0] ?? "Administrateur"}.
+                    </h2>
+                    <p className="mt-2 max-w-2xl text-sm text-zinc-400">
+                      Suivez votre catalogue, votre audience et vos abonnements en un coup d&apos;œil.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/25 p-3 sm:min-w-[230px]">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-violet-600 via-fuchsia-600 to-amber-500 text-base font-black text-white ring-2 ring-white/10">
+                      {adminIdentity?.name.trim().charAt(0).toUpperCase() || "A"}
                     </span>
-                    {adminIdentity?.email && (
-                      <span className="mt-0.5 block truncate text-[10px] text-zinc-500">
-                        {adminIdentity.email}
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-white">
+                        {adminIdentity?.name || "Administrateur"}
                       </span>
-                    )}
-                  </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-zinc-400">
+                        {adminIdentity?.role || "Espace administrateur"}
+                      </span>
+                      {adminIdentity?.email && (
+                        <span className="mt-0.5 block truncate text-[10px] text-zinc-500">
+                          {adminIdentity.email}
+                        </span>
+                      )}
+                    </span>
+                  </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                <div className="group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.015] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl transition-all hover:-translate-y-0.5 hover:border-violet-400/30 hover:shadow-lg hover:shadow-violet-500/10">
-                  <div className="flex items-center gap-2 text-zinc-400">
-                    <Film className="h-4 w-4 text-violet-400" />
-                    <span className="text-xs font-medium">Total Catalogue</span>
-                  </div>
-                  <div className="mt-3 flex items-end justify-between">
-                    <span className="text-3xl font-black text-white">{stats.totalMedias}</span>
-                    <span className="flex items-end gap-3">
-                      <span className="text-right">
-                        <span className="block text-sm font-bold text-blue-400">{stats.free}</span>
-                        <span className="block text-[10px] text-zinc-500">gratuits</span>
-                      </span>
-                      <TrendingUp className="mb-1 h-4 w-4 text-emerald-400 opacity-0 transition-opacity group-hover:opacity-100" />
+                <div
+                  className="dash-rise group relative overflow-hidden rounded-2xl border border-white/10 bg-[#121829]/90 p-5 transition-all hover:-translate-y-0.5 hover:border-violet-500/30"
+                  style={{ animationDelay: "60ms" }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300 ring-1 ring-violet-500/20">
+                      <Film className="h-5 w-5" />
+                    </span>
+                    <span className="text-right text-[10px] uppercase tracking-wider text-zinc-600">
+                      {stats.free.toLocaleString("fr-FR")} gratuits
                     </span>
                   </div>
+                  <p className="mt-4 text-3xl font-bold tabular-nums text-white">
+                    {stats.totalMedias.toLocaleString("fr-FR")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-zinc-400">Total catalogue</p>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 -bottom-10 h-16 bg-gradient-to-t from-violet-600/10 to-transparent opacity-0 transition-opacity group-hover:opacity-100"
+                  />
                 </div>
-                <div className="group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.015] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl transition-all hover:-translate-y-0.5 hover:border-emerald-400/30 hover:shadow-lg hover:shadow-emerald-500/10">
-                  <div className="flex items-center gap-2 text-zinc-400">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                    <span className="text-xs font-medium">Publications</span>
+                <div
+                  className="dash-rise group relative overflow-hidden rounded-2xl border border-white/10 bg-[#121829]/90 p-5 transition-all hover:-translate-y-0.5 hover:border-emerald-500/30"
+                  style={{ animationDelay: "120ms" }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/20">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </span>
+                    <span className="text-right text-[10px] uppercase tracking-wider text-zinc-600">
+                      {stats.totalMedias > 0
+                        ? Math.round((stats.published / stats.totalMedias) * 100)
+                        : 0}
+                      % du catalogue
+                    </span>
                   </div>
-                  <div className="mt-3 flex items-end justify-between">
-                    <span className="text-3xl font-black text-emerald-400">{stats.published}</span>
-                  </div>
+                  <p className="mt-4 text-3xl font-bold tabular-nums text-white">
+                    {stats.published.toLocaleString("fr-FR")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-zinc-400">Publications</p>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 -bottom-10 h-16 bg-gradient-to-t from-emerald-600/10 to-transparent opacity-0 transition-opacity group-hover:opacity-100"
+                  />
                 </div>
-                <div className="group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.015] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl transition-all hover:-translate-y-0.5 hover:border-purple-400/30 hover:shadow-lg hover:shadow-purple-500/10">
-                  <div className="flex items-center gap-2 text-zinc-400">
-                    <Users className="h-4 w-4 text-purple-400" />
-                    <span className="text-xs font-medium">Partenaires</span>
+                <div
+                  className="dash-rise group relative overflow-hidden rounded-2xl border border-white/10 bg-[#121829]/90 p-5 transition-all hover:-translate-y-0.5 hover:border-fuchsia-500/30"
+                  style={{ animationDelay: "180ms" }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-300 ring-1 ring-fuchsia-500/20">
+                      <Users className="h-5 w-5" />
+                    </span>
+                    <span className="text-right text-[10px] uppercase tracking-wider text-zinc-600">
+                      partenaires
+                    </span>
                   </div>
-                  <div className="mt-3 flex items-end justify-between">
-                    <span className="text-3xl font-black text-purple-400">{stats.partnerTotal}</span>
-                  </div>
+                  <p className="mt-4 text-3xl font-bold tabular-nums text-white">
+                    {stats.partnerTotal.toLocaleString("fr-FR")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-zinc-400">Titres partenaires</p>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 -bottom-10 h-16 bg-gradient-to-t from-fuchsia-600/10 to-transparent opacity-0 transition-opacity group-hover:opacity-100"
+                  />
                 </div>
-                <div className="group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.075] via-white/[0.035] to-white/[0.015] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl transition-all hover:-translate-y-0.5 hover:border-amber-400/30 hover:shadow-lg hover:shadow-amber-500/10">
-                  <div className="flex items-center gap-2 text-zinc-400">
-                    <Crown className="h-4 w-4 text-amber-400" />
-                    <span className="text-xs font-medium">Premium</span>
+                <div
+                  className="dash-rise group relative overflow-hidden rounded-2xl border border-white/10 bg-[#121829]/90 p-5 transition-all hover:-translate-y-0.5 hover:border-amber-500/30"
+                  style={{ animationDelay: "240ms" }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/20">
+                      <Crown className="h-5 w-5" />
+                    </span>
+                    <span className="text-right text-[10px] uppercase tracking-wider text-zinc-600">
+                      abonnés
+                    </span>
                   </div>
-                  <div className="mt-3 flex items-end justify-between">
-                    <span className="text-3xl font-black text-amber-400">{stats.premium}</span>
-                  </div>
+                  <p className="mt-4 text-3xl font-bold tabular-nums text-white">
+                    {stats.premium.toLocaleString("fr-FR")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-zinc-400">Premium</p>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 -bottom-10 h-16 bg-gradient-to-t from-amber-600/10 to-transparent opacity-0 transition-opacity group-hover:opacity-100"
+                  />
                 </div>
               </div>
 
               <div className="mt-5 grid gap-4 xl:grid-cols-12">
-                <section className="rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl xl:col-span-8">
+                <section
+                  className="dash-rise rounded-3xl border border-white/10 bg-[#121829]/90 p-5 sm:p-6 xl:col-span-8"
+                  style={{ animationDelay: "300ms" }}
+                >
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-bold text-white">Statistiques du catalogue</h3>
@@ -814,8 +864,11 @@ export default function AdminDashboardPage() {
                   </div>
                 </section>
 
-                <section className="overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl xl:col-span-4">
-                  <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-4 sm:px-5">
+                <section
+                  className="dash-rise overflow-hidden rounded-3xl border border-white/10 bg-[#121829]/90 xl:col-span-4"
+                  style={{ animationDelay: "360ms" }}
+                >
+                  <div className="flex items-center justify-between border-b border-white/10 px-4 py-4 sm:px-5">
                     <div>
                       <h3 className="text-sm font-bold text-white">Dernières œuvres</h3>
                       <p className="mt-1 text-[11px] text-zinc-500">Ajouts récents au catalogue</p>
@@ -892,7 +945,7 @@ export default function AdminDashboardPage() {
 
           {/* ===== MEDIAS TAB ===== */}
           {(activeTab === "medias") && (
-            <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#131b33]/60">
+            <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#121829]/90">
               <div className="border-b border-white/[0.06] px-5 py-4">
                 <h2 className="text-base font-bold text-white">Œuvres sous gestion légale</h2>
                 <p className="mt-0.5 text-[11px] text-zinc-500">{medias.length} titre(s) dans le catalogue local</p>
@@ -988,7 +1041,7 @@ export default function AdminDashboardPage() {
           {(activeTab === "sync" && isSuperAdmin) && (
             <div className="space-y-6">
               {/* Sync controls */}
-              <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#131b33]/60">
+              <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#121829]/90">
                 <div className="flex flex-col gap-3 border-b border-white/[0.06] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -1058,7 +1111,7 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Sync history table */}
-              <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#131b33]/60">
+              <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#121829]/90">
                 <div className="border-b border-white/[0.06] px-5 py-4">
                   <h2 className="text-base font-bold text-white">Historique des synchronisations</h2>
                 </div>
@@ -1167,7 +1220,7 @@ export default function AdminDashboardPage() {
                       key={a.id}
                       className={`flex items-center gap-3 rounded-2xl border p-3 ${
                         a.isPublished
-                          ? "border-white/[0.06] bg-[#131b33]/60"
+                          ? "border-white/10 bg-[#121829]/90"
                           : "border-amber-500/20 bg-amber-500/5"
                       }`}
                     >
@@ -1247,7 +1300,7 @@ export default function AdminDashboardPage() {
 
           {/* ===== PLACEHOLDER TABS ===== */}
           {(activeTab === "users" || activeTab === "reviews" || activeTab === "notifications" || activeTab === "settings") && (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-[#131b33]/30 p-16 text-center">
+            <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-white/10 bg-black/20 p-16 text-center">
               <Settings className="mb-4 h-12 w-12 text-zinc-600" />
               <h3 className="text-lg font-bold text-zinc-400">
                 {activeTab === "users" && "Gestion des utilisateurs"}
@@ -1266,7 +1319,7 @@ export default function AdminDashboardPage() {
       {/* Modal d'édition / publication */}
       {showEditModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-zinc-900 p-6 shadow-2xl">
+          <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#121829] p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-white mb-1">Éditer &amp; publier</h3>
             <p className="text-xs text-zinc-400 mb-4 font-mono">/{editSlug}</p>
             <form onSubmit={handleSave} className="space-y-4 text-xs">
@@ -1380,7 +1433,7 @@ export default function AdminDashboardPage() {
       {/* Modal d'import TMDB */}
       {showImportModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-zinc-900 p-6 shadow-2xl">
+          <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#121829] p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-white mb-1">Importer depuis TMDB</h3>
             <p className="text-xs text-zinc-400 mb-4">
               Récupère les métadonnées et affiches officielles. Les fiches sont créées en <span className="text-amber-400 font-semibold">brouillon</span> : vous devrez ajouter une vidéo licenciée puis publier.
@@ -1442,7 +1495,7 @@ export default function AdminDashboardPage() {
       {/* Modal de synchro ciblée */}
       {showTargetedSync && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-[#0f1629] p-6 shadow-2xl">
+          <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-[#121829] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -1592,7 +1645,7 @@ export default function AdminDashboardPage() {
       {/* Modal d'ajout */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-zinc-900 p-6 shadow-2xl">
+          <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#121829] p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-white mb-4">Ajouter un nouveau média</h3>
             <form onSubmit={handleCreate} className="space-y-4 text-xs">
               <div>

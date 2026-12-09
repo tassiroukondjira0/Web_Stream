@@ -37,6 +37,7 @@ export type UserMinAggregateOutputType = {
   pushToken: string | null
   verificationCode: string | null
   verificationCodeExpiry: Date | null
+  twoFactorEnabled: boolean | null
   resetCode: string | null
   resetCodeExpiry: Date | null
   createdAt: Date | null
@@ -56,6 +57,7 @@ export type UserMaxAggregateOutputType = {
   pushToken: string | null
   verificationCode: string | null
   verificationCodeExpiry: Date | null
+  twoFactorEnabled: boolean | null
   resetCode: string | null
   resetCodeExpiry: Date | null
   createdAt: Date | null
@@ -75,6 +77,7 @@ export type UserCountAggregateOutputType = {
   pushToken: number
   verificationCode: number
   verificationCodeExpiry: number
+  twoFactorEnabled: number
   resetCode: number
   resetCodeExpiry: number
   createdAt: number
@@ -96,6 +99,7 @@ export type UserMinAggregateInputType = {
   pushToken?: true
   verificationCode?: true
   verificationCodeExpiry?: true
+  twoFactorEnabled?: true
   resetCode?: true
   resetCodeExpiry?: true
   createdAt?: true
@@ -115,6 +119,7 @@ export type UserMaxAggregateInputType = {
   pushToken?: true
   verificationCode?: true
   verificationCodeExpiry?: true
+  twoFactorEnabled?: true
   resetCode?: true
   resetCodeExpiry?: true
   createdAt?: true
@@ -134,6 +139,7 @@ export type UserCountAggregateInputType = {
   pushToken?: true
   verificationCode?: true
   verificationCodeExpiry?: true
+  twoFactorEnabled?: true
   resetCode?: true
   resetCodeExpiry?: true
   createdAt?: true
@@ -226,6 +232,7 @@ export type UserGroupByOutputType = {
   pushToken: string | null
   verificationCode: string | null
   verificationCodeExpiry: Date | null
+  twoFactorEnabled: boolean
   resetCode: string | null
   resetCodeExpiry: Date | null
   createdAt: Date
@@ -266,6 +273,7 @@ export type UserWhereInput = {
   pushToken?: Prisma.StringNullableFilter<"User"> | string | null
   verificationCode?: Prisma.StringNullableFilter<"User"> | string | null
   verificationCodeExpiry?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFilter<"User"> | boolean
   resetCode?: Prisma.StringNullableFilter<"User"> | string | null
   resetCodeExpiry?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
@@ -294,6 +302,7 @@ export type UserOrderByWithRelationInput = {
   pushToken?: Prisma.SortOrderInput | Prisma.SortOrder
   verificationCode?: Prisma.SortOrderInput | Prisma.SortOrder
   verificationCodeExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
+  twoFactorEnabled?: Prisma.SortOrder
   resetCode?: Prisma.SortOrderInput | Prisma.SortOrder
   resetCodeExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -325,6 +334,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   pushToken?: Prisma.StringNullableFilter<"User"> | string | null
   verificationCode?: Prisma.StringNullableFilter<"User"> | string | null
   verificationCodeExpiry?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFilter<"User"> | boolean
   resetCode?: Prisma.StringNullableFilter<"User"> | string | null
   resetCodeExpiry?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
@@ -353,6 +363,7 @@ export type UserOrderByWithAggregationInput = {
   pushToken?: Prisma.SortOrderInput | Prisma.SortOrder
   verificationCode?: Prisma.SortOrderInput | Prisma.SortOrder
   verificationCodeExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
+  twoFactorEnabled?: Prisma.SortOrder
   resetCode?: Prisma.SortOrderInput | Prisma.SortOrder
   resetCodeExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -378,6 +389,7 @@ export type UserScalarWhereWithAggregatesInput = {
   pushToken?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   verificationCode?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   verificationCodeExpiry?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+  twoFactorEnabled?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
   resetCode?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   resetCodeExpiry?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
@@ -397,6 +409,7 @@ export type UserCreateInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -425,6 +438,7 @@ export type UserUncheckedCreateInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -453,6 +467,7 @@ export type UserUpdateInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -481,6 +496,7 @@ export type UserUncheckedUpdateInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -509,6 +525,7 @@ export type UserCreateManyInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -528,6 +545,7 @@ export type UserUpdateManyMutationInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -547,6 +565,7 @@ export type UserUncheckedUpdateManyInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -566,6 +585,7 @@ export type UserCountOrderByAggregateInput = {
   pushToken?: Prisma.SortOrder
   verificationCode?: Prisma.SortOrder
   verificationCodeExpiry?: Prisma.SortOrder
+  twoFactorEnabled?: Prisma.SortOrder
   resetCode?: Prisma.SortOrder
   resetCodeExpiry?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -585,6 +605,7 @@ export type UserMaxOrderByAggregateInput = {
   pushToken?: Prisma.SortOrder
   verificationCode?: Prisma.SortOrder
   verificationCodeExpiry?: Prisma.SortOrder
+  twoFactorEnabled?: Prisma.SortOrder
   resetCode?: Prisma.SortOrder
   resetCodeExpiry?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -604,6 +625,7 @@ export type UserMinOrderByAggregateInput = {
   pushToken?: Prisma.SortOrder
   verificationCode?: Prisma.SortOrder
   verificationCodeExpiry?: Prisma.SortOrder
+  twoFactorEnabled?: Prisma.SortOrder
   resetCode?: Prisma.SortOrder
   resetCodeExpiry?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -630,6 +652,10 @@ export type NullableDateTimeFieldUpdateOperationsInput = {
 
 export type EnumRoleFieldUpdateOperationsInput = {
   set?: $Enums.Role
+}
+
+export type BoolFieldUpdateOperationsInput = {
+  set?: boolean
 }
 
 export type UserCreateNestedOneWithoutPasswordHistoryInput = {
@@ -773,6 +799,7 @@ export type UserCreateWithoutPasswordHistoryInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -800,6 +827,7 @@ export type UserUncheckedCreateWithoutPasswordHistoryInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -843,6 +871,7 @@ export type UserUpdateWithoutPasswordHistoryInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -870,6 +899,7 @@ export type UserUncheckedUpdateWithoutPasswordHistoryInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -897,6 +927,7 @@ export type UserCreateWithoutNotificationsInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -924,6 +955,7 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -967,6 +999,7 @@ export type UserUpdateWithoutNotificationsInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -994,6 +1027,7 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1021,6 +1055,7 @@ export type UserCreateWithoutSubscriptionsInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1048,6 +1083,7 @@ export type UserUncheckedCreateWithoutSubscriptionsInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1091,6 +1127,7 @@ export type UserUpdateWithoutSubscriptionsInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1118,6 +1155,7 @@ export type UserUncheckedUpdateWithoutSubscriptionsInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1145,6 +1183,7 @@ export type UserCreateWithoutWatchHistoryInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1172,6 +1211,7 @@ export type UserUncheckedCreateWithoutWatchHistoryInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1215,6 +1255,7 @@ export type UserUpdateWithoutWatchHistoryInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1242,6 +1283,7 @@ export type UserUncheckedUpdateWithoutWatchHistoryInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1269,6 +1311,7 @@ export type UserCreateWithoutPlaybackProgressInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1296,6 +1339,7 @@ export type UserUncheckedCreateWithoutPlaybackProgressInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1339,6 +1383,7 @@ export type UserUpdateWithoutPlaybackProgressInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1366,6 +1411,7 @@ export type UserUncheckedUpdateWithoutPlaybackProgressInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1393,6 +1439,7 @@ export type UserCreateWithoutBookmarksInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1420,6 +1467,7 @@ export type UserUncheckedCreateWithoutBookmarksInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1463,6 +1511,7 @@ export type UserUpdateWithoutBookmarksInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1490,6 +1539,7 @@ export type UserUncheckedUpdateWithoutBookmarksInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1517,6 +1567,7 @@ export type UserCreateWithoutWishlistInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1544,6 +1595,7 @@ export type UserUncheckedCreateWithoutWishlistInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1587,6 +1639,7 @@ export type UserUpdateWithoutWishlistInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1614,6 +1667,7 @@ export type UserUncheckedUpdateWithoutWishlistInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1641,6 +1695,7 @@ export type UserCreateWithoutPageViewsInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1668,6 +1723,7 @@ export type UserUncheckedCreateWithoutPageViewsInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1711,6 +1767,7 @@ export type UserUpdateWithoutPageViewsInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1738,6 +1795,7 @@ export type UserUncheckedUpdateWithoutPageViewsInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1765,6 +1823,7 @@ export type UserCreateWithoutReviewsInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1792,6 +1851,7 @@ export type UserUncheckedCreateWithoutReviewsInput = {
   pushToken?: string | null
   verificationCode?: string | null
   verificationCodeExpiry?: Date | string | null
+  twoFactorEnabled?: boolean
   resetCode?: string | null
   resetCodeExpiry?: Date | string | null
   createdAt?: Date | string
@@ -1835,6 +1895,7 @@ export type UserUpdateWithoutReviewsInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1862,6 +1923,7 @@ export type UserUncheckedUpdateWithoutReviewsInput = {
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1992,6 +2054,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   pushToken?: boolean
   verificationCode?: boolean
   verificationCodeExpiry?: boolean
+  twoFactorEnabled?: boolean
   resetCode?: boolean
   resetCodeExpiry?: boolean
   createdAt?: boolean
@@ -2021,6 +2084,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   pushToken?: boolean
   verificationCode?: boolean
   verificationCodeExpiry?: boolean
+  twoFactorEnabled?: boolean
   resetCode?: boolean
   resetCodeExpiry?: boolean
   createdAt?: boolean
@@ -2040,6 +2104,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   pushToken?: boolean
   verificationCode?: boolean
   verificationCodeExpiry?: boolean
+  twoFactorEnabled?: boolean
   resetCode?: boolean
   resetCodeExpiry?: boolean
   createdAt?: boolean
@@ -2059,13 +2124,14 @@ export type UserSelectScalar = {
   pushToken?: boolean
   verificationCode?: boolean
   verificationCodeExpiry?: boolean
+  twoFactorEnabled?: boolean
   resetCode?: boolean
   resetCodeExpiry?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "passwordHash" | "country" | "phoneNumber" | "role" | "pushToken" | "verificationCode" | "verificationCodeExpiry" | "resetCode" | "resetCodeExpiry" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "passwordHash" | "country" | "phoneNumber" | "role" | "pushToken" | "verificationCode" | "verificationCodeExpiry" | "twoFactorEnabled" | "resetCode" | "resetCodeExpiry" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bookmarks?: boolean | Prisma.User$bookmarksArgs<ExtArgs>
   notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>
@@ -2107,6 +2173,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     pushToken: string | null
     verificationCode: string | null
     verificationCodeExpiry: Date | null
+    twoFactorEnabled: boolean
     resetCode: string | null
     resetCodeExpiry: Date | null
     createdAt: Date
@@ -2555,6 +2622,7 @@ export interface UserFieldRefs {
   readonly pushToken: Prisma.FieldRef<"User", 'String'>
   readonly verificationCode: Prisma.FieldRef<"User", 'String'>
   readonly verificationCodeExpiry: Prisma.FieldRef<"User", 'DateTime'>
+  readonly twoFactorEnabled: Prisma.FieldRef<"User", 'Boolean'>
   readonly resetCode: Prisma.FieldRef<"User", 'String'>
   readonly resetCodeExpiry: Prisma.FieldRef<"User", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>

@@ -119,6 +119,7 @@ export const UserScalarFieldEnum = {
   pushToken: 'pushToken',
   verificationCode: 'verificationCode',
   verificationCodeExpiry: 'verificationCodeExpiry',
+  twoFactorEnabled: 'twoFactorEnabled',
   resetCode: 'resetCode',
   resetCodeExpiry: 'resetCodeExpiry',
   createdAt: 'createdAt',

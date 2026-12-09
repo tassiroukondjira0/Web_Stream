@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserFromRequest } from "@/lib/auth";
+import { resolveMediaMeta } from "@/lib/media-meta";
 
 /**
  * Progression de lecture persistée en base (table `playback_progress`).
@@ -151,7 +152,12 @@ export async function GET(request: Request) {
       },
     });
 
-    return NextResponse.json({ history });
+    // Affiches et titres réels : évite d'afficher un slug « humanisé » côté UI.
+    const { posterMap, titleMap } = await resolveMediaMeta(
+      history.map((entry) => entry.mediaSlug)
+    );
+
+    return NextResponse.json({ history, posterMap, titleMap });
   } catch (error) {
     console.error("Erreur historique :", error);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });

@@ -61,7 +61,10 @@ export default function RegisterPage() {
         return;
       }
 
-      router.push("/mon-compte");
+      // Compte créé — l'utilisateur est connecté (cookie de session défini).
+      // Rediriger vers la vérification du code OTP à 6 chiffres avant d'accéder au compte.
+      sessionStorage.setItem("inscription_pending_email", email.trim().toLowerCase());
+      router.push("/inscription/verifier");
       router.refresh();
     } catch {
       setError("Une erreur réseau est survenue.");

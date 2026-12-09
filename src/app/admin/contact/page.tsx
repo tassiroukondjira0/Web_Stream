@@ -79,26 +79,44 @@ export default function AdminContactMessagesPage() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/admin" className="text-zinc-400 hover:text-white" aria-label="Retour au tableau de bord">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-white">
+    <main className="relative mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-64 bg-[radial-gradient(70%_100%_at_50%_0%,rgba(124,58,237,0.18),transparent_70%)]"
+      />
+      <div className="dash-rise mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+            Administration
+          </p>
+          <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold text-white sm:text-3xl">
             <Mail className="h-6 w-6 text-violet-400" />
             Messages de contact
           </h1>
+          <p className="mt-1 text-xs text-zinc-500">
+            {loading ? "Chargement…" : `${messages.length} message${messages.length > 1 ? "s" : ""} affiché${messages.length > 1 ? "s" : ""}`}
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadMessages()}
-          disabled={loading || loadingMore}
-          className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-white/5 disabled:opacity-50"
-        >
-          <RefreshCw className="h-4 w-4" />
-          Actualiser
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void loadMessages()}
+            disabled={loading || loadingMore}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#121829] px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Actualiser
+          </button>
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#121829] px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white"
+            aria-label="Retour au tableau de bord"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Retour
+          </Link>
+        </div>
       </div>
 
       <p className="mb-6 text-sm text-zinc-400">
@@ -109,13 +127,13 @@ export default function AdminContactMessagesPage() {
       {loading ? (
         <p className="text-zinc-400">Chargement des messages…</p>
       ) : messages.length === 0 ? (
-        <p className="rounded-xl border border-white/10 bg-zinc-900/40 p-5 text-zinc-400">
+        <p className="rounded-3xl border border-dashed border-white/10 px-6 py-12 text-center text-sm text-zinc-500">
           Aucun message de contact pour le moment.
         </p>
       ) : (
         <div className="space-y-4">
           {messages.map((message) => (
-            <article key={message.id} className="rounded-xl border border-white/10 bg-zinc-900/40 p-5">
+            <article key={message.id} className="dash-rise rounded-3xl border border-white/10 bg-[#121829]/90 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="font-semibold text-white">{message.name}</h2>
@@ -147,7 +165,7 @@ export default function AdminContactMessagesPage() {
                   maxLength={5000}
                   rows={4}
                   placeholder={`Écrivez votre réponse à ${message.name}…`}
-                  className="w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+                  className="w-full resize-y rounded-xl border border-white/10 bg-[#0b1120]/60 px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-zinc-500 focus:border-violet-500/60"
                 />
                 {replyErrors[message.id] ? (
                   <p role="alert" className="mt-2 text-sm text-rose-400">{replyErrors[message.id]}</p>
@@ -159,7 +177,7 @@ export default function AdminContactMessagesPage() {
                   type="button"
                   onClick={() => void sendReply(message)}
                   disabled={!replyDrafts[message.id]?.trim() || sendingMessageId !== null}
-                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-3 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send className="h-4 w-4" />
                   {sendingMessageId === message.id ? "Envoi…" : "Envoyer la réponse"}
@@ -175,7 +193,7 @@ export default function AdminContactMessagesPage() {
           type="button"
           onClick={() => void loadMessages(nextCursor, true)}
           disabled={loadingMore}
-          className="mt-6 w-full rounded-lg border border-white/10 px-4 py-3 text-sm font-medium text-zinc-200 hover:bg-white/5 disabled:opacity-50"
+          className="mt-6 w-full rounded-xl border border-white/10 bg-[#121829] px-4 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50"
         >
           {loadingMore ? "Chargement…" : "Charger les messages précédents"}
         </button>

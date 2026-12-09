@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { verifyPassword, signSessionToken, COOKIE_NAME, sessionCookieOptions } from "@/lib/auth";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { generateVerificationCode } from "@/lib/emailjs";
+import { sendVerificationEmail } from "@/lib/emailjs";
 
 export async function POST(request: Request) {
   try {
@@ -67,6 +69,36 @@ export async function POST(request: Request) {
           error: "Vérifiez d'abord votre adresse email avant de vous connecter.",
           emailVerified: false,
         }, { status: 403 });
+      }
+
+      // Si la 2FA est activée, on ne se connecte pas directement :
+      // on génère et envoie un code 2FA, puis on demande sa validation.
+      if (dbUser.twoFactorEnabled) {
+        const verificationCode = generateVerificationCode();
+        const codeExpiry = new Date(Date.now() + 10 * 60 * 1000);
+
+        await prisma.user.update({
+          where: { id: dbUser.id },
+          data: {
+            verificationCode,
+            verificationCodeExpiry: codeExpiry,
+          },
+        });
+
+        try {
+          await sendVerificationEmail(normalizedEmail, verificationCode);
+          console.log("Code 2FA envoyé à", normalizedEmail);
+        } catch (emailErr) {
+          console.error("Erreur envoi email 2FA:", emailErr);
+          return NextResponse.json({ error: "Impossible d'envoyer le code 2FA." }, { status: 500 });
+        }
+
+        return NextResponse.json({
+          success: true,
+          twoFactorRequired: true,
+          email: dbUser.email,
+          message: "Un code 2FA a été envoyé à votre adresse email.",
+        }, { status: 200 });
       }
 
       const sessionToken = await signSessionToken(user);

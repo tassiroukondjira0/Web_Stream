@@ -296,7 +296,7 @@ export function TrafficCharts() {
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-white/[0.09] bg-white/[0.035] p-6 text-center text-xs text-zinc-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl">
+      <div className="rounded-2xl border border-dashed border-white/10 bg-black/20 p-6 text-center text-xs text-zinc-500">
         Chargement des statistiques de trafic…
       </div>
     );
@@ -304,7 +304,7 @@ export function TrafficCharts() {
 
   if (error || !stats) {
     return (
-      <div className="rounded-2xl border border-white/[0.09] bg-white/[0.035] p-6 text-center text-xs text-zinc-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl">
+      <div className="rounded-2xl border border-dashed border-white/10 bg-black/20 p-6 text-center text-xs text-zinc-500">
         Statistiques indisponibles (base de données requise).
       </div>
     );
@@ -323,7 +323,7 @@ export function TrafficCharts() {
     <section className="space-y-6">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.07] to-white/[0.02] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl transition-colors hover:border-white/[0.16]">
+          <div key={c.label} className="rounded-2xl border border-white/10 bg-[#121829]/90 p-4 transition-colors hover:border-violet-500/30">
             <div className={`inline-flex rounded-lg p-2 ${c.tint}`}>
               <c.icon className="h-4 w-4" />
             </div>
@@ -334,7 +334,7 @@ export function TrafficCharts() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl lg:col-span-2">
+        <div className="rounded-3xl border border-white/10 bg-[#121829]/90 p-6 lg:col-span-2">
           <h3 className="flex items-center gap-2 text-sm font-bold text-white">
             <Eye className="h-4 w-4 text-violet-400" />
             Pages vues par mois — 12 derniers mois
@@ -344,7 +344,7 @@ export function TrafficCharts() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl">
+        <div className="rounded-3xl border border-white/10 bg-[#121829]/90 p-6">
           <h3 className="flex items-center gap-2 text-sm font-bold text-white">
             <Crown className="h-4 w-4 text-amber-400" />
             Premium vs Standard
@@ -355,7 +355,7 @@ export function TrafficCharts() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/[0.09] bg-gradient-to-br from-white/[0.065] to-white/[0.02] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl">
+      <div className="rounded-3xl border border-white/10 bg-[#121829]/90 p-6">
         <h3 className="flex items-center gap-2 text-sm font-bold text-white">
           <Users className="h-4 w-4 text-sky-400" />
           Nouveaux comptes par mois (12 derniers mois)
