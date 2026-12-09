@@ -400,6 +400,7 @@ export const ModelName = {
   BuildInfo: 'BuildInfo',
   User: 'User',
   PasswordHistory: 'PasswordHistory',
+  ProfileImage: 'ProfileImage',
   Notification: 'Notification',
   Subscription: 'Subscription',
   Payment: 'Payment',
@@ -436,7 +437,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "buildInfo" | "user" | "passwordHistory" | "notification" | "subscription" | "payment" | "paymentEvent" | "category" | "media" | "mediaCategory" | "season" | "episode" | "watchHistory" | "playbackProgress" | "bookmark" | "wishlistItem" | "pageView" | "providerAsset" | "providerSyncRun" | "newsletterSubscriber" | "contactMessage" | "notificationBroadcast" | "newsletterCampaign" | "review"
+    modelProps: "buildInfo" | "user" | "passwordHistory" | "profileImage" | "notification" | "subscription" | "payment" | "paymentEvent" | "category" | "media" | "mediaCategory" | "season" | "episode" | "watchHistory" | "playbackProgress" | "bookmark" | "wishlistItem" | "pageView" | "providerAsset" | "providerSyncRun" | "newsletterSubscriber" | "contactMessage" | "notificationBroadcast" | "newsletterCampaign" | "review"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -659,6 +660,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.PasswordHistoryCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.PasswordHistoryCountAggregateOutputType> | number
+        }
+      }
+    }
+    ProfileImage: {
+      payload: Prisma.$ProfileImagePayload<ExtArgs>
+      fields: Prisma.ProfileImageFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ProfileImageFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ProfileImageFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload>
+        }
+        findFirst: {
+          args: Prisma.ProfileImageFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ProfileImageFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload>
+        }
+        findMany: {
+          args: Prisma.ProfileImageFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload>[]
+        }
+        create: {
+          args: Prisma.ProfileImageCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload>
+        }
+        createMany: {
+          args: Prisma.ProfileImageCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ProfileImageCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload>[]
+        }
+        delete: {
+          args: Prisma.ProfileImageDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload>
+        }
+        update: {
+          args: Prisma.ProfileImageUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload>
+        }
+        deleteMany: {
+          args: Prisma.ProfileImageDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ProfileImageUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ProfileImageUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload>[]
+        }
+        upsert: {
+          args: Prisma.ProfileImageUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProfileImagePayload>
+        }
+        aggregate: {
+          args: Prisma.ProfileImageAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateProfileImage>
+        }
+        groupBy: {
+          args: Prisma.ProfileImageGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProfileImageGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ProfileImageCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProfileImageCountAggregateOutputType> | number
         }
       }
     }
@@ -2301,6 +2376,16 @@ export const PasswordHistoryScalarFieldEnum = {
 export type PasswordHistoryScalarFieldEnum = (typeof PasswordHistoryScalarFieldEnum)[keyof typeof PasswordHistoryScalarFieldEnum]
 
 
+export const ProfileImageScalarFieldEnum = {
+  userId: 'userId',
+  contentType: 'contentType',
+  data: 'data',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ProfileImageScalarFieldEnum = (typeof ProfileImageScalarFieldEnum)[keyof typeof ProfileImageScalarFieldEnum]
+
+
 export const NotificationScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -2693,6 +2778,20 @@ export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
+ * Reference to a field of type 'Bytes'
+ */
+export type BytesFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Bytes'>
+    
+
+
+/**
+ * Reference to a field of type 'Bytes[]'
+ */
+export type ListBytesFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Bytes[]'>
+    
+
+
+/**
  * Reference to a field of type 'SubscriptionStatus'
  */
 export type EnumSubscriptionStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SubscriptionStatus'>
@@ -2985,6 +3084,7 @@ export type GlobalOmitConfig = {
   buildInfo?: Prisma.BuildInfoOmit
   user?: Prisma.UserOmit
   passwordHistory?: Prisma.PasswordHistoryOmit
+  profileImage?: Prisma.ProfileImageOmit
   notification?: Prisma.NotificationOmit
   subscription?: Prisma.SubscriptionOmit
   payment?: Prisma.PaymentOmit

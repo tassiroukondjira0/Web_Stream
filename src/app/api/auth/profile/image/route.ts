@@ -2,16 +2,14 @@ import { NextResponse } from "next/server";
 import { getCurrentUserFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
-import { mkdir, writeFile, unlink } from "fs/promises";
-import { existsSync } from "fs";
-import { join } from "path";
+import { getProfileImageExtension } from "@/lib/profile-image";
 
 /**
  * PUT /api/auth/profile/image
  * Met à jour la photo de profil de l'utilisateur connecté.
  * Accepte un multipart/form-data avec un champ "image" (fichier image).
- * Le fichier est stocké dans public/uploads/avatars/[userId].ext
- * et l'URL est enregistrée sur User.image.
+ * L'image est stockée dans PostgreSQL pour survivre aux redéploiements Render.
+ * Son URL publique est enregistrée sur User.image.
  */
 export async function PUT(request: Request) {
   try {
@@ -29,8 +27,8 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Aucune image fournie." }, { status: 400 });
     }
 
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!allowedTypes.includes(file.type)) {
+    const ext = getProfileImageExtension(file.type);
+    if (!ext) {
       return NextResponse.json(
         { error: "Format d'image non supporté (JPEG, PNG, WEBP, GIF)." },
         { status: 400 }
@@ -44,40 +42,19 @@ export async function PUT(request: Request) {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
+    const imageUrl = `/uploads/avatars/avatar-${user.id}.${ext}?v=${Date.now()}`;
 
-    // Déterminer l'extension à partir du MIME type
-    const extMap: Record<string, string> = {
-      "image/jpeg": "jpg",
-      "image/png": "png",
-      "image/webp": "webp",
-      "image/gif": "gif",
-    };
-    const ext = extMap[file.type];
-
-    const uploadDir = join(process.cwd(), "public", "uploads", "avatars");
-    if (!existsSync(uploadDir)) {
-      await mkdir(uploadDir, { recursive: true });
-    }
-
-    const fileName = `avatar-${user.id}.${ext}`;
-    const filePath = join(uploadDir, fileName);
-
-    // Supprimer l'ancienne image si elle existe (autre extension)
-    for (const e of Object.values(extMap)) {
-      const oldPath = join(uploadDir, `avatar-${user.id}.${e}`);
-      if (existsSync(oldPath) && oldPath !== filePath) {
-        await unlink(oldPath).catch(() => {});
-      }
-    }
-
-    await writeFile(filePath, buffer);
-
-    const imageUrl = `/uploads/avatars/${fileName}`;
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { image: imageUrl },
-    });
+    await prisma.$transaction([
+      prisma.profileImage.upsert({
+        where: { userId: user.id },
+        update: { contentType: file.type, data: buffer },
+        create: { userId: user.id, contentType: file.type, data: buffer },
+      }),
+      prisma.user.update({
+        where: { id: user.id },
+        data: { image: imageUrl },
+      }),
+    ]);
 
     return NextResponse.json({
       success: true,
@@ -101,21 +78,10 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
     }
 
-    if (user.image) {
-      try {
-        const oldPath = join(process.cwd(), "public", user.image);
-        if (existsSync(oldPath)) {
-          await unlink(oldPath);
-        }
-      } catch {
-        // Ignore les erreurs de suppression du fichier physique
-      }
-
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { image: null },
-      });
-    }
+    await prisma.$transaction([
+      prisma.profileImage.deleteMany({ where: { userId: user.id } }),
+      prisma.user.update({ where: { id: user.id }, data: { image: null } }),
+    ]);
 
     return NextResponse.json({ success: true, message: "Photo de profil supprimée." });
   } catch (error) {

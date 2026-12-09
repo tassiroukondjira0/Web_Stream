@@ -54,6 +54,7 @@ export const ModelName = {
   BuildInfo: 'BuildInfo',
   User: 'User',
   PasswordHistory: 'PasswordHistory',
+  ProfileImage: 'ProfileImage',
   Notification: 'Notification',
   Subscription: 'Subscription',
   Payment: 'Payment',
@@ -137,6 +138,16 @@ export const PasswordHistoryScalarFieldEnum = {
 } as const
 
 export type PasswordHistoryScalarFieldEnum = (typeof PasswordHistoryScalarFieldEnum)[keyof typeof PasswordHistoryScalarFieldEnum]
+
+
+export const ProfileImageScalarFieldEnum = {
+  userId: 'userId',
+  contentType: 'contentType',
+  data: 'data',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ProfileImageScalarFieldEnum = (typeof ProfileImageScalarFieldEnum)[keyof typeof ProfileImageScalarFieldEnum]
 
 
 export const NotificationScalarFieldEnum = {

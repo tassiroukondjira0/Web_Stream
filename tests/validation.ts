@@ -70,6 +70,7 @@ import { isHoneypotTriggered } from "../src/lib/anti-spam";
 import { parseCookieConsent } from "../src/lib/cookie-consent";
 import { isPasswordResetCodeValid } from "../src/lib/password-reset-code";
 import { isPasswordReused, PASSWORD_HISTORY_LIMIT } from "../src/lib/password-reset-policy";
+import { getProfileImageExtension, parseProfileImageFilename } from "../src/lib/profile-image";
 import {
   createNotificationSocketTicket,
   verifyNotificationSocketTicket,
@@ -199,6 +200,16 @@ async function runValidationTests() {
       !isHoneypotTriggered({ website: "  " }) &&
       !isHoneypotTriggered(null),
     "Anti-spam : le champ honeypot rejette une valeur remplie sans bloquer un formulaire normal",
+  );
+
+  const parsedProfileImage = parseProfileImageFilename("avatar-cmv7idh8z0000lnowr76vmru2.png");
+  assert(
+    getProfileImageExtension("image/webp") === "webp" &&
+      parsedProfileImage?.userId === "cmv7idh8z0000lnowr76vmru2" &&
+      parsedProfileImage.contentType === "image/png" &&
+      parseProfileImageFilename("../avatar-user.png") === null &&
+      getProfileImageExtension("text/html") === null,
+    "Avatar : les URLs historiques sont reconnues et les noms ou formats invalides sont rejetés",
   );
 
   const consentCookie = encodeURIComponent(

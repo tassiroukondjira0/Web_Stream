@@ -176,6 +176,15 @@ d'un broker partagé. Le plan gratuit Render peut se mettre en veille sans
 connexion ; les clients se reconnectent avec temporisation exponentielle et
 utilisent une actualisation REST de secours si le service est indisponible.
 
+### Photos de profil sur Render
+
+Les avatars sont stockés dans PostgreSQL, et non dans `public/` : le système de
+fichiers des services Render est éphémère, y compris après un redémarrage. La
+migration `20261210_add_profile_images` est appliquée par `npm run build` via
+`prisma migrate deploy`. Les anciennes photos enregistrées uniquement sur le
+disque du service ne peuvent pas être récupérées après leur disparition ; les
+utilisateurs concernés doivent téléverser à nouveau leur photo.
+
 
 ## Déploiement sur Netlify
 
