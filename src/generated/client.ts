@@ -58,7 +58,7 @@ export type User = Prisma.UserModel
 export type PasswordHistory = Prisma.PasswordHistoryModel
 /**
  * Model ProfileImage
- *
+ * 
  */
 export type ProfileImage = Prisma.ProfileImageModel
 /**

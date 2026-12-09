@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Mail, ArrowLeft, RefreshCw } from "lucide-react";
 import { OtpInput } from "@/components/OtpInput";
@@ -11,26 +11,35 @@ function maskEmailAddress(address: string) {
   return `${localPart[0]}${"•".repeat(Math.min(Math.max(localPart.length - 1, 3), 6))}@${domain}`;
 }
 
+const subscribeToPendingEmail = () => () => {};
+
+function getPendingEmailSnapshot() {
+  try {
+    return window.sessionStorage.getItem("inscription_pending_email");
+  } catch {
+    return null;
+  }
+}
+
+const getPendingEmailServerSnapshot = () => undefined;
+
 export default function InscriptionVerificationPage() {
   const router = useRouter();
-  const [email, setEmail] = useState<string>("");
+  const email = useSyncExternalStore(
+    subscribeToPendingEmail,
+    getPendingEmailSnapshot,
+    getPendingEmailServerSnapshot,
+  );
   const [code, setCode] = useState<string>("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
 
-  // Lit l'email en attente depuis le sessionStorage (côté client uniquement).
-  // Redirige vers l'inscription si aucun email en attente (accès direct non autorisé).
+  // Redirige vers l'inscription si aucun email n'est en attente.
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const storedEmail = sessionStorage.getItem("inscription_pending_email");
-    if (!storedEmail) {
-      router.push("/inscription");
-      return;
-    }
-    setEmail(storedEmail);
-  }, [router]);
+    if (email === null) router.push("/inscription");
+  }, [email, router]);
 
   const verifyCode = useCallback(async (completeCode: string) => {
     if (!email || !/^\d{6}$/.test(completeCode)) return;
