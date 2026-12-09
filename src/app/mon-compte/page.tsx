@@ -990,6 +990,7 @@ export default function AccountPage() {
                       alt="Photo de profil"
                       width={110}
                       height={110}
+                      unoptimized
                       className="h-20 w-20 sm:h-28 sm:w-28 rounded-full border border-white/10 object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (
