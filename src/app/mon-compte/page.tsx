@@ -990,10 +990,10 @@ export default function AccountPage() {
                       alt="Photo de profil"
                       width={110}
                       height={110}
-                      className="rounded-full border border-white/10 object-cover transition-transform duration-300 group-hover:scale-105"
+                      className="h-20 w-20 sm:h-28 sm:w-28 rounded-full border border-white/10 object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (
-                    <div className="flex h-44 w-44 items-center justify-center rounded-full border-2 border-white/10 bg-white/5 text-zinc-500 text-2xl font-semibold">
+                    <div className="flex h-20 w-20 sm:h-28 sm:w-28 items-center justify-center rounded-full border-2 border-white/10 bg-white/5 text-zinc-500 text-sm sm:text-2xl font-semibold">
                       {user.name.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -1049,7 +1049,7 @@ export default function AccountPage() {
               </dl>
 
               <div className="mt-5 space-y-2">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -1057,14 +1057,14 @@ export default function AccountPage() {
                       setPwdError(null);
                       setPwdSuccess(null);
                     }}
-                    className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-violet-500/40 hover:text-white"
+                    className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-violet-500/40 hover:text-white"
                   >
                     <KeyRound className="h-4 w-4" />
                     {showChangePassword ? "Masquer" : "Changer le mot de passe"}
                   </button>
                   <Link
                     href="/mot-de-passe-oublie"
-                    className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white"
+                    className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white"
                   >
                     Mot de passe oublié ?
                   </Link>
@@ -1084,7 +1084,7 @@ export default function AccountPage() {
               )}
 
               <div className="mt-5 rounded-xl border border-white/10 bg-white/5 p-4">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-3">
                   <div className="flex items-center gap-2">
                     <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600/20 text-violet-400">
                       <ShieldCheck className="h-5 w-5" />
