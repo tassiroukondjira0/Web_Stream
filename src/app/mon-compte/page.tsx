@@ -440,16 +440,16 @@ export default function AccountPage() {
   const firstName = user.name.trim().split(/\s+/)[0] || "vous";
 
   return (
-    <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
+    <div className="relative mx-auto w-full min-w-0 max-w-7xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
       {/* Halo violet d’ambiance, comme le fond du dashboard de référence. */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] bg-[radial-gradient(70%_100%_at_50%_0%,rgba(124,58,237,0.22),transparent_70%)]"
       />
 
-      <div className="grid gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start">
+      <div className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start">
         {/* ─── Sidebar ───────────────────────────────────────────────── */}
-        <aside className="lg:sticky lg:top-24">
+        <aside className="min-w-0 lg:sticky lg:top-24">
           <div className="hidden rounded-3xl border border-white/10 bg-[#121829]/80 p-4 backdrop-blur lg:block">
             <div className="flex items-center gap-2 px-2 pb-4">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-[11px] font-black text-white shadow-lg shadow-violet-600/30">
@@ -562,7 +562,7 @@ export default function AccountPage() {
         </aside>
 
         {/* ─── Contenu ───────────────────────────────────────────────── */}
-        <div className="min-w-0 space-y-6">
+        <div className="w-full max-w-full min-w-0 space-y-6">
           {/* Barre de titre */}
           <div
             id="vue"
@@ -593,7 +593,7 @@ export default function AccountPage() {
           </div>
 
           {/* Hero */}
-          <section className="dash-rise relative overflow-hidden rounded-3xl border border-white/10 bg-[#121829]">
+          <section className="dash-rise relative w-full min-w-0 max-w-full overflow-hidden rounded-3xl border border-white/10 bg-[#121829]">
             <div
               aria-hidden
               className="absolute inset-0 bg-[radial-gradient(120%_140%_at_0%_0%,rgba(124,58,237,0.30),transparent_55%),radial-gradient(90%_90%_at_100%_0%,rgba(245,158,11,0.16),transparent_60%)]"
@@ -654,7 +654,7 @@ export default function AccountPage() {
           </section>
 
           {/* Statistiques */}
-          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <section className="grid min-w-0 grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
             <StatCard
               index={0}
               icon={<Timer className="h-5 w-5" />}
@@ -691,13 +691,13 @@ export default function AccountPage() {
           </section>
 
           {/* Reprise de lecture + notifications */}
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
             <section
               id="reprise"
-              className="dash-rise scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-5 sm:p-6 lg:col-span-2"
+              className="dash-rise w-full min-w-0 max-w-full scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-4 sm:p-6 lg:col-span-2"
               style={{ animationDelay: "120ms" }}
             >
-              <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-base font-semibold text-white">
                   <PlayCircle className="h-4 w-4 text-violet-400" />
                   Reprendre la lecture
@@ -781,10 +781,10 @@ export default function AccountPage() {
 
             <section
               id="notifications"
-              className="dash-rise scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-5 sm:p-6"
+              className="dash-rise w-full min-w-0 max-w-full scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-4 sm:p-6"
               style={{ animationDelay: "180ms" }}
             >
-              <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-base font-semibold text-white">
                   <Bell className="h-4 w-4 text-amber-400" />
                   Notifications
@@ -893,13 +893,13 @@ export default function AccountPage() {
           />
 
           {/* Activité + compte */}
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
             <section
               id="activite"
-              className="dash-rise scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-5 sm:p-6 lg:col-span-2"
+              className="dash-rise w-full min-w-0 max-w-full scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-4 sm:p-6 lg:col-span-2"
               style={{ animationDelay: "360ms" }}
             >
-              <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-base font-semibold text-white">
                   <Clock className="h-4 w-4 text-violet-400" />
                   Activité récente
@@ -973,7 +973,7 @@ export default function AccountPage() {
 
             <section
               id="compte"
-              className="dash-rise scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-5 sm:p-6"
+              className="dash-rise w-full min-w-0 max-w-full scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-4 sm:p-6"
               style={{ animationDelay: "420ms" }}
             >
               <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-white">
@@ -1049,7 +1049,7 @@ export default function AccountPage() {
               </dl>
 
               <div className="mt-5 space-y-2">
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
+                <div className="flex flex-col items-stretch justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -1057,14 +1057,14 @@ export default function AccountPage() {
                       setPwdError(null);
                       setPwdSuccess(null);
                     }}
-                    className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-violet-500/40 hover:text-white"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-violet-500/40 hover:text-white"
                   >
                     <KeyRound className="h-4 w-4" />
                     {showChangePassword ? "Masquer" : "Changer le mot de passe"}
                   </button>
                   <Link
                     href="/mot-de-passe-oublie"
-                    className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:text-white"
                   >
                     Mot de passe oublié ?
                   </Link>
@@ -1083,13 +1083,13 @@ export default function AccountPage() {
                 <p className="mt-2 text-xs text-red-400">{errorTwoFactor}</p>
               )}
 
-              <div className="mt-5 rounded-xl border border-white/10 bg-white/5 p-4">
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600/20 text-violet-400">
+              <div className="mt-5 min-w-0 rounded-xl border border-white/10 bg-white/5 p-3 sm:p-4">
+                <div className="mb-3 flex flex-col items-stretch gap-3">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-600/20 text-violet-400">
                       <ShieldCheck className="h-5 w-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold text-white">Authentification à deux facteurs (2FA)</p>
                       <p className="text-[11px] text-zinc-500">Un code à 6 chiffres sera demandé à chaque connexion</p>
                     </div>
@@ -1098,7 +1098,7 @@ export default function AccountPage() {
                     type="button"
                     onClick={handleToggleTwoFactor}
                     disabled={twoFactorLoading}
-                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium transition-colors ${
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-medium transition-colors ${
                       twoFactorEnabled
                         ? "bg-violet-600 text-white shadow-lg shadow-violet-600/20 hover:bg-violet-500"
                         : "border border-white/10 bg-white/5 text-zinc-300 hover:border-violet-500/40 hover:text-white"
@@ -1176,7 +1176,7 @@ export default function AccountPage() {
 
           {/* Premium / abonnement */}
           <section
-            className="dash-rise relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-violet-700/25 via-[#121829] to-amber-600/10 p-6 sm:p-8"
+            className="dash-rise relative w-full min-w-0 max-w-full overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-violet-700/25 via-[#121829] to-amber-600/10 p-4 sm:p-8"
             style={{ animationDelay: "480ms" }}
           >
             <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
@@ -1276,7 +1276,7 @@ function StatCard({
 
   return (
     <div
-      className="dash-rise group relative overflow-hidden rounded-2xl border border-white/10 bg-[#121829]/90 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-500/30 sm:p-5"
+      className="dash-rise group relative w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-white/10 bg-[#121829]/90 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-500/30 sm:p-5"
       style={{ animationDelay: `${60 + index * 60}ms` }}
     >
       <div className="flex items-start justify-between gap-2">
@@ -1332,11 +1332,11 @@ function MediaGridSection({
   return (
     <section
       id={id}
-      className="dash-rise scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-5 sm:p-6"
+      className="dash-rise w-full min-w-0 max-w-full scroll-mt-28 rounded-3xl border border-white/10 bg-[#121829]/90 p-4 sm:p-6"
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-base font-semibold text-white">
           {icon}
           {title}
           {!loading && count > 0 && (
@@ -1347,7 +1347,7 @@ function MediaGridSection({
         </h2>
         <Link
           href={id === "favoris" ? "/films" : "/series"}
-          className="text-[11px] text-zinc-400 transition-colors hover:text-white"
+          className="shrink-0 text-[11px] text-zinc-400 transition-colors hover:text-white"
         >
           Explorer →
         </Link>
@@ -1362,7 +1362,7 @@ function MediaGridSection({
       ) : slugs.length === 0 ? (
         <EmptyState icon={<Film className="h-4 w-4" />} text={emptyText} action={emptyAction} />
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        <ul className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {slugs.map((slug) => {
             const titleText = titleFor(slug, meta);
             const poster = meta.posterMap[slug] ?? null;
