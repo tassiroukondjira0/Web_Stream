@@ -71,6 +71,7 @@ import { parseCookieConsent } from "../src/lib/cookie-consent";
 import { isPasswordResetCodeValid } from "../src/lib/password-reset-code";
 import { isPasswordReused, PASSWORD_HISTORY_LIMIT } from "../src/lib/password-reset-policy";
 import { getProfileImageExtension, parseProfileImageFilename } from "../src/lib/profile-image";
+import { shouldOptimizeImage } from "../src/lib/image";
 import {
   createNotificationSocketTicket,
   verifyNotificationSocketTicket,
@@ -210,6 +211,13 @@ async function runValidationTests() {
       parseProfileImageFilename("../avatar-user.png") === null &&
       getProfileImageExtension("text/html") === null,
     "Avatar : les URLs historiques sont reconnues et les noms ou formats invalides sont rejetés",
+  );
+  assert(
+    shouldOptimizeImage("/images/logo.png") &&
+      !shouldOptimizeImage("/uploads/avatars/avatar-user.png?v=123") &&
+      !shouldOptimizeImage("https://image.tmdb.org/t/p/w500/poster.jpg") &&
+      !shouldOptimizeImage("https://cdn.example.test/poster.jpg"),
+    "Images : les ressources locales restent optimisées, les avatars et affiches distantes sont servies directement",
   );
 
   const consentCookie = encodeURIComponent(
