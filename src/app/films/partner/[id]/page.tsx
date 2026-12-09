@@ -8,11 +8,14 @@ import { WishlistButton } from "@/components/WishlistButton";
 import { ShareButton } from "@/components/ShareButton";
 import { Reviews } from "@/components/Reviews";
 import { SourcePlayer } from "@/components/SourcePlayer";
+import { VideoObjectJsonLd } from "@/components/VideoObjectJsonLd";
+import { getAppUrl } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { fetchTmdbOverviewByTitle } from "@/lib/tmdb";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { providerSources, vidzySources } from "@/lib/player-sources";
 import { resolveComplementaryPartnerPlaybackSources } from "@/lib/partner-playback";
+import { isProviderAssetEligible } from "@/lib/video-object";
 import {
   fetchMovieEmbeds,
   PARTNER_PROVIDER,
@@ -61,7 +64,16 @@ export default async function PartnerMoviePage({
   const asset = await prisma.providerAsset
     .findFirst({
       where: { provider: PARTNER_PROVIDER, externalId: id },
-      select: { title: true, posterUrl: true, releaseYear: true, contentType: true },
+      select: {
+        title: true,
+        posterUrl: true,
+        releaseYear: true,
+        contentType: true,
+        isPublished: true,
+        isDuplicate: true,
+        hasSources: true,
+        firstSeenAt: true,
+      },
     })
     .catch(() => null);
 
@@ -101,6 +113,8 @@ export default async function PartnerMoviePage({
 
   const poster = asset?.posterUrl ?? playback?.poster ?? null;
   const year = asset?.releaseYear ?? playback?.year ?? null;
+  const isVideoObjectEligible =
+    isProviderAssetEligible(asset, "MOVIE") && sources.length > 0;
 
   const hrefFor = ({ lang, host }: { lang?: string | null; host?: string | null }) => {
     const query = new URLSearchParams();
@@ -112,6 +126,16 @@ export default async function PartnerMoviePage({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <VideoObjectJsonLd
+        eligible={isVideoObjectEligible}
+        name={title}
+        description={overview}
+        uploadDate={asset?.firstSeenAt}
+        thumbnailUrl={poster}
+        pageUrl={`${getAppUrl()}/films/partner/${encodeURIComponent(id)}`}
+        sources={sources}
+        selection={{ season: 1, episode: 1 }}
+      />
       <Link
         href="/films"
         className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white transition-colors"

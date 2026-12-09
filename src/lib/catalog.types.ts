@@ -11,6 +11,7 @@ export interface MediaItem {
   type: "MOVIE" | "SERIES" | "ANIME";
   accessLevel: "FREE" | "PREMIUM";
   releaseYear: number;
+  createdAt?: string;
   durationMinutes: number | null;
   posterUrl: string;
   backdropUrl: string;

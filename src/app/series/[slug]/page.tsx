@@ -20,6 +20,7 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   const serie = await getMediaBySlug(slug);
 
@@ -76,6 +77,7 @@ async function SeriesContent({ params, searchParams }: PageProps) {
       title: ep.title,
       duration: ep.durationMinutes ? `${ep.durationMinutes} min` : "",
       synopsis: ep.synopsis || "",
+      createdAt: ep.createdAt.toISOString(),
       access: ep.accessLevel as "FREE" | "PREMIUM",
       videoUrl: ep.videoUrl || "",
     }))
@@ -138,6 +140,18 @@ async function SeriesContent({ params, searchParams }: PageProps) {
                 ep: String(activeEpisode.number),
                 host: sp.host,
               }}
+              videoObject={
+                serie.accessLevel === "FREE" && activeEpisode.access === "FREE"
+                  ? {
+                      eligible: true,
+                      name: `${serie.title} - Épisode ${activeEpisode.number}: ${activeEpisode.title}`,
+                      description: activeEpisode.synopsis || serie.synopsis,
+                      uploadDate: activeEpisode.createdAt,
+                      thumbnailUrl: serie.posterUrl,
+                      pageUrl: `${getAppUrl()}/series/${serie.slug}`,
+                    }
+                  : undefined
+              }
             />
           ) : (
             <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl border border-amber-500/30 bg-zinc-950 p-6 text-center">

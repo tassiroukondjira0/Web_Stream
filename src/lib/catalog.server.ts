@@ -37,6 +37,7 @@ export async function getAllMedias(): Promise<MediaItem[]> {
       type: m.type as "MOVIE" | "SERIES" | "ANIME",
       accessLevel: m.accessLevel as "FREE" | "PREMIUM",
       releaseYear: m.releaseYear,
+      createdAt: m.createdAt.toISOString(),
       durationMinutes: m.durationMinutes,
       posterUrl: m.posterUrl || "",
       backdropUrl: m.backdropUrl || "",

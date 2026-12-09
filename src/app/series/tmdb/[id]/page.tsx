@@ -8,10 +8,12 @@ import { WishlistButton } from "@/components/WishlistButton";
 import { ShareButton } from "@/components/ShareButton";
 import { Reviews } from "@/components/Reviews";
 import { SourcePlayer } from "@/components/SourcePlayer";
+import { VideoObjectJsonLd } from "@/components/VideoObjectJsonLd";
 import { UnavailableNotice } from "@/components/UnavailableNotice";
 import { SeasonSelector } from "@/components/SeasonSelector";
 import { EpisodeList } from "@/components/EpisodeList";
 import { prisma } from "@/lib/prisma";
+import { getAppUrl } from "@/lib/env";
 import {
   fetchTmdbOverviewById,
   fetchTvDetails,
@@ -29,6 +31,7 @@ import {
 import {
   resolveAllPartnerPlaybackSources,
 } from "@/lib/partner-playback";
+import { isProviderAssetEligible } from "@/lib/video-object";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
 /**
@@ -77,6 +80,10 @@ export default async function TmdbSeriesPage({ params, searchParams }: TmdbSerie
         totalEpisodes: true,
         releaseYear: true,
         contentType: true,
+        isPublished: true,
+        isDuplicate: true,
+        hasSources: true,
+        firstSeenAt: true,
       },
     })
     .catch(() => null);
@@ -151,6 +158,8 @@ export default async function TmdbSeriesPage({ params, searchParams }: TmdbSerie
 
   const poster = asset?.posterUrl ?? playback?.poster ?? null;
   const year = asset?.releaseYear ?? playback?.year ?? null;
+  const isVideoObjectEligible =
+    isProviderAssetEligible(asset, "SERIES") && sources.length > 0;
   const totalEpisodes = Math.max(
     asset?.totalEpisodes ?? 0,
     details?.number_of_episodes ?? 0,
@@ -210,6 +219,16 @@ export default async function TmdbSeriesPage({ params, searchParams }: TmdbSerie
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <VideoObjectJsonLd
+        eligible={isVideoObjectEligible}
+        name={title}
+        description={overview}
+        uploadDate={asset?.firstSeenAt}
+        thumbnailUrl={poster}
+        pageUrl={`${getAppUrl()}/series/tmdb/${encodeURIComponent(id)}`}
+        sources={sources}
+        selection={{ season: activeSeason, episode: activeEpisode }}
+      />
       <Link
         href="/series"
         className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white transition-colors"

@@ -42,6 +42,12 @@ import {
 } from "../src/lib/newsletter-unsubscribe";
 import { getAppUrl } from "../src/lib/env";
 import { getSitemapIds, getSitemapRange, SITEMAP_URL_LIMIT } from "../src/lib/sitemap";
+import {
+  buildVideoObjectJsonLd,
+  getStableVidzyEmbedUrl,
+  isProviderAssetEligible,
+  serializeVideoObjectJsonLd,
+} from "../src/lib/video-object";
 import { getPremiumPlanAmount } from "../src/lib/payments";
 import {
   extractGeneratedText,
@@ -250,6 +256,66 @@ async function runValidationTests() {
       getSitemapIds(0).length === 0 &&
       getSitemapRange("-1") === null,
     "Sitemap : les URL sont réparties en segments contigus de 50 000 au maximum",
+  );
+  const eligibleVideoAsset = {
+    contentType: "MOVIE",
+    isPublished: true,
+    isDuplicate: false,
+    hasSources: true,
+  };
+  const stableEmbedUrl = getStableVidzyEmbedUrl([
+    {
+      host: VIDZY_HOST,
+      url: "https://vidzy.org/hls2/temporary/master.m3u8?token=short-lived",
+      season: 1,
+      episode: 1,
+    },
+    {
+      host: VIDZY_HOST,
+      url: "https://vidzy.org/movie/123/vf?token=temporary&color=7c3aed",
+      season: 1,
+      episode: 1,
+    },
+  ]);
+  const videoObject = buildVideoObjectJsonLd({
+    eligible: true,
+    name: "<script>alert(1)</script>",
+    description: "Synopsis du film",
+    thumbnailUrl: "https://images.example.test/poster.jpg",
+    pageUrl: "https://cinemax-stream.site/films/tmdb/123",
+    embedUrl: stableEmbedUrl,
+    uploadDate: "2025-02-14T12:30:00.000Z",
+  });
+  const videoObjectWithInvalidUploadDate = buildVideoObjectJsonLd({
+    eligible: true,
+    name: "Film",
+    thumbnailUrl: "https://images.example.test/poster.jpg",
+    pageUrl: "https://cinemax-stream.site/films/tmdb/123",
+    uploadDate: "2025-02-31T12:30:00.000Z",
+  });
+  const serializedVideoObject = videoObject
+    ? serializeVideoObjectJsonLd(videoObject)
+    : "";
+  assert(
+    isProviderAssetEligible(eligibleVideoAsset, "MOVIE") &&
+      !isProviderAssetEligible({ ...eligibleVideoAsset, isDuplicate: true }, "MOVIE") &&
+      !isProviderAssetEligible(eligibleVideoAsset, "SERIES") &&
+      stableEmbedUrl === "https://vidzy.org/movie/123/vf" &&
+      getStableVidzyEmbedUrl([
+        {
+          host: "ext:partner",
+          url: "https://partner.example.test/embed/123",
+          season: 1,
+          episode: 1,
+        },
+      ]) === null &&
+      videoObject?.["@type"] === "VideoObject" &&
+      videoObject.embedUrl === stableEmbedUrl &&
+      videoObject.uploadDate === "2025-02-14T12:30:00.000Z" &&
+      !("uploadDate" in (videoObjectWithInvalidUploadDate ?? {})) &&
+      serializedVideoObject.includes("\\u003cscript>") &&
+      !serializedVideoObject.includes("<script>"),
+    "VideoObject : fiches éligibles, embed Vidzy stable uniquement et JSON-LD échappé",
   );
 
   const validChatRequest = normalizeChatRequest({

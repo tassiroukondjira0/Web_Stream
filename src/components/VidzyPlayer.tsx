@@ -5,6 +5,8 @@ import {
   resolvePartnerPlaybackSources,
 } from "@/lib/partner-playback";
 import { SourcePlayer } from "@/components/SourcePlayer";
+import { VideoObjectJsonLd } from "@/components/VideoObjectJsonLd";
+import type { VideoObjectData } from "@/lib/video-object";
 
 /** Lecteur des fiches locales : Vidzy (TMDB) + sources partenaires. */
 
@@ -15,6 +17,7 @@ export async function VidzyPlayer({
   contentType,
   year,
   searchParams,
+  videoObject,
 }: {
   basePath: string;
   slug: string;
@@ -22,6 +25,7 @@ export async function VidzyPlayer({
   contentType: "MOVIE" | "SERIES" | "ANIME";
   year: number | null;
   searchParams: { lang?: string; season?: string; ep?: string; host?: string };
+  videoObject?: Omit<VideoObjectData, "embedUrl">;
 }) {
   const cleanTitle = title.replace(/\s*-\s*Épisode\s+\d+.*$/i, "").trim();
   const playback = await resolveCatalogPlayback(cleanTitle, contentType, year);
@@ -79,17 +83,29 @@ export async function VidzyPlayer({
   };
 
   return (
-    <SourcePlayer
-      sources={sources}
-      hrefFor={hrefFor}
-      selection={{
-        lang: searchParams.lang,
-        season: Number.parseInt(searchParams.season ?? "", 10) || null,
-        episode: Number.parseInt(searchParams.ep ?? "", 10) || null,
-        host: searchParams.host,
-      }}
-      title={title}
-      mediaSlug={slug}
-    />
+    <>
+      {videoObject && (
+        <VideoObjectJsonLd
+          {...videoObject}
+          sources={sources}
+          selection={{
+            season: activeSeason,
+            episode: Number.parseInt(searchParams.ep ?? "", 10) || null,
+          }}
+        />
+      )}
+      <SourcePlayer
+        sources={sources}
+        hrefFor={hrefFor}
+        selection={{
+          lang: searchParams.lang,
+          season: Number.parseInt(searchParams.season ?? "", 10) || null,
+          episode: Number.parseInt(searchParams.ep ?? "", 10) || null,
+          host: searchParams.host,
+        }}
+        title={title}
+        mediaSlug={slug}
+      />
+    </>
   );
 }

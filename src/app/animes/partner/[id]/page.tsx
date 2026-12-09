@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft, Search, Calendar, Tv } from "lucide-react";
 import { SourcePlayer } from "@/components/SourcePlayer";
+import { VideoObjectJsonLd } from "@/components/VideoObjectJsonLd";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { WishlistButton } from "@/components/WishlistButton";
 import { ShareButton } from "@/components/ShareButton";
@@ -10,6 +11,7 @@ import { Reviews } from "@/components/Reviews";
 import { SeasonSelector } from "@/components/SeasonSelector";
 import { EpisodeList } from "@/components/EpisodeList";
 import { prisma } from "@/lib/prisma";
+import { getAppUrl } from "@/lib/env";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { vidzySources } from "@/lib/player-sources";
 import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
@@ -21,6 +23,7 @@ import {
   type TmdbEpisode,
 } from "@/lib/tmdb";
 import { PARTNER_PROVIDER } from "@/modules/providers/partner/partner.client";
+import { isProviderAssetEligible } from "@/lib/video-object";
 import {
   episodeNumbersForSeason,
   pickActiveSeason,
@@ -84,6 +87,10 @@ export default async function PartnerAnimePage({
         totalEpisodes: true,
         releaseYear: true,
         contentType: true,
+        isPublished: true,
+        isDuplicate: true,
+        hasSources: true,
+        firstSeenAt: true,
       },
     })
     .catch(() => null);
@@ -171,9 +178,21 @@ export default async function PartnerAnimePage({
 
   const quality = "HD 1080p";
   const langLabel = (sp.lang ?? "vf").toUpperCase();
+  const isVideoObjectEligible =
+    isProviderAssetEligible(asset, "ANIME") && sources.length > 0;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <VideoObjectJsonLd
+        eligible={isVideoObjectEligible}
+        name={title}
+        description={seriesOverview}
+        uploadDate={asset?.firstSeenAt}
+        thumbnailUrl={posterUrl}
+        pageUrl={`${getAppUrl()}/animes/partner/${encodeURIComponent(id)}`}
+        sources={sources}
+        selection={{ season: activeSeason, episode: activeEpisode }}
+      />
       <Link
         href="/animes"
         className="mb-4 inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white transition-colors"

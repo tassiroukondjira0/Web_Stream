@@ -6,11 +6,13 @@ import { BookmarkButton } from "@/components/BookmarkButton";
 import { WishlistButton } from "@/components/WishlistButton";
 import { ShareButton } from "@/components/ShareButton";
 import { SourcePlayer } from "@/components/SourcePlayer";
+import { VideoObjectJsonLd } from "@/components/VideoObjectJsonLd";
 import { UnavailableNotice } from "@/components/UnavailableNotice";
 import { Reviews } from "@/components/Reviews";
 import { SeasonSelector } from "@/components/SeasonSelector";
 import { EpisodeList } from "@/components/EpisodeList";
 import { prisma } from "@/lib/prisma";
+import { getAppUrl } from "@/lib/env";
 import {
   fetchTmdbOverviewById,
   fetchTvDetails,
@@ -26,6 +28,7 @@ import {
   resolveDisplayedEpisodes,
 } from "@/lib/episode-list";
 import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
+import { isProviderAssetEligible } from "@/lib/video-object";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
 /**
@@ -68,7 +71,17 @@ export default async function TmdbAnimePage({ params, searchParams }: TmdbAnimeP
   const asset = await prisma.providerAsset
     .findFirst({
       where: { provider: TMDB_PROVIDER, externalId: id, contentType: { in: ["ANIME", "SERIES"] } },
-      select: { title: true, posterUrl: true, totalEpisodes: true, releaseYear: true },
+      select: {
+        title: true,
+        posterUrl: true,
+        totalEpisodes: true,
+        releaseYear: true,
+        contentType: true,
+        isPublished: true,
+        isDuplicate: true,
+        hasSources: true,
+        firstSeenAt: true,
+      },
     })
     .catch(() => null);
 
@@ -140,6 +153,8 @@ export default async function TmdbAnimePage({ params, searchParams }: TmdbAnimeP
   seasonDetail = await fetchTvSeason(tmdbId, activeSeason).catch(() => null);
 
   const listSeason = activeSeason;
+  const isVideoObjectEligible =
+    isProviderAssetEligible(asset, "ANIME") && sources.length > 0;
   const displayedEpisodes = resolveDisplayedEpisodes({
     tmdbEpisodes: seasonDetail?.episodes,
     gridEpisodes: seasons.find((season) => season.season === listSeason)?.episodes ?? [],
@@ -168,6 +183,16 @@ export default async function TmdbAnimePage({ params, searchParams }: TmdbAnimeP
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <VideoObjectJsonLd
+        eligible={isVideoObjectEligible}
+        name={title}
+        description={overview}
+        uploadDate={asset?.firstSeenAt}
+        thumbnailUrl={poster}
+        pageUrl={`${getAppUrl()}/animes/tmdb/${encodeURIComponent(id)}`}
+        sources={sources}
+        selection={{ season: activeSeason, episode: activeEpisode }}
+      />
       <Link
         href="/animes"
         className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white transition-colors"

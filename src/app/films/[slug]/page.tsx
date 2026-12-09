@@ -25,6 +25,7 @@ interface PageProps {
 // <Suspense> de FilmPage.
 // 12.1 SEO : Titres et descriptions uniques + OpenGraph pour chaque fiche
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   const film = await getMediaBySlug(slug);
 
@@ -132,6 +133,18 @@ async function FilmContent({ params, searchParams }: PageProps) {
             contentType="MOVIE"
             year={film.releaseYear}
             searchParams={{ lang: sp.lang, season: sp.season, ep: sp.ep, host: sp.host }}
+            videoObject={
+              film.accessLevel === "FREE"
+                ? {
+                    eligible: true,
+                    name: film.title,
+                    description: film.synopsis,
+                    uploadDate: film.createdAt,
+                    thumbnailUrl: film.posterUrl,
+                    pageUrl: `${appUrl}/films/${film.slug}`,
+                  }
+                : undefined
+            }
           />
         ) : (
           <div className="relative flex aspect-video w-full flex-col items-center justify-center overflow-hidden rounded-2xl border border-amber-500/30 bg-zinc-950 p-6 text-center">

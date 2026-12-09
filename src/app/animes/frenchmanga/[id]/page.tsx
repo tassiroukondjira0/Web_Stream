@@ -7,9 +7,11 @@ import { WishlistButton } from "@/components/WishlistButton";
 import { ShareButton } from "@/components/ShareButton";
 import { Reviews } from "@/components/Reviews";
 import { SourcePlayer } from "@/components/SourcePlayer";
+import { VideoObjectJsonLd } from "@/components/VideoObjectJsonLd";
 import { SeasonSelector } from "@/components/SeasonSelector";
 import { EpisodeList } from "@/components/EpisodeList";
 import { prisma } from "@/lib/prisma";
+import { getAppUrl } from "@/lib/env";
 import {
   fetchTmdbOverviewByTitle,
   fetchTvSeason,
@@ -26,6 +28,7 @@ import {
   seasonNumberFromTitle,
 } from "@/lib/episode-list";
 import { resolvePartnerPlaybackSources } from "@/lib/partner-playback";
+import { isProviderAssetEligible } from "@/lib/video-object";
 import {
   fetchMangaDetail,
   fetchMangaMeta,
@@ -72,7 +75,17 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
   const asset = await prisma.providerAsset
     .findFirst({
       where: { provider: "FRENCHMANGA", externalId: id, contentType: "ANIME" },
-      select: { title: true, posterUrl: true, totalEpisodes: true, releaseYear: true },
+      select: {
+        title: true,
+        posterUrl: true,
+        totalEpisodes: true,
+        releaseYear: true,
+        contentType: true,
+        isPublished: true,
+        isDuplicate: true,
+        hasSources: true,
+        firstSeenAt: true,
+      },
     })
     .catch(() => null);
 
@@ -174,6 +187,8 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
   }
 
   const listSeason = activeSeason;
+  const isVideoObjectEligible =
+    isProviderAssetEligible(asset, "ANIME") && sources.length > 0;
   const displayedEpisodes = resolveDisplayedEpisodes({
     tmdbEpisodes: seasonDetail?.episodes,
     gridEpisodes: seasons.find((season) => season.season === listSeason)?.episodes ?? [],
@@ -202,6 +217,16 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <VideoObjectJsonLd
+        eligible={isVideoObjectEligible}
+        name={fullTitle}
+        description={synopsis}
+        uploadDate={asset?.firstSeenAt}
+        thumbnailUrl={poster}
+        pageUrl={`${getAppUrl()}/animes/frenchmanga/${encodeURIComponent(id)}`}
+        sources={sources}
+        selection={{ season: activeSeason, episode: activeEpisode }}
+      />
       <Link
         href="/animes"
         className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white transition-colors"
