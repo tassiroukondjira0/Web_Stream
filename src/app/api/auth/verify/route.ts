@@ -4,6 +4,7 @@ import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { sendVerificationEmail, generateVerificationCode } from "@/lib/emailjs";
 import { cleanupExpiredCodes } from "@/lib/cleanup-codes";
+import { buildEmailVerificationUpdateData } from "@/lib/account-security";
 
 /**
  * POST /api/auth/verify
@@ -63,18 +64,17 @@ export async function POST(request: Request) {
     }
 
     // Marquer l'email comme vérifié
-    await prisma.user.update({
+    const verifiedAt = new Date();
+    const updatedUser = await prisma.user.update({
       where: { id: user.id },
-      data: {
-        emailVerified: new Date(),
-        verificationCode: null,
-        verificationCodeExpiry: null,
-      },
+      data: buildEmailVerificationUpdateData(verifiedAt),
+      select: { emailVerified: true },
     });
 
     return NextResponse.json({
       success: true,
       message: "Email vérifié avec succès !",
+      emailVerifiedAt: updatedUser.emailVerified?.toISOString() ?? verifiedAt.toISOString(),
     });
   } catch (error) {
     console.error("Erreur vérification email :", error);

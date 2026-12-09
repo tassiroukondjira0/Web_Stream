@@ -72,6 +72,7 @@ import { isPasswordResetCodeValid } from "../src/lib/password-reset-code";
 import { isPasswordReused, PASSWORD_HISTORY_LIMIT } from "../src/lib/password-reset-policy";
 import { getProfileImageExtension, parseProfileImageFilename } from "../src/lib/profile-image";
 import { shouldOptimizeImage } from "../src/lib/image";
+import { buildEmailVerificationUpdateData, serializeAccountSecurity } from "../src/lib/account-security";
 import {
   createNotificationSocketTicket,
   verifyNotificationSocketTicket,
@@ -218,6 +219,26 @@ async function runValidationTests() {
       !shouldOptimizeImage("https://image.tmdb.org/t/p/w500/poster.jpg") &&
       !shouldOptimizeImage("https://cdn.example.test/poster.jpg"),
     "Images : les ressources locales restent optimisées, les avatars et affiches distantes sont servies directement",
+  );
+
+  const verifiedAt = new Date("2026-12-09T12:00:00.000Z");
+  const securityState = serializeAccountSecurity({ emailVerified: verifiedAt, twoFactorEnabled: true });
+  const unverifiedState = serializeAccountSecurity({ emailVerified: null, twoFactorEnabled: false });
+  const verificationUpdate = buildEmailVerificationUpdateData(verifiedAt);
+  assert(
+    securityState.emailVerified &&
+      securityState.emailVerifiedAt === verifiedAt.toISOString() &&
+      securityState.twoFactorEnabled &&
+      !unverifiedState.emailVerified &&
+      unverifiedState.emailVerifiedAt === null &&
+      !unverifiedState.twoFactorEnabled,
+    "Compte : l'état 2FA et l'horodatage de vérification sont sérialisés depuis les valeurs persistées",
+  );
+  assert(
+    verificationUpdate.emailVerified === verifiedAt &&
+      verificationUpdate.verificationCode === null &&
+      verificationUpdate.verificationCodeExpiry === null,
+    "E-mail : la validation enregistre la date et invalide le code utilisé",
   );
 
   const consentCookie = encodeURIComponent(

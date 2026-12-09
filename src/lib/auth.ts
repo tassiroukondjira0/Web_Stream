@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { serializeAccountSecurity } from "@/lib/account-security";
 
 /**
  * Clé de signature des sessions.
@@ -52,6 +53,9 @@ export interface SessionUser {
   name: string;
   image?: string | null;
   role: "USER" | "SUBSCRIBER" | "ADMIN" | "SUPER_ADMIN";
+  emailVerified?: boolean;
+  emailVerifiedAt?: string | null;
+  twoFactorEnabled?: boolean;
 }
 
 /**
@@ -118,7 +122,15 @@ export async function getCurrentUser(token?: string): Promise<SessionUser | null
 
   const current = await prisma.user.findUnique({
     where: { id: claims.id },
-    select: { id: true, email: true, name: true, image: true, role: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      image: true,
+      role: true,
+      emailVerified: true,
+      twoFactorEnabled: true,
+    },
   }).catch(() => null);
   if (!current) return null;
   return {
@@ -127,6 +139,7 @@ export async function getCurrentUser(token?: string): Promise<SessionUser | null
     name: current.name || "Utilisateur",
     image: current.image ?? null,
     role: current.role,
+    ...serializeAccountSecurity(current),
   };
 }
 

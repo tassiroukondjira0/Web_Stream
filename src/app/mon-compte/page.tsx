@@ -38,6 +38,8 @@ interface UserProfile {
   email: string;
   image?: string | null;
   role: "USER" | "SUBSCRIBER" | "ADMIN" | "SUPER_ADMIN";
+  emailVerifiedAt?: string | null;
+  twoFactorEnabled?: boolean;
 }
 
 interface PlaybackEntry {
@@ -128,6 +130,7 @@ export default function AccountPage() {
       })
       .then((data) => {
         setUser(data.user);
+        setTwoFactorEnabled(data.user?.twoFactorEnabled === true);
         setMemberSince(data.memberSince ?? null);
         setSubscriptionEnd(data.subscriptionEnd ?? null);
       })
@@ -1025,6 +1028,14 @@ export default function AccountPage() {
                     {user.email}
                   </dd>
                 </div>
+                {user.emailVerifiedAt && (
+                  <div>
+                    <dt className="text-zinc-500">Adresse vérifiée le</dt>
+                    <dd className="mt-0.5 font-medium text-zinc-200">
+                      {formatLongDate(user.emailVerifiedAt)}
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt className="text-zinc-500">Formule</dt>
                   <dd className="mt-1">
