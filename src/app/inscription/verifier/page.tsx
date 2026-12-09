@@ -13,21 +13,24 @@ function maskEmailAddress(address: string) {
 
 export default function InscriptionVerificationPage() {
   const router = useRouter();
-  const [email] = useState<string>(
-    sessionStorage.getItem("inscription_pending_email") || ""
-  );
+  const [email, setEmail] = useState<string>("");
   const [code, setCode] = useState<string>("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
 
+  // Lit l'email en attente depuis le sessionStorage (côté client uniquement).
   // Redirige vers l'inscription si aucun email en attente (accès direct non autorisé).
   useEffect(() => {
-    if (!email) {
+    if (typeof window === "undefined") return;
+    const storedEmail = sessionStorage.getItem("inscription_pending_email");
+    if (!storedEmail) {
       router.push("/inscription");
+      return;
     }
-  }, [email, router]);
+    setEmail(storedEmail);
+  }, [router]);
 
   const verifyCode = useCallback(async (completeCode: string) => {
     if (!email || !/^\d{6}$/.test(completeCode)) return;

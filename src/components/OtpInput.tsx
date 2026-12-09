@@ -36,13 +36,18 @@ export function OtpInput({
   const isVerified = status === "verified";
   const isError = status === "error";
   const isDisabled = disabled || status === "verifying" || status === "verified";
+  const focusInitializedRef = useRef(false);
 
   const digits = value.split("").slice(0, length);
 
-  // Focus initial : première case vide au montage (DOM uniquement, pas de setState).
+  // Focus initial : première case vide au montage seulement (DOM uniquement, pas de setState).
+  // L'auto-avancement entre les cases est déjà géré dans handleInput.
   useEffect(() => {
+    if (focusInitializedRef.current) return;
+    focusInitializedRef.current = true;
+
     const emptyIndex = digits.findIndex((d) => !d);
-    const idx = emptyIndex === -1 ? length - 1 : emptyIndex;
+    const idx = emptyIndex === -1 ? 0 : emptyIndex;
     inputsRef.current[idx]?.focus();
   }, [digits, length]);
 
