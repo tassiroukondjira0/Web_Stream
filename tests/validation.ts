@@ -24,7 +24,7 @@ import {
 import { isAllowedVidzyUrl, resolveAllowedVidzyRedirect } from "../src/lib/vidzy-security";
 import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
 import nextConfig from "../next.config";
-import { getApiRatePolicy, shouldApplyGlobalCsp } from "../src/proxy";
+import { buildGlobalCsp, getApiRatePolicy, shouldApplyGlobalCsp } from "../src/proxy";
 import { buildUnavailableEmbedHtml } from "../src/lib/embed-unavailable";
 import { PLAYER_BRIDGE_SCRIPT } from "../src/lib/player-bridge";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
@@ -813,6 +813,14 @@ async function runValidationTests() {
       !shouldApplyGlobalCsp("/api/embed/ext/proxy") &&
       shouldApplyGlobalCsp("/films/partner/4123"),
     "CSP : les routes API, notamment les documents d'embed isolés, ne reçoivent pas la politique globale des pages",
+  );
+  const fstreamTvCsp = buildGlobalCsp("nonce-test", "/api/security/csp-report", false);
+  assert(
+    fstreamTvCsp.includes("https://www.french-streaming.tv") &&
+      fstreamTvCsp.includes("https://vidzy.cc") &&
+      fstreamTvCsp.includes("https://vidzy.org") &&
+      !fstreamTvCsp.includes("'unsafe-inline'"),
+    "CSP : l'affiche FStreamTV et l'iframe Vidzy racine sont autorisées sans assouplir les scripts inline",
   );
   const previousDevNodeEnv = process.env.NODE_ENV;
   const previousDevAppOrigin = process.env.APP_ORIGIN;

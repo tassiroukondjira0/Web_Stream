@@ -9,6 +9,7 @@ interface AdBannerProps {
   /** Format de l'emplacement : "leaderboard" (horizontal), "rectangle" (moyen), ou "in-content" */
   format?: "leaderboard" | "rectangle" | "in-content";
   className?: string;
+  nonce?: string;
 }
 
 /**
@@ -20,7 +21,7 @@ interface AdBannerProps {
  * Pour brancher votre régie (PropellerAds, Monetag, Adsterra) :
  * Insérez simplement le script fourni par votre régie dans le conteneur ad-zone.
  */
-export function AdBanner({ format = "leaderboard", className = "" }: AdBannerProps) {
+export function AdBanner({ format = "leaderboard", className = "", nonce }: AdBannerProps) {
   const [isPremium, setIsPremium] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -80,6 +81,7 @@ export function AdBanner({ format = "leaderboard", className = "" }: AdBannerPro
         </div>
       <Script
         id="vignette-ad-banner"
+        nonce={nonce}
         strategy="afterInteractive"
         dangerouslySetInnerHTML={{
           __html: `(function(s){s.dataset.zone='12152322',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))`,
@@ -87,6 +89,7 @@ export function AdBanner({ format = "leaderboard", className = "" }: AdBannerPro
       />
       <Script
         id="vignette-ad-banner-2"
+        nonce={nonce}
         strategy="afterInteractive"
         dangerouslySetInnerHTML={{
           __html: `(function(s){s.dataset.zone='12152508',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))`,

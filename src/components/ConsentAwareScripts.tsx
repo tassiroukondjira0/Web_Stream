@@ -10,7 +10,7 @@ function resolveUmamiScriptUrl(configuredUrl: string | undefined): string | null
   return null;
 }
 
-export function ConsentAwareScripts({ isPremium }: { isPremium: boolean }) {
+export function ConsentAwareScripts({ isPremium, nonce }: { isPremium: boolean; nonce?: string }) {
   const { preferences } = useCookieConsent();
   if (!preferences) return null;
 
@@ -23,6 +23,7 @@ export function ConsentAwareScripts({ isPremium }: { isPremium: boolean }) {
         <Script
           src={umamiScriptUrl}
           data-website-id={umamiWebsiteId}
+          nonce={nonce}
           strategy="lazyOnload"
         />
       ) : null}
@@ -30,6 +31,7 @@ export function ConsentAwareScripts({ isPremium }: { isPremium: boolean }) {
         <>
           <Script
             id="vignette-ad"
+            nonce={nonce}
             strategy="afterInteractive"
             dangerouslySetInnerHTML={{
               __html: `(function(s){s.dataset.zone='12152322',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))` ,
@@ -37,6 +39,7 @@ export function ConsentAwareScripts({ isPremium }: { isPremium: boolean }) {
           />
           <Script
             id="inpage-push-ad"
+            nonce={nonce}
             strategy="afterInteractive"
             dangerouslySetInnerHTML={{
               __html: `(function(s){s.dataset.zone='12152404',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))` ,
@@ -44,6 +47,7 @@ export function ConsentAwareScripts({ isPremium }: { isPremium: boolean }) {
           />
           <Script
             src="https://5gvci.com/act/files/tag.min.js?z=12152406"
+            nonce={nonce}
             data-cfasync="false"
             async
             strategy="afterInteractive"

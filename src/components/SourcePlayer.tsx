@@ -4,6 +4,7 @@ import {
   type PlayerSelection,
   type PlayerSource,
 } from "@/lib/player-sources";
+import { headers } from "next/headers";
 import { EmbedFrame } from "@/components/EmbedFrame";
 import { SourceSelect } from "@/components/SourceSelect";
 import { AdBanner } from "@/components/AdBanner";
@@ -45,7 +46,8 @@ function formatLangLabel(langStr: string): string {
   return langStr.toUpperCase();
 }
 
-export function SourcePlayer({ sources, hrefFor, selection, title, mediaSlug }: SourcePlayerProps) {
+export async function SourcePlayer({ sources, hrefFor, selection, title, mediaSlug }: SourcePlayerProps) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   // 1. Langues disponibles : triées avec priorité à VF puis VOSTFR
   const rawLangs = unique(sources.map((s) => s.lang.toLowerCase()));
   const langPriority = (l: string) => {
@@ -233,7 +235,7 @@ export function SourcePlayer({ sources, hrefFor, selection, title, mediaSlug }: 
           )}
         </div>
       )}
-      <AdBanner />
+      <AdBanner nonce={nonce} />
     </div>
   );
 }

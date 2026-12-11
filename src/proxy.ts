@@ -39,6 +39,39 @@ export function shouldApplyGlobalCsp(pathname: string): boolean {
   return !pathname.startsWith("/api/");
 }
 
+export function buildGlobalCsp(nonce: string, reportUri: string, isDevelopment: boolean): string {
+  const scriptSources = [
+    "'self'",
+    `'nonce-${nonce}'`,
+    ...(isDevelopment ? ["'unsafe-eval'"] : []),
+    "https://cloud.umami.is",
+    "https://n6wxm.com",
+    "https://nap5k.com",
+    "https://5gvci.com",
+    "https://*.paypal.com",
+    "https://*.paypalobjects.com",
+  ].join(" ");
+  return [
+    "default-src 'self'",
+    `script-src ${scriptSources}`,
+    `script-src-elem ${scriptSources}`,
+    "script-src-attr 'none'",
+    `style-src 'self' 'nonce-${nonce}' https://*.paypal.com`,
+    "style-src-attr 'none'",
+    "img-src 'self' data: blob: https://image.tmdb.org https://www.french-streaming.tv https://*.cinemax-stream.site https://*.paypal.com https://*.paypalobjects.com",
+    "font-src 'self' data:",
+    "connect-src 'self' wss: https://cloud.umami.is https://*.paypal.com https://*.paypalobjects.com https://*.paydunya.com https://n6wxm.com https://nap5k.com https://5gvci.com",
+    "media-src 'self' blob: data:",
+    "frame-src 'self' https://*.paypal.com https://*.paydunya.com https://www.youtube.com https://www.youtube-nocookie.com https://vidzy.org https://*.vidzy.org https://vidzy.cc https://*.vidzy.cc",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self' https://*.paypal.com https://*.paydunya.com",
+    "frame-ancestors 'self'",
+    `report-uri ${reportUri}`,
+  ].join("; ");
+}
+
 function getReportUri(): string {
   const configured = process.env.CSP_REPORT_URI?.trim();
   if (!configured) return "/api/security/csp-report";
@@ -72,36 +105,7 @@ export async function proxy(request: NextRequest) {
 
   const reportUri = getReportUri();
   const nonce = randomBytes(18).toString("base64");
-  const scriptSources = [
-    "'self'",
-    `'nonce-${nonce}'`,
-    ...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : []),
-    "https://cloud.umami.is",
-    "https://n6wxm.com",
-    "https://nap5k.com",
-    "https://5gvci.com",
-    "https://*.paypal.com",
-    "https://*.paypalobjects.com",
-  ].join(" ");
-  const csp = [
-    "default-src 'self'",
-    `script-src ${scriptSources}`,
-    `script-src-elem ${scriptSources}`,
-    "script-src-attr 'none'",
-    `style-src 'self' 'nonce-${nonce}' https://*.paypal.com`,
-    "style-src-attr 'none'",
-    "img-src 'self' data: blob: https://image.tmdb.org https://*.cinemax-stream.site https://*.paypal.com https://*.paypalobjects.com",
-    "font-src 'self' data:",
-    "connect-src 'self' wss: https://cloud.umami.is https://*.paypal.com https://*.paypalobjects.com https://*.paydunya.com https://n6wxm.com https://nap5k.com https://5gvci.com",
-    "media-src 'self' blob: data:",
-    "frame-src 'self' https://*.paypal.com https://*.paydunya.com https://www.youtube.com https://www.youtube-nocookie.com https://*.vidzy.org https://*.vidzy.cc",
-    "worker-src 'self' blob:",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self' https://*.paypal.com https://*.paydunya.com",
-    "frame-ancestors 'self'",
-    `report-uri ${reportUri}`,
-  ].join("; ");
+  const csp = buildGlobalCsp(nonce, reportUri, process.env.NODE_ENV === "development");
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
