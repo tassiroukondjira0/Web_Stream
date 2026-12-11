@@ -12,7 +12,10 @@ function ipv4IsPublic(address: string): boolean {
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
     (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 192 && b === 31 && c === 196) ||
+    (a === 192 && b === 52 && c === 193) ||
     (a === 192 && b === 88 && c === 99) ||
+    (a === 192 && b === 175 && c === 48) ||
     (a === 198 && (b === 18 || b === 19)) ||
     (a === 198 && b === 51 && c === 100) ||
     (a === 203 && b === 0 && c === 113)
@@ -54,11 +57,11 @@ export function isPublicIp(address: string): boolean {
   // Only global unicast (2000::/3), excluding documentation and transition
   // ranges that can tunnel to private IPv4 addresses.
   const globalUnicast = value / BigInt(2 ** 125) === BigInt(1);
-  const in2001 = value / BigInt(2 ** 112) === BigInt(0x2001);
   const in2002 = value / BigInt(2 ** 112) === BigInt(0x2002);
   const inDocumentation = value / BigInt(2 ** 96) === BigInt(0x20010db8);
-  const inProtocolAssignment = in2001 && ((value / BigInt(2 ** 104)) & BigInt(0xff)) <= BigInt(0x02);
-  return globalUnicast && !inDocumentation && !inProtocolAssignment && !in2002;
+  const inProtocolAssignment = value / BigInt(2 ** 105) === BigInt(0x200100);
+  const inDocumentationV6 = value / BigInt(2 ** 108) === BigInt(0x3fff0);
+  return globalUnicast && !inDocumentation && !inDocumentationV6 && !inProtocolAssignment && !in2002;
 }
 
 /** Resolve once, reject mixed/private answers, and pin outbound sockets to one public IP. */
@@ -68,12 +71,21 @@ export async function resolvePublicAddresses(hostname: string): Promise<string[]
   if (family) return isPublicIp(host) ? [host] : [];
 
   try {
-    const answers = await lookup(host, { all: true, verbatim: true }).catch(async () => {
+    const lookupPromise = lookup(host, { all: true, verbatim: true }).catch(async () => {
       try {
         return await lookup(host, { all: true });
       } catch {
         return [];
       }
+    });
+    let dnsTimeout: ReturnType<typeof setTimeout> | undefined;
+    const answers = await Promise.race([
+      lookupPromise,
+      new Promise<Awaited<typeof lookupPromise>>((resolve) => {
+        dnsTimeout = setTimeout(() => resolve([]), 2_000);
+      }),
+    ]).finally(() => {
+      if (dnsTimeout) clearTimeout(dnsTimeout);
     });
     if (!answers.length) return [];
     const filtered = answers

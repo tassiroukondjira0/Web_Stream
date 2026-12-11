@@ -3,8 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { sendVerificationEmail, generateVerificationCode } from "@/lib/emailjs";
-import { cleanupExpiredCodes } from "@/lib/cleanup-codes";
 import { buildEmailVerificationUpdateData } from "@/lib/account-security";
+import { consumeOtpWithClient, storeOtp } from "@/lib/otp";
 
 /**
  * POST /api/auth/verify
@@ -13,10 +13,8 @@ import { buildEmailVerificationUpdateData } from "@/lib/account-security";
  */
 export async function POST(request: Request) {
   try {
-    // Nettoie les codes expirés avant de traiter la requête
-    await cleanupExpiredCodes();
 
-    const retryAfter = rateLimit(request, "auth-verify", 10, 5 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-verify", 10, 5 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 1024);
@@ -53,31 +51,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, message: "Votre email est déjà vérifié." });
     }
 
-    // Vérifier le code
-    if (user.verificationCode !== code) {
-      return NextResponse.json({ error: "Code de vérification incorrect." }, { status: 400 });
-    }
-
-    // Vérifier l'expiration
-    if (!user.verificationCodeExpiry || user.verificationCodeExpiry < new Date()) {
-      return NextResponse.json({ error: "Le code a expiré. Demandez un nouveau code." }, { status: 400 });
-    }
-
-    // Marquer l'email comme vérifié
     const verifiedAt = new Date();
-    const updatedUser = await prisma.user.update({
-      where: { id: user.id },
-      data: buildEmailVerificationUpdateData(verifiedAt),
-      select: { emailVerified: true },
+    const result = await prisma.$transaction(async (tx) => {
+      const validation = await consumeOtpWithClient(tx, user.id, "EMAIL_VERIFICATION", code);
+      if (validation !== "valid") return { verified: false };
+
+      const updatedUser = await tx.user.update({
+        where: { id: user.id },
+        data: buildEmailVerificationUpdateData(verifiedAt),
+        select: { emailVerified: true },
+      });
+      return {
+        verified: true,
+        emailVerifiedAt: updatedUser.emailVerified?.toISOString() ?? verifiedAt.toISOString(),
+      };
     });
+    if (!result.verified) {
+      return NextResponse.json({ error: "Code invalide, expiré ou trop souvent tenté." }, { status: 400 });
+    }
 
     return NextResponse.json({
       success: true,
       message: "Email vérifié avec succès !",
-      emailVerifiedAt: updatedUser.emailVerified?.toISOString() ?? verifiedAt.toISOString(),
+      emailVerifiedAt: result.emailVerifiedAt,
     });
   } catch (error) {
-    console.error("Erreur vérification email :", error);
+    console.error("Erreur vérification email :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }
@@ -89,10 +88,8 @@ export async function POST(request: Request) {
  */
 export async function PUT(request: Request) {
   try {
-    // Nettoie les codes expirés avant de traiter la requête
-    await cleanupExpiredCodes();
 
-    const retryAfter = rateLimit(request, "auth-verify-resend", 3, 5 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-verify-resend", 3, 5 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 512);
@@ -132,13 +129,7 @@ export async function PUT(request: Request) {
     const newCode = generateVerificationCode();
     const codeExpiry = new Date(Date.now() + 10 * 60 * 1000);
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        verificationCode: newCode,
-        verificationCodeExpiry: codeExpiry,
-      },
-    });
+    await storeOtp(user.id, "EMAIL_VERIFICATION", newCode, codeExpiry);
 
     // Envoyer le nouvel email
     await sendVerificationEmail(normalizedEmail, newCode);
@@ -148,7 +139,7 @@ export async function PUT(request: Request) {
       message: "Un nouveau code de vérification a été envoyé.",
     });
   } catch (error) {
-    console.error("Erreur renvoi code :", error);
+    console.error("Erreur renvoi code :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }

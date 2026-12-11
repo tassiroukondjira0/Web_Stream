@@ -61,7 +61,7 @@ export default function InscriptionVerificationPage() {
       }
 
       sessionStorage.removeItem("inscription_pending_email");
-      router.push("/mon-compte");
+      router.push("/connexion");
     } catch {
       setError("Une erreur réseau est survenue. Réessayez dans un instant.");
     } finally {

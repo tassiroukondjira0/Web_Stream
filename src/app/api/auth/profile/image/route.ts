@@ -13,7 +13,7 @@ import { getProfileImageExtension } from "@/lib/profile-image";
  */
 export async function PUT(request: Request) {
   try {
-    const retryAfter = rateLimit(request, "auth-profile-image", 5, 5 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-profile-image", 5, 5 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const user = await getCurrentUserFromRequest(request);
@@ -62,7 +62,7 @@ export async function PUT(request: Request) {
       message: "Photo de profil mise à jour.",
     });
   } catch (error) {
-    console.error("Erreur upload photo de profil :", error);
+    console.error("Erreur upload photo de profil :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }
@@ -85,7 +85,7 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ success: true, message: "Photo de profil supprimée." });
   } catch (error) {
-    console.error("Erreur suppression photo de profil :", error);
+    console.error("Erreur suppression photo de profil :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }

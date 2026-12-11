@@ -253,20 +253,41 @@ export default function AccountPage() {
 
   // Activer ou désactiver l'authentification à deux facteurs (2FA)
   const handleToggleTwoFactor = async () => {
+    const currentPassword = window.prompt("Confirmez votre mot de passe actuel :");
+    if (!currentPassword) return;
+
     setTwoFactorLoading(true);
+    setErrorTwoFactor(null);
     try {
-      const res = await fetch("/api/auth/two-factor", {
+      const enabled = !twoFactorEnabled;
+      const updateTwoFactor = (twoFactorCode?: string) => fetch("/api/auth/two-factor", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ enabled: !twoFactorEnabled }),
+        body: JSON.stringify({ enabled, currentPassword, ...(twoFactorCode ? { twoFactorCode } : {}) }),
       });
-      const data = await res.json();
+
+      let res = await updateTwoFactor();
+      let data = await res.json();
+      if (res.ok && data.requiresTwoFactorCode) {
+        const code = window.prompt("Saisissez le code de confirmation envoyé par e-mail :");
+        if (!code) {
+          setErrorTwoFactor("La désactivation de la 2FA a été annulée.");
+          return;
+        }
+        res = await updateTwoFactor(code.trim());
+        data = await res.json();
+      }
       if (!res.ok) {
         setErrorTwoFactor(data.error || "Impossible de modifier l'option 2FA.");
         return;
       }
+      if (typeof data.twoFactorEnabled !== "boolean") {
+        setErrorTwoFactor("La confirmation 2FA est requise pour terminer cette modification.");
+        return;
+      }
       setTwoFactorEnabled(data.twoFactorEnabled);
+      await handleLogout();
     } catch {
       setErrorTwoFactor("Une erreur réseau est survenue.");
     } finally {
@@ -364,6 +385,7 @@ export default function AccountPage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      window.setTimeout(() => void handleLogout(), 1200);
     } catch {
       setPwdError("Erreur réseau.");
     } finally {

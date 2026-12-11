@@ -57,6 +57,10 @@ export function publicOrigin(request: NextRequest): string {
     request.nextUrl.protocol.replace(":", "") ??
     "https";
 
+  if (process.env.NODE_ENV !== "production" && host && isLoopback(host)) {
+    return request.nextUrl.origin;
+  }
+
   if (host && !isLoopback(host)) return `${proto}://${host}`;
 
   const configured = configuredOrigin();

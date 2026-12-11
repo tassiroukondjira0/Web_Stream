@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { PLAYER_BRIDGE_SCRIPT } from "@/lib/player-bridge";
+import { isAllowedVidzyUrl, requestVidzy } from "@/lib/vidzy-security";
 
 /**
  * Proxy d'embed Vidzy avec injection du token `gk`.
@@ -21,7 +22,6 @@ import { PLAYER_BRIDGE_SCRIPT } from "@/lib/player-bridge";
 
 const VIDZY_BASE = "https://vidzy.org";
 const GATE_URL = "https://v6.vidzy.cc/gate.php";
-const REQUEST_TIMEOUT_MS = 8000;
 const GK_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 h; renouvelé à la prochaine requête après expiration.
 
 const UA =
@@ -47,18 +47,17 @@ async function fetchGk(): Promise<string | null> {
       ft: "TOP",
       rf: "",
     });
-    const res = await fetch(`${GATE_URL}?${params}`, {
+    const res = await requestVidzy(`${GATE_URL}?${params}`, {
       headers: {
         "User-Agent": UA,
         Accept: "*/*",
         Referer: `${VIDZY_BASE}/`,
         Origin: VIDZY_BASE,
       },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      cache: "no-store",
+      maxBytes: 64 * 1024,
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { ok?: number; gk?: string };
+    if (!res || res.status < 200 || res.status >= 300) return null;
+    const data = JSON.parse(res.body.toString("utf8")) as { ok?: number; gk?: string };
     if (data.ok === 1 && typeof data.gk === "string" && data.gk.length > 0) {
       cachedGk = { value: data.gk, ts: Date.now() };
       return data.gk;
@@ -70,18 +69,18 @@ async function fetchGk(): Promise<string | null> {
 }
 
 /** Récupère le HTML d'une page Vidzy avec les headers appropriés. */
-async function fetchVidzyHtml(url: string): Promise<string | null> {
+async function fetchVidzyHtml(url: string): Promise<{ html: string; url: URL } | null> {
   try {
-    const res = await fetch(url, {
+    const res = await requestVidzy(url, {
       headers: {
         "User-Agent": UA,
         Accept: "text/html,application/xhtml+xml,*/*",
         Referer: `${VIDZY_BASE}/`,
       },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      maxBytes: 4 * 1024 * 1024,
     });
-    if (!res.ok) return null;
-    return await res.text();
+    if (!res || res.status < 200 || res.status >= 300) return null;
+    return { html: res.body.toString("utf8"), url: res.url };
   } catch {
     return null;
   }
@@ -379,14 +378,14 @@ export async function GET(request: NextRequest) {
     return new Response("Paramètre manquant : src", { status: 400 });
   }
 
-  // Valider que l'URL source est bien un domaine Vidzy.
+  // Valider que l'URL source est un domaine Vidzy autorisé.
   let wrapperUrl: URL;
   try {
     wrapperUrl = new URL(src);
   } catch {
     return new Response("URL invalide", { status: 400 });
   }
-  if (!/(^|\.)vidzy\./i.test(wrapperUrl.hostname)) {
+  if (!isAllowedVidzyUrl(wrapperUrl)) {
     return new Response("Domaine non autorisé", { status: 403 });
   }
 
@@ -396,35 +395,44 @@ export async function GET(request: NextRequest) {
   if (/embed/i.test(wrapperUrl.pathname)) {
     embedUrl = wrapperUrl.href;
   } else {
-    const wrapperHtml = await fetchVidzyHtml(wrapperUrl.href);
-    if (!wrapperHtml) {
+    const wrapperPage = await fetchVidzyHtml(wrapperUrl.href);
+    if (!wrapperPage) {
       return new Response("Page wrapper indisponible", { status: 502 });
     }
-    const extracted = extractEmbedUrl(wrapperHtml);
+    const extracted = extractEmbedUrl(wrapperPage.html);
     if (!extracted) {
       return new Response("Embed introuvable", { status: 502 });
     }
     try {
-      embedUrl = new URL(extracted, wrapperUrl).href;
+      const extractedUrl = new URL(extracted, wrapperPage.url);
+      if (!isAllowedVidzyUrl(extractedUrl)) {
+        return new Response("Domaine d'embed non autorisé", { status: 403 });
+      }
+      embedUrl = extractedUrl.href;
     } catch {
       return new Response("URL d'embed invalide", { status: 502 });
     }
+  }
+
+  if (!isAllowedVidzyUrl(embedUrl)) {
+    return new Response("Domaine d'embed non autorisé", { status: 403 });
   }
 
   // 2. Récupérer le token gk (whitelisté côté serveur).
   const gk = await fetchGk();
 
   // 3. Récupérer le HTML de l'embed.
-  const embedHtml = await fetchVidzyHtml(embedUrl);
-  if (!embedHtml) {
+  const embedPage = await fetchVidzyHtml(embedUrl);
+  if (!embedPage) {
     return new Response("Embed indisponible", { status: 502 });
   }
+  const finalEmbedUrl = embedPage.url.href;
 
   // 4. Réécrire les URLs relatives, corriger le décodeur, injecter gk + bootstrap.
-  let html = rewriteRelativeUrls(embedHtml, embedUrl);
+  let html = rewriteRelativeUrls(embedPage.html, finalEmbedUrl);
   html = stripAdScripts(html);
   html = fixDecoderHostname(html);
-  const embOrigin = new URL(embedUrl).origin;
+  const embOrigin = new URL(finalEmbedUrl).origin;
   html = fixSubtitleShardHostname(html, embOrigin);
   html = injectBootstrap(html, embOrigin, gk);
 

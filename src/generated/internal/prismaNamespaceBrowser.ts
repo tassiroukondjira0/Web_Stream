@@ -54,6 +54,8 @@ export const ModelName = {
   BuildInfo: 'BuildInfo',
   User: 'User',
   PasswordHistory: 'PasswordHistory',
+  TemporaryCode: 'TemporaryCode',
+  RateLimitBucket: 'RateLimitBucket',
   ProfileImage: 'ProfileImage',
   Notification: 'Notification',
   Subscription: 'Subscription',
@@ -118,11 +120,8 @@ export const UserScalarFieldEnum = {
   phoneNumber: 'phoneNumber',
   role: 'role',
   pushToken: 'pushToken',
-  verificationCode: 'verificationCode',
-  verificationCodeExpiry: 'verificationCodeExpiry',
   twoFactorEnabled: 'twoFactorEnabled',
-  resetCode: 'resetCode',
-  resetCodeExpiry: 'resetCodeExpiry',
+  sessionVersion: 'sessionVersion',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -138,6 +137,30 @@ export const PasswordHistoryScalarFieldEnum = {
 } as const
 
 export type PasswordHistoryScalarFieldEnum = (typeof PasswordHistoryScalarFieldEnum)[keyof typeof PasswordHistoryScalarFieldEnum]
+
+
+export const TemporaryCodeScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  purpose: 'purpose',
+  codeHash: 'codeHash',
+  expiresAt: 'expiresAt',
+  failedAttempts: 'failedAttempts',
+  consumedAt: 'consumedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type TemporaryCodeScalarFieldEnum = (typeof TemporaryCodeScalarFieldEnum)[keyof typeof TemporaryCodeScalarFieldEnum]
+
+
+export const RateLimitBucketScalarFieldEnum = {
+  key: 'key',
+  count: 'count',
+  resetAt: 'resetAt',
+  createdAt: 'createdAt'
+} as const
+
+export type RateLimitBucketScalarFieldEnum = (typeof RateLimitBucketScalarFieldEnum)[keyof typeof RateLimitBucketScalarFieldEnum]
 
 
 export const ProfileImageScalarFieldEnum = {

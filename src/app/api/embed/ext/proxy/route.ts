@@ -68,10 +68,14 @@ function requestRawOnce(
   method: string,
   headers: Record<string, string>,
   body: Buffer | undefined,
+  timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<RawResponse> {
   return (async () => {
+    const requestDeadline = Date.now() + timeoutMs;
     const addresses = await resolvePublicAddresses(url.hostname);
     if (!addresses.length) throw new Error("destination address is not public");
+    const socketTimeoutMs = requestDeadline - Date.now();
+    if (socketTimeoutMs <= 0) throw new Error("timeout");
     const address = addresses.find((a) => net.isIP(a) === 4) ?? addresses[0];
   const isHttps = url.protocol === "https:";
   const port = url.port ? Number(url.port) : isHttps ? 443 : 80;
@@ -90,9 +94,16 @@ function requestRawOnce(
         })
       : net.connect({ host: address, port });
 
+    const hardTimeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      sock.destroy();
+      reject(new Error("timeout"));
+    }, socketTimeoutMs);
     const done = (fn: () => void) => {
       if (settled) return;
       settled = true;
+      clearTimeout(hardTimeout);
       sock.destroy();
       fn();
     };
@@ -160,7 +171,7 @@ function requestRawOnce(
       else done(() => reject(new Error("réponse vide")));
     });
     sock.on("error", (e) => done(() => reject(e)));
-    sock.setTimeout(REQUEST_TIMEOUT_MS, () => done(() => reject(new Error("timeout"))));
+    sock.setTimeout(socketTimeoutMs, () => done(() => reject(new Error("timeout"))));
   });
   })();
 }
@@ -239,14 +250,13 @@ async function forward(
   body: Buffer | undefined,
   contentType: string | null,
   range: string | null,
+  contextHost: string | null,
 ): Promise<Response> {
   let current = target;
+  const deadline = Date.now() + 30_000;
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
-    if (!isAllowedProxyUrl(current.href, isRuntimeHost)) {
+    if (!isAllowedProxyUrl(current.href, contextHost)) {
       return new Response("Domaine non autorisé", { status: 403, headers: ACAO });
-    }
-    if (!isExternalEmbedHost(current.href) && isRuntimeHost(current.hostname)) {
-      // Ne peut pas vérifier le contexte ici sans le passer; le contrôle principal est fait dans handle()
     }
     const headers: Record<string, string> = {
       "User-Agent": EMBED_USER_AGENT,
@@ -262,7 +272,9 @@ async function forward(
     if (contentType) headers["Content-Type"] = contentType;
     if (range) headers.Range = range;
 
-    const raw = await requestRawOnce(current, method, headers, body);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return new Response("Délai dépassé", { status: 504, headers: ACAO });
+    const raw = await requestRawOnce(current, method, headers, body, Math.min(REQUEST_TIMEOUT_MS, remaining));
     if (raw.status >= 300 && raw.status < 400) {
       const loc = raw.headers.location;
       if (!loc) return toResponse(raw);
@@ -279,7 +291,7 @@ async function forward(
 }
 
 async function handle(request: NextRequest): Promise<Response> {
-  const retryAfter = rateLimit(request, "embed-proxy", 120, 60_000);
+  const retryAfter = await rateLimit(request, "embed-proxy", 120, 60_000);
   if (retryAfter) return tooManyRequests(retryAfter);
   const sp = request.nextUrl.searchParams;
   const refererPath = sp.get("r");
@@ -352,12 +364,12 @@ async function handle(request: NextRequest): Promise<Response> {
     referer = `https://${contextHost}/`;
   }
 
-  if (!isAllowedProxyUrl(target.href, isRuntimeHost)) {
+  if (!isAllowedProxyUrl(target.href, contextHost)) {
     return new Response("Domaine non autorisé", { status: 403, headers: ACAO });
   }
   // Si la cible est un runtime host (non reconnu statiquement), exiger un contexte
   // valide et restreindre à la famille du document d'embed
-  if (!isExternalEmbedHost(target.href) && isRuntimeHost(target.hostname)) {
+  if (!isExternalEmbedHost(target.href) && target.hostname !== "x") {
     if (!contextHost || !isRuntimeHostAllowedForContext(target.hostname, contextHost)) {
       return new Response("Domaine non autorisé", { status: 403, headers: ACAO });
     }
@@ -379,6 +391,7 @@ async function handle(request: NextRequest): Promise<Response> {
       body,
       request.headers.get("content-type"),
       request.headers.get("range"),
+      contextHost,
     );
     const contentType = response.headers.get("content-type") ?? "";
     // Certains lecteurs (kokoflix/ykfrtza) chargent un script qui detecte

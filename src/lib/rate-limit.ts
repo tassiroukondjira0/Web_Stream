@@ -1,68 +1,63 @@
-const buckets = new Map<string, { count: number; resetAt: number }>();
-const MAX_BUCKETS = 20_000;
-let lastCleanup = Date.now();
-const CLEANUP_INTERVAL = 5 * 60 * 1000; // 5 minutes
+import { createHash } from "node:crypto";
+import { isIP } from "node:net";
+import { prisma } from "@/lib/prisma";
 
-function cleanupExpiredBuckets() {
-  const now = Date.now();
-  if (now - lastCleanup < CLEANUP_INTERVAL) return;
-  lastCleanup = now;
-  for (const [key, bucket] of buckets) {
-    if (bucket.resetAt <= now) buckets.delete(key);
-  }
-}
+const TRUSTED_IP_HEADERS = new Set(["x-real-ip", "cf-connecting-ip", "true-client-ip"]);
 
 function clientAddress(request: Request): string {
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp && realIp !== "unknown") return realIp.slice(0, 64);
-  const cfConnectingIp = request.headers.get("cf-connecting-ip")?.trim();
-  if (cfConnectingIp && cfConnectingIp !== "unknown") return cfConnectingIp.slice(0, 64);
-  const trueClientIp = request.headers.get("true-client-ip")?.trim();
-  if (trueClientIp && trueClientIp !== "unknown") return trueClientIp.slice(0, 64);
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const chain = forwarded.split(",").map((part) => part.trim()).filter(Boolean);
-    // Sur Render, utiliser l'IP la plus à droite (client d'origine) si possible
-    if (chain.length >= 1) {
-      const candidate = chain[chain.length - 1];
-      if (candidate && !/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|127\.|::1|fe80:)/i.test(candidate)) {
-        if (/^[0-9a-f:.]+$/i.test(candidate) && candidate.length < 64) return candidate;
-      }
-      for (let i = chain.length - 1; i >= 0; i--) {
-        const ip = chain[i];
-        if (/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|127\.|::1|fe80:)/i.test(ip)) continue;
-        if (/^[0-9a-f:.]+$/i.test(ip) && ip.length < 64) return ip;
-      }
-      return chain[chain.length - 1].slice(0, 64);
-    }
-  }
+  const configuredHeader = (process.env.RATE_LIMIT_CLIENT_IP_HEADER || "x-real-ip").trim().toLowerCase();
+  const trustedHeader = TRUSTED_IP_HEADERS.has(configuredHeader) ? configuredHeader : "x-real-ip";
+  const trustedAddress = request.headers.get(trustedHeader)?.trim();
+  if (trustedAddress && isIP(trustedAddress)) return trustedAddress;
+  // Ne jamais basculer sur X-Forwarded-For : le client peut en contrôler des
+  // éléments. Une IP absente partage le compartiment « unknown » (fail closed).
   return "unknown";
 }
 
-/** Fixed-window per-process limiter; place a platform-wide limiter in front for multi-instance quotas. */
-export function rateLimit(
+/** Limiteur à fenêtre fixe, atomique et partagé entre toutes les instances PostgreSQL. */
+export async function rateLimit(
   request: Request,
   scope: string,
   limit: number,
   windowMs: number,
-): number | null {
-  const now = Date.now();
-  cleanupExpiredBuckets();
-  const key = `${scope}:${clientAddress(request)}`;
-  const current = buckets.get(key);
-  if (!current || current.resetAt <= now) {
-    if (buckets.size >= MAX_BUCKETS) {
-      for (const [bucketKey, bucket] of buckets) {
-        if (bucket.resetAt <= now) buckets.delete(bucketKey);
-      }
-      if (buckets.size >= MAX_BUCKETS) return 10;
-    }
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return null;
+): Promise<number | null> {
+  const fallbackRetryAfter = Math.max(1, Math.ceil(windowMs / 1000));
+  if (!Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(windowMs) || windowMs < 1) {
+    return fallbackRetryAfter;
   }
-  if (current.count >= limit) return Math.max(1, Math.ceil((current.resetAt - now) / 1000));
-  current.count++;
-  return null;
+
+  const key = createHash("sha256")
+    .update(`${scope}\0${clientAddress(request)}`)
+    .digest("hex");
+
+  try {
+    const rows = await prisma.$queryRaw<{ count: number; resetAt: Date }[]>`
+      INSERT INTO "rate_limit_buckets" ("key", "count", "resetAt")
+      VALUES (${key}, 1, CURRENT_TIMESTAMP + (${windowMs} * INTERVAL '1 millisecond'))
+      ON CONFLICT ("key") DO UPDATE SET
+        "count" = CASE
+          WHEN "rate_limit_buckets"."resetAt" <= CURRENT_TIMESTAMP THEN 1
+          ELSE "rate_limit_buckets"."count" + 1
+        END,
+        "resetAt" = CASE
+          WHEN "rate_limit_buckets"."resetAt" <= CURRENT_TIMESTAMP
+            THEN CURRENT_TIMESTAMP + (${windowMs} * INTERVAL '1 millisecond')
+          ELSE "rate_limit_buckets"."resetAt"
+        END
+      RETURNING "count", "resetAt"
+    `;
+
+    const bucket = rows[0];
+    if (!bucket) return fallbackRetryAfter;
+    if (bucket.count > limit) {
+      return Math.max(1, Math.ceil((bucket.resetAt.getTime() - Date.now()) / 1000));
+    }
+    return null;
+  } catch {
+    // Fail closed : si PostgreSQL ne répond pas, les opérations protégées
+    // restent temporairement indisponibles plutôt que de perdre les quotas.
+    return fallbackRetryAfter;
+  }
 }
 
 export function tooManyRequests(retryAfterSeconds: number): Response {

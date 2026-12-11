@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import https from "node:https";
+import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import {
   EXT_BRIDGE_PATH,
@@ -64,13 +65,13 @@ function collectTargetHosts(html: string, embedHost: string): Set<string> {
  * bootstrap, afin que les requêtes runtime vers ces hôtes (ex. HLS) soient
  * rejouées via le bridge avec le bon référent au lieu de partir en direct.
  */
-function applyRuntimeHosts(html: string, embedHost: string): string {
+function applyRuntimeHosts(html: string, embedHost: string, nonce: string): string {
   for (const host of collectTargetHosts(html, embedHost)) {
     if (host !== embedHost) rememberRuntimeHost(host);
   }
   const table = JSON.stringify(runtimeHostList());
   const inject = (m: string) =>
-    `${m}<script>window.__EMBED_RUNTIME_HOSTS__=${table};</script>`;
+    `${m}<script nonce="${nonce}">window.__EMBED_RUNTIME_HOSTS__=${table};</script>`;
   return /<head[^>]*>/i.test(html)
     ? html.replace(/<head[^>]*>/i, inject)
     : inject("") + html;
@@ -181,7 +182,7 @@ function injectJwplayerBase(html: string, sourceHtml: string, embedHost: string)
 }
 
 export async function GET(request: NextRequest) {
-  const retryAfter = rateLimit(request, "embed-document", 30, 60_000);
+  const retryAfter = await rateLimit(request, "embed-document", 30, 60_000);
   if (retryAfter) return tooManyRequests(retryAfter);
 
   const raw = request.nextUrl.searchParams.get("u");
@@ -200,14 +201,12 @@ export async function GET(request: NextRequest) {
     (target.port !== "" && target.port !== "443") ||
     target.username !== "" || target.password !== "" ||
     isPrivateHostname(target.hostname) ||
-    !isEmbedDocumentAllowed(target.href, request.nextUrl.searchParams.get("s"))
+    !isEmbedDocumentAllowed(target.href)
   ) {
     return new Response("Domaine non autorisé", { status: 403 });
   }
 
-  const signature = request.nextUrl.searchParams.get("s");
-  const signedUnknownHost = !isExternalEmbedHost(target.href) && isEmbedDocumentAllowed(target.href, signature);
-  const fetched = await fetchExternalDocumentSafe(target, UA, signedUnknownHost);
+  const fetched = await fetchExternalDocumentSafe(target, UA);
   if (!fetched) {
     return unavailablePage(
       "L'hébergeur ne répond pas. Choisissez une autre source dans le menu.",
@@ -216,6 +215,7 @@ export async function GET(request: NextRequest) {
 
   const embedHost = fetched.host;
   const documentPath = fetched.path;
+  const nonce = randomBytes(18).toString("base64");
   // Hôte final du document (après redirections éventuelles) : le proxy
   // runtime doit pouvoir relayer ses ressources même s'il n'est pas dans
   // l'allowlist statique (nouvel hébergeur signé).
@@ -231,19 +231,21 @@ export async function GET(request: NextRequest) {
   const cleanedHtml = fixDecoderHostname(stripAdsAndOverlays(fetched.html), embedHost);
   const html = injectFilecode(
     injectJwplayerBase(
-      applyRuntimeHosts(rewriteHtml(cleanedHtml, bridge, embedHost, proxyOrigin), embedHost),
+      applyRuntimeHosts(rewriteHtml(cleanedHtml, bridge, embedHost, proxyOrigin), embedHost, nonce),
       fetched.html,
       embedHost,
     ),
     documentPath,
     embedHost,
   );
-  const bootstrap = buildBootstrap(embedHost, documentPath, proxyOrigin);
+  const bootstrap = buildBootstrap(embedHost, documentPath, proxyOrigin)
+    .replace(/<script\b/gi, `<script nonce="${nonce}"`);
+  const hideCss = AD_HIDE_CSS.replace("<style>", `<style nonce="${nonce}">`);
   const baseTag = `<base href="https://${embedHost}${documentPath}">`;
   // Injecte le CSS anti-overlay dans le <head> pour masquer les pubs
   const body = /<head[^>]*>/i.test(html)
-    ? html.replace(/<head[^>]*>/i, (m) => `${m}${AD_HIDE_CSS}${baseTag}${bootstrap}`)
-    : `${AD_HIDE_CSS}${baseTag}${bootstrap}${html}`;
+    ? html.replace(/<head[^>]*>/i, (m) => `${m}${hideCss}${baseTag}${bootstrap}`)
+    : `${hideCss}${baseTag}${bootstrap}${html}`;
 
 return new Response(body, {
     headers: {
@@ -251,7 +253,8 @@ return new Response(body, {
       "Cache-Control": "no-store",
       "X-Embed-Host": embedHost,
       "Referrer-Policy": "no-referrer",
-      "Content-Security-Policy": buildExternalEmbedCsp(embedHost),
+      "Content-Security-Policy": `object-src 'none'; base-uri https://${embedHost}; frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-popups allow-presentation allow-downloads`,
+      "Content-Security-Policy-Report-Only": buildExternalEmbedCsp(embedHost, nonce),
     },
   });
 }
@@ -260,13 +263,13 @@ return new Response(body, {
 async function fetchExternalDocumentSafe(
   initialUrl: URL,
   ua: string,
-  signedUnknownHost: boolean,
 ): Promise<{
   html: string;
   host: string;
   path: string;
 } | null> {
   let current = initialUrl;
+  const deadline = Date.now() + 20_000;
   for (let redirects = 0; redirects <= 3; redirects++) {
     // Valider strictement à chaque hop
     if (
@@ -274,33 +277,17 @@ async function fetchExternalDocumentSafe(
       (current.port !== "" && current.port !== "443") ||
       current.username !== "" ||
       current.password !== "" ||
-      isPrivateHostname(current.hostname)
+      isPrivateHostname(current.hostname) ||
+      !isExternalEmbedHost(current.href)
     ) {
       return null;
     }
-    const allowedByAllowlist = isEmbedDocumentAllowed(current.href);
-    const allowedByKnownHost = isExternalEmbedHost(current.href);
-    // Si l'URL initiale est signée pour un hôte inconnu, n'autoriser que si l'hôte actuel
-    // est soit connu, soit explicitement autorisé par signature ET reste dans un contexte sûr
-    if (!allowedByAllowlist && !allowedByKnownHost) {
-      if (!signedUnknownHost) {
-        return null;
-      }
-      // Ne pas autoriser redirections vers hôtes inconnus même si signés
-      return null;
-    }
-    // Si la politique autorise via signature mais l'hôte n'est pas connu et pas dans allowlist,
-    // refuser pour éviter les redirections non contrôlées
-    if (signedUnknownHost && !allowedByKnownHost && !isExternalEmbedHost(current.href)) {
-      // Vérifier si c'est bien autorisé par signature
-      if (!isEmbedDocumentAllowed(current.href)) {
-        return null;
-      }
-    }
-    // A signed source may redirect to its CDN; every hop still undergoes DNS
-    // classification and the socket is pinned to a validated public address.
+    // Chaque redirection doit rester dans la liste blanche et être résolue vers
+    // une adresse publique épinglée à la socket TLS.
     const addresses = await resolvePublicAddresses(current.hostname);
     if (!addresses.length) return null;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return null;
     const pinnedAddress = addresses.find((a) => isIP(a) === 4) ?? addresses[0];
 
     const result = await new Promise<{ status: number; location?: string; html: string } | null>((resolve) => {
@@ -323,7 +310,8 @@ async function fetchExternalDocumentSafe(
           }
         }) as never,
         servername: current.hostname,
-        timeout: 12_000,
+        timeout: Math.min(12_000, remaining),
+        signal: AbortSignal.timeout(remaining),
       }, (res) => {
         const status = res.statusCode ?? 0;
         const location = res.headers.location;

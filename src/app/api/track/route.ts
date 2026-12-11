@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, skipped: true });
     }
 
-    const retryAfter = rateLimit(request, "page-track", 60, 60_000);
+    const retryAfter = await rateLimit(request, "page-track", 60, 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
     const body = await readRequestBodyLimited(request, 2 * 1024);
     if (!body) return NextResponse.json({ error: "Requête trop volumineuse." }, { status: 413 });

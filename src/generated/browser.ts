@@ -33,6 +33,16 @@ export type User = Prisma.UserModel
  */
 export type PasswordHistory = Prisma.PasswordHistoryModel
 /**
+ * Model TemporaryCode
+ * 
+ */
+export type TemporaryCode = Prisma.TemporaryCodeModel
+/**
+ * Model RateLimitBucket
+ * 
+ */
+export type RateLimitBucket = Prisma.RateLimitBucketModel
+/**
  * Model ProfileImage
  * 
  */

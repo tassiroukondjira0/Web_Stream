@@ -2,14 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
-import { cleanupExpiredCodes } from "@/lib/cleanup-codes";
-import { isPasswordResetCodeValid } from "@/lib/password-reset-code";
+import { checkOtp } from "@/lib/otp";
 
 export async function POST(request: Request) {
   try {
-    await cleanupExpiredCodes();
 
-    const retryAfter = rateLimit(request, "auth-reset-code-verify", 10, 5 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-reset-code-verify", 10, 5 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 512);
@@ -32,18 +30,20 @@ export async function POST(request: Request) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const emailRetryAfter = await rateLimit(request, `auth-reset-email:${normalizedEmail}`, 5, 15 * 60_000);
+    if (emailRetryAfter) return tooManyRequests(emailRetryAfter);
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
-      select: { resetCode: true, resetCodeExpiry: true },
+      select: { id: true },
     });
 
-    if (!user || !isPasswordResetCodeValid(user.resetCode, user.resetCodeExpiry, code)) {
+    if (!user || (await checkOtp(user.id, "PASSWORD_RESET", code)) !== "valid") {
       return NextResponse.json({ error: "Code invalide ou expiré. Vérifiez le code reçu." }, { status: 400 });
     }
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Erreur de vérification du code de réinitialisation :", error);
+    console.error("Erreur de vérification du code de réinitialisation :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }

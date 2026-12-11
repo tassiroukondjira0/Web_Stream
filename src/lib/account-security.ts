@@ -12,7 +12,5 @@ export function serializeAccountSecurity(user: {
 export function buildEmailVerificationUpdateData(verifiedAt: Date) {
   return {
     emailVerified: verifiedAt,
-    verificationCode: null,
-    verificationCodeExpiry: null,
   };
 }

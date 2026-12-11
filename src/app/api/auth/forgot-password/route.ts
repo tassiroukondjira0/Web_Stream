@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { sendPasswordResetEmail, generateVerificationCode } from "@/lib/emailjs";
-import { cleanupExpiredCodes } from "@/lib/cleanup-codes";
+import { storeOtp } from "@/lib/otp";
 
 /**
  * POST /api/auth/forgot-password
@@ -12,10 +12,8 @@ import { cleanupExpiredCodes } from "@/lib/cleanup-codes";
  */
 export async function POST(request: Request) {
   try {
-    // Nettoie les codes expirés avant de traiter la requête
-    await cleanupExpiredCodes();
 
-    const retryAfter = rateLimit(request, "auth-forgot-password", 3, 15 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-forgot-password", 3, 15 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 512);
@@ -42,6 +40,8 @@ export async function POST(request: Request) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       return NextResponse.json({ error: "Adresse email invalide." }, { status: 400 });
     }
+    const emailRetryAfter = await rateLimit(request, `auth-forgot-email:${normalizedEmail}`, 5, 15 * 60_000);
+    if (emailRetryAfter) return tooManyRequests(emailRetryAfter);
 
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
@@ -58,21 +58,13 @@ export async function POST(request: Request) {
     // Générer un code de réinitialisation
     const resetCode = generateVerificationCode();
     const codeExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        resetCode: resetCode,
-        resetCodeExpiry: codeExpiry,
-      },
-    });
+    await storeOtp(user.id, "PASSWORD_RESET", resetCode, codeExpiry);
 
     // Envoyer l'email de réinitialisation
     try {
       await sendPasswordResetEmail(normalizedEmail, resetCode);
-      console.log('Email de réinitialisation envoyé à', normalizedEmail);
     } catch (emailErr) {
-      console.error('Erreur envoi email réinitialisation:', emailErr);
+      console.error("Échec de l'envoi du code de réinitialisation.", emailErr instanceof Error ? emailErr.name : "UnknownError");
     }
 
     return NextResponse.json({
@@ -80,7 +72,7 @@ export async function POST(request: Request) {
       message: "Si l'adresse email existe, un code de réinitialisation a été envoyé.",
     });
   } catch (error) {
-    console.error("Erreur forgot-password :", error);
+    console.error("Erreur forgot-password :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }

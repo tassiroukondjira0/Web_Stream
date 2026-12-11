@@ -51,6 +51,7 @@ interface PartnerSeriesPageProps {
 export const instant = false;
 
 export async function generateMetadata({ params }: PartnerSeriesPageProps): Promise<Metadata> {
+  await connection();
   const { id } = await params;
   const asset = await prisma.providerAsset
     .findFirst({

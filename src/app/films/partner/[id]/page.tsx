@@ -35,6 +35,7 @@ interface PartnerMoviePageProps {
 export const instant = false;
 
 export async function generateMetadata({ params }: PartnerMoviePageProps): Promise<Metadata> {
+  await connection();
   const { id } = await params;
   const asset = await prisma.providerAsset
     .findFirst({

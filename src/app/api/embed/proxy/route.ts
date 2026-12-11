@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { isAllowedVidzyUrl, requestVidzy } from "@/lib/vidzy-security";
 
 /**
  * Proxy des appels runtime d'un document d'embed Vidzy servi via `/api/embed`.
@@ -15,11 +16,8 @@ import { NextRequest } from "next/server";
  * credentials — voir le bootstrap.
  */
 
-const ALLOWED_HOST = /(^|\.)vidzy\./i;
-const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_REQUEST_BYTES = 1_000_000;
 const MAX_RESPONSE_BYTES = 4_000_000;
-const MAX_REDIRECTS = 3;
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
@@ -66,7 +64,7 @@ async function handle(request: NextRequest): Promise<Response> {
   } catch {
     return new Response("URL invalide", { status: 400, headers: ACAO });
   }
-  if (target.protocol !== "https:" || target.username || target.password || !ALLOWED_HOST.test(target.hostname)) {
+  if (!isAllowedVidzyUrl(target)) {
     return new Response("Domaine non autorisé", { status: 403, headers: ACAO });
   }
 
@@ -93,35 +91,17 @@ async function handle(request: NextRequest): Promise<Response> {
     const contentType = request.headers.get("content-type");
     if (contentType) headers["Content-Type"] = contentType;
 
-    let current = target;
-    let res: Response | undefined;
-    for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
-      if (current.protocol !== "https:" || !ALLOWED_HOST.test(current.hostname)) {
-        return new Response("Redirection non autorisée", { status: 403, headers: ACAO });
-      }
-      res = await fetch(current.href, {
-        method: request.method,
-        headers,
-        body,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        cache: "no-store",
-        redirect: "manual",
-      });
-      if (res.status < 300 || res.status >= 400) break;
-      const location = res.headers.get("location");
-      if (!location || redirect === MAX_REDIRECTS) return new Response("Redirection refusée", { status: 502, headers: ACAO });
-      current = new URL(location, current);
-    }
-    if (!res) return new Response("Origine indisponible", { status: 502, headers: ACAO });
+    const res = await requestVidzy(target, {
+      method: request.method,
+      headers,
+      body: body ? Buffer.from(body) : undefined,
+      timeoutMs: 10_000,
+      maxBytes: MAX_RESPONSE_BYTES,
+    });
+    if (!res) return new Response("Origine indisponible ou redirection refusée", { status: 502, headers: ACAO });
 
-    const declaredLength = Number(res.headers.get("content-length") || 0);
-    if (declaredLength > MAX_RESPONSE_BYTES) return new Response("Réponse trop volumineuse", { status: 502, headers: ACAO });
-
-    const buf = await readLimited(res.body, MAX_RESPONSE_BYTES);
-    if (buf === null) return new Response("Réponse trop volumineuse", { status: 502, headers: ACAO });
-    const outType =
-      res.headers.get("content-type") ?? "application/octet-stream";
-    return new Response(buf, {
+    const outType = res.headers["content-type"] ?? "application/octet-stream";
+    return new Response(new Uint8Array(res.body), {
       status: res.status,
       headers: {
         "Content-Type": outType,

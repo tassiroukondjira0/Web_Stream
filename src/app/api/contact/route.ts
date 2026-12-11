@@ -7,7 +7,7 @@ import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { isHoneypotTriggered } from "@/lib/anti-spam";
 
 export async function POST(request: Request) {
-  const retryAfter = rateLimit(request, "contact", 5, 15 * 60_000);
+  const retryAfter = await rateLimit(request, "contact", 5, 15 * 60_000);
   if (retryAfter) return tooManyRequests(retryAfter);
 
   const body = await readRequestBodyLimited(request, 16_000);

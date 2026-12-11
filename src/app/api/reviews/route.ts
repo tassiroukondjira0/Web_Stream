@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Vous devez être connecté." }, { status: 401 });
   }
 
-  const retryAfter = rateLimit(request, "review-post", 20, 60 * 60_000);
+  const retryAfter = await rateLimit(request, "review-post", 20, 60 * 60_000);
   if (retryAfter) return tooManyRequests(retryAfter);
 
   if (process.env.DATABASE_READY !== "true") {

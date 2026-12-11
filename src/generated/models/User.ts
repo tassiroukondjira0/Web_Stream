@@ -20,8 +20,18 @@ export type UserModel = runtime.Types.Result.DefaultSelection<Prisma.$UserPayloa
 
 export type AggregateUser = {
   _count: UserCountAggregateOutputType | null
+  _avg: UserAvgAggregateOutputType | null
+  _sum: UserSumAggregateOutputType | null
   _min: UserMinAggregateOutputType | null
   _max: UserMaxAggregateOutputType | null
+}
+
+export type UserAvgAggregateOutputType = {
+  sessionVersion: number | null
+}
+
+export type UserSumAggregateOutputType = {
+  sessionVersion: number | null
 }
 
 export type UserMinAggregateOutputType = {
@@ -35,11 +45,8 @@ export type UserMinAggregateOutputType = {
   phoneNumber: string | null
   role: $Enums.Role | null
   pushToken: string | null
-  verificationCode: string | null
-  verificationCodeExpiry: Date | null
   twoFactorEnabled: boolean | null
-  resetCode: string | null
-  resetCodeExpiry: Date | null
+  sessionVersion: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -55,11 +62,8 @@ export type UserMaxAggregateOutputType = {
   phoneNumber: string | null
   role: $Enums.Role | null
   pushToken: string | null
-  verificationCode: string | null
-  verificationCodeExpiry: Date | null
   twoFactorEnabled: boolean | null
-  resetCode: string | null
-  resetCodeExpiry: Date | null
+  sessionVersion: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -75,16 +79,21 @@ export type UserCountAggregateOutputType = {
   phoneNumber: number
   role: number
   pushToken: number
-  verificationCode: number
-  verificationCodeExpiry: number
   twoFactorEnabled: number
-  resetCode: number
-  resetCodeExpiry: number
+  sessionVersion: number
   createdAt: number
   updatedAt: number
   _all: number
 }
 
+
+export type UserAvgAggregateInputType = {
+  sessionVersion?: true
+}
+
+export type UserSumAggregateInputType = {
+  sessionVersion?: true
+}
 
 export type UserMinAggregateInputType = {
   id?: true
@@ -97,11 +106,8 @@ export type UserMinAggregateInputType = {
   phoneNumber?: true
   role?: true
   pushToken?: true
-  verificationCode?: true
-  verificationCodeExpiry?: true
   twoFactorEnabled?: true
-  resetCode?: true
-  resetCodeExpiry?: true
+  sessionVersion?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -117,11 +123,8 @@ export type UserMaxAggregateInputType = {
   phoneNumber?: true
   role?: true
   pushToken?: true
-  verificationCode?: true
-  verificationCodeExpiry?: true
   twoFactorEnabled?: true
-  resetCode?: true
-  resetCodeExpiry?: true
+  sessionVersion?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -137,11 +140,8 @@ export type UserCountAggregateInputType = {
   phoneNumber?: true
   role?: true
   pushToken?: true
-  verificationCode?: true
-  verificationCodeExpiry?: true
   twoFactorEnabled?: true
-  resetCode?: true
-  resetCodeExpiry?: true
+  sessionVersion?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -185,6 +185,18 @@ export type UserAggregateArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: UserAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: UserSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: UserMinAggregateInputType
@@ -215,6 +227,8 @@ export type UserGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
   take?: number
   skip?: number
   _count?: UserCountAggregateInputType | true
+  _avg?: UserAvgAggregateInputType
+  _sum?: UserSumAggregateInputType
   _min?: UserMinAggregateInputType
   _max?: UserMaxAggregateInputType
 }
@@ -230,14 +244,13 @@ export type UserGroupByOutputType = {
   phoneNumber: string | null
   role: $Enums.Role
   pushToken: string | null
-  verificationCode: string | null
-  verificationCodeExpiry: Date | null
   twoFactorEnabled: boolean
-  resetCode: string | null
-  resetCodeExpiry: Date | null
+  sessionVersion: number
   createdAt: Date
   updatedAt: Date
   _count: UserCountAggregateOutputType | null
+  _avg: UserAvgAggregateOutputType | null
+  _sum: UserSumAggregateOutputType | null
   _min: UserMinAggregateOutputType | null
   _max: UserMaxAggregateOutputType | null
 }
@@ -271,11 +284,8 @@ export type UserWhereInput = {
   phoneNumber?: Prisma.StringNullableFilter<"User"> | string | null
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
   pushToken?: Prisma.StringNullableFilter<"User"> | string | null
-  verificationCode?: Prisma.StringNullableFilter<"User"> | string | null
-  verificationCodeExpiry?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   twoFactorEnabled?: Prisma.BoolFilter<"User"> | boolean
-  resetCode?: Prisma.StringNullableFilter<"User"> | string | null
-  resetCodeExpiry?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  sessionVersion?: Prisma.IntFilter<"User"> | number
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   bookmarks?: Prisma.BookmarkListRelationFilter
@@ -286,6 +296,7 @@ export type UserWhereInput = {
   playbackProgress?: Prisma.PlaybackProgressListRelationFilter
   reviews?: Prisma.ReviewListRelationFilter
   subscriptions?: Prisma.SubscriptionListRelationFilter
+  temporaryCodes?: Prisma.TemporaryCodeListRelationFilter
   watchHistory?: Prisma.WatchHistoryListRelationFilter
   wishlist?: Prisma.WishlistItemListRelationFilter
 }
@@ -301,11 +312,8 @@ export type UserOrderByWithRelationInput = {
   phoneNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   role?: Prisma.SortOrder
   pushToken?: Prisma.SortOrderInput | Prisma.SortOrder
-  verificationCode?: Prisma.SortOrderInput | Prisma.SortOrder
-  verificationCodeExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
   twoFactorEnabled?: Prisma.SortOrder
-  resetCode?: Prisma.SortOrderInput | Prisma.SortOrder
-  resetCodeExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
+  sessionVersion?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   bookmarks?: Prisma.BookmarkOrderByRelationAggregateInput
@@ -316,6 +324,7 @@ export type UserOrderByWithRelationInput = {
   playbackProgress?: Prisma.PlaybackProgressOrderByRelationAggregateInput
   reviews?: Prisma.ReviewOrderByRelationAggregateInput
   subscriptions?: Prisma.SubscriptionOrderByRelationAggregateInput
+  temporaryCodes?: Prisma.TemporaryCodeOrderByRelationAggregateInput
   watchHistory?: Prisma.WatchHistoryOrderByRelationAggregateInput
   wishlist?: Prisma.WishlistItemOrderByRelationAggregateInput
 }
@@ -334,11 +343,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   phoneNumber?: Prisma.StringNullableFilter<"User"> | string | null
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
   pushToken?: Prisma.StringNullableFilter<"User"> | string | null
-  verificationCode?: Prisma.StringNullableFilter<"User"> | string | null
-  verificationCodeExpiry?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   twoFactorEnabled?: Prisma.BoolFilter<"User"> | boolean
-  resetCode?: Prisma.StringNullableFilter<"User"> | string | null
-  resetCodeExpiry?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  sessionVersion?: Prisma.IntFilter<"User"> | number
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   bookmarks?: Prisma.BookmarkListRelationFilter
@@ -349,6 +355,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   playbackProgress?: Prisma.PlaybackProgressListRelationFilter
   reviews?: Prisma.ReviewListRelationFilter
   subscriptions?: Prisma.SubscriptionListRelationFilter
+  temporaryCodes?: Prisma.TemporaryCodeListRelationFilter
   watchHistory?: Prisma.WatchHistoryListRelationFilter
   wishlist?: Prisma.WishlistItemListRelationFilter
 }, "id" | "email">
@@ -364,16 +371,15 @@ export type UserOrderByWithAggregationInput = {
   phoneNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   role?: Prisma.SortOrder
   pushToken?: Prisma.SortOrderInput | Prisma.SortOrder
-  verificationCode?: Prisma.SortOrderInput | Prisma.SortOrder
-  verificationCodeExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
   twoFactorEnabled?: Prisma.SortOrder
-  resetCode?: Prisma.SortOrderInput | Prisma.SortOrder
-  resetCodeExpiry?: Prisma.SortOrderInput | Prisma.SortOrder
+  sessionVersion?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
+  _avg?: Prisma.UserAvgOrderByAggregateInput
   _max?: Prisma.UserMaxOrderByAggregateInput
   _min?: Prisma.UserMinOrderByAggregateInput
+  _sum?: Prisma.UserSumOrderByAggregateInput
 }
 
 export type UserScalarWhereWithAggregatesInput = {
@@ -390,11 +396,8 @@ export type UserScalarWhereWithAggregatesInput = {
   phoneNumber?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   role?: Prisma.EnumRoleWithAggregatesFilter<"User"> | $Enums.Role
   pushToken?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
-  verificationCode?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
-  verificationCodeExpiry?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   twoFactorEnabled?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
-  resetCode?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
-  resetCodeExpiry?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+  sessionVersion?: Prisma.IntWithAggregatesFilter<"User"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
 }
@@ -410,11 +413,8 @@ export type UserCreateInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -425,6 +425,7 @@ export type UserCreateInput = {
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
@@ -440,11 +441,8 @@ export type UserUncheckedCreateInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -455,6 +453,7 @@ export type UserUncheckedCreateInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
@@ -470,11 +469,8 @@ export type UserUpdateInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -485,6 +481,7 @@ export type UserUpdateInput = {
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
@@ -500,11 +497,8 @@ export type UserUncheckedUpdateInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
@@ -515,6 +509,7 @@ export type UserUncheckedUpdateInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
 }
@@ -530,11 +525,8 @@ export type UserCreateManyInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -550,11 +542,8 @@ export type UserUpdateManyMutationInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -570,11 +559,8 @@ export type UserUncheckedUpdateManyInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -590,13 +576,14 @@ export type UserCountOrderByAggregateInput = {
   phoneNumber?: Prisma.SortOrder
   role?: Prisma.SortOrder
   pushToken?: Prisma.SortOrder
-  verificationCode?: Prisma.SortOrder
-  verificationCodeExpiry?: Prisma.SortOrder
   twoFactorEnabled?: Prisma.SortOrder
-  resetCode?: Prisma.SortOrder
-  resetCodeExpiry?: Prisma.SortOrder
+  sessionVersion?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type UserAvgOrderByAggregateInput = {
+  sessionVersion?: Prisma.SortOrder
 }
 
 export type UserMaxOrderByAggregateInput = {
@@ -610,11 +597,8 @@ export type UserMaxOrderByAggregateInput = {
   phoneNumber?: Prisma.SortOrder
   role?: Prisma.SortOrder
   pushToken?: Prisma.SortOrder
-  verificationCode?: Prisma.SortOrder
-  verificationCodeExpiry?: Prisma.SortOrder
   twoFactorEnabled?: Prisma.SortOrder
-  resetCode?: Prisma.SortOrder
-  resetCodeExpiry?: Prisma.SortOrder
+  sessionVersion?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -630,13 +614,14 @@ export type UserMinOrderByAggregateInput = {
   phoneNumber?: Prisma.SortOrder
   role?: Prisma.SortOrder
   pushToken?: Prisma.SortOrder
-  verificationCode?: Prisma.SortOrder
-  verificationCodeExpiry?: Prisma.SortOrder
   twoFactorEnabled?: Prisma.SortOrder
-  resetCode?: Prisma.SortOrder
-  resetCodeExpiry?: Prisma.SortOrder
+  sessionVersion?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type UserSumOrderByAggregateInput = {
+  sessionVersion?: Prisma.SortOrder
 }
 
 export type UserScalarRelationFilter = {
@@ -665,6 +650,14 @@ export type BoolFieldUpdateOperationsInput = {
   set?: boolean
 }
 
+export type IntFieldUpdateOperationsInput = {
+  set?: number
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
+}
+
 export type UserCreateNestedOneWithoutPasswordHistoryInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutPasswordHistoryInput, Prisma.UserUncheckedCreateWithoutPasswordHistoryInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutPasswordHistoryInput
@@ -677,6 +670,20 @@ export type UserUpdateOneRequiredWithoutPasswordHistoryNestedInput = {
   upsert?: Prisma.UserUpsertWithoutPasswordHistoryInput
   connect?: Prisma.UserWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutPasswordHistoryInput, Prisma.UserUpdateWithoutPasswordHistoryInput>, Prisma.UserUncheckedUpdateWithoutPasswordHistoryInput>
+}
+
+export type UserCreateNestedOneWithoutTemporaryCodesInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutTemporaryCodesInput, Prisma.UserUncheckedCreateWithoutTemporaryCodesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutTemporaryCodesInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutTemporaryCodesNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutTemporaryCodesInput, Prisma.UserUncheckedCreateWithoutTemporaryCodesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutTemporaryCodesInput
+  upsert?: Prisma.UserUpsertWithoutTemporaryCodesInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutTemporaryCodesInput, Prisma.UserUpdateWithoutTemporaryCodesInput>, Prisma.UserUncheckedUpdateWithoutTemporaryCodesInput>
 }
 
 export type UserCreateNestedOneWithoutProfileImageInput = {
@@ -818,11 +825,8 @@ export type UserCreateWithoutPasswordHistoryInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -832,6 +836,7 @@ export type UserCreateWithoutPasswordHistoryInput = {
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
@@ -847,11 +852,8 @@ export type UserUncheckedCreateWithoutPasswordHistoryInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -861,6 +863,7 @@ export type UserUncheckedCreateWithoutPasswordHistoryInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
@@ -892,11 +895,8 @@ export type UserUpdateWithoutPasswordHistoryInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -906,6 +906,7 @@ export type UserUpdateWithoutPasswordHistoryInput = {
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
@@ -921,16 +922,138 @@ export type UserUncheckedUpdateWithoutPasswordHistoryInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   pageViews?: Prisma.PageViewUncheckedUpdateManyWithoutUserNestedInput
+  profileImage?: Prisma.ProfileImageUncheckedUpdateOneWithoutUserNestedInput
+  playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
+  reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
+  subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
+  watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
+  wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutTemporaryCodesInput = {
+  id?: string
+  name?: string | null
+  email: string
+  emailVerified?: Date | string | null
+  image?: string | null
+  passwordHash?: string | null
+  country?: string | null
+  phoneNumber?: string | null
+  role?: $Enums.Role
+  pushToken?: string | null
+  twoFactorEnabled?: boolean
+  sessionVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  pageViews?: Prisma.PageViewCreateNestedManyWithoutUserInput
+  passwordHistory?: Prisma.PasswordHistoryCreateNestedManyWithoutUserInput
+  profileImage?: Prisma.ProfileImageCreateNestedOneWithoutUserInput
+  playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
+  reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
+  subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
+  wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutTemporaryCodesInput = {
+  id?: string
+  name?: string | null
+  email: string
+  emailVerified?: Date | string | null
+  image?: string | null
+  passwordHash?: string | null
+  country?: string | null
+  phoneNumber?: string | null
+  role?: $Enums.Role
+  pushToken?: string | null
+  twoFactorEnabled?: boolean
+  sessionVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  pageViews?: Prisma.PageViewUncheckedCreateNestedManyWithoutUserInput
+  passwordHistory?: Prisma.PasswordHistoryUncheckedCreateNestedManyWithoutUserInput
+  profileImage?: Prisma.ProfileImageUncheckedCreateNestedOneWithoutUserInput
+  playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
+  reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
+  subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
+  wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutTemporaryCodesInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutTemporaryCodesInput, Prisma.UserUncheckedCreateWithoutTemporaryCodesInput>
+}
+
+export type UserUpsertWithoutTemporaryCodesInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutTemporaryCodesInput, Prisma.UserUncheckedUpdateWithoutTemporaryCodesInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutTemporaryCodesInput, Prisma.UserUncheckedCreateWithoutTemporaryCodesInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutTemporaryCodesInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutTemporaryCodesInput, Prisma.UserUncheckedUpdateWithoutTemporaryCodesInput>
+}
+
+export type UserUpdateWithoutTemporaryCodesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  pageViews?: Prisma.PageViewUpdateManyWithoutUserNestedInput
+  passwordHistory?: Prisma.PasswordHistoryUpdateManyWithoutUserNestedInput
+  profileImage?: Prisma.ProfileImageUpdateOneWithoutUserNestedInput
+  playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
+  reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
+  subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
+  wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutTemporaryCodesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  pageViews?: Prisma.PageViewUncheckedUpdateManyWithoutUserNestedInput
+  passwordHistory?: Prisma.PasswordHistoryUncheckedUpdateManyWithoutUserNestedInput
   profileImage?: Prisma.ProfileImageUncheckedUpdateOneWithoutUserNestedInput
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
@@ -950,11 +1073,8 @@ export type UserCreateWithoutProfileImageInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -964,6 +1084,7 @@ export type UserCreateWithoutProfileImageInput = {
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
@@ -979,11 +1100,8 @@ export type UserUncheckedCreateWithoutProfileImageInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -993,6 +1111,7 @@ export type UserUncheckedCreateWithoutProfileImageInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
@@ -1024,11 +1143,8 @@ export type UserUpdateWithoutProfileImageInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -1038,6 +1154,7 @@ export type UserUpdateWithoutProfileImageInput = {
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
@@ -1053,11 +1170,8 @@ export type UserUncheckedUpdateWithoutProfileImageInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
@@ -1067,6 +1181,7 @@ export type UserUncheckedUpdateWithoutProfileImageInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
 }
@@ -1082,11 +1197,8 @@ export type UserCreateWithoutNotificationsInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -1096,6 +1208,7 @@ export type UserCreateWithoutNotificationsInput = {
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
@@ -1111,11 +1224,8 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -1125,6 +1235,7 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
@@ -1156,11 +1267,8 @@ export type UserUpdateWithoutNotificationsInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -1170,6 +1278,7 @@ export type UserUpdateWithoutNotificationsInput = {
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
@@ -1185,11 +1294,8 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
@@ -1199,6 +1305,7 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
 }
@@ -1214,11 +1321,8 @@ export type UserCreateWithoutSubscriptionsInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -1228,6 +1332,7 @@ export type UserCreateWithoutSubscriptionsInput = {
   profileImage?: Prisma.ProfileImageCreateNestedOneWithoutUserInput
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
@@ -1243,11 +1348,8 @@ export type UserUncheckedCreateWithoutSubscriptionsInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -1257,6 +1359,7 @@ export type UserUncheckedCreateWithoutSubscriptionsInput = {
   profileImage?: Prisma.ProfileImageUncheckedCreateNestedOneWithoutUserInput
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
@@ -1288,11 +1391,8 @@ export type UserUpdateWithoutSubscriptionsInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -1302,6 +1402,7 @@ export type UserUpdateWithoutSubscriptionsInput = {
   profileImage?: Prisma.ProfileImageUpdateOneWithoutUserNestedInput
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
@@ -1317,11 +1418,8 @@ export type UserUncheckedUpdateWithoutSubscriptionsInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
@@ -1331,6 +1429,7 @@ export type UserUncheckedUpdateWithoutSubscriptionsInput = {
   profileImage?: Prisma.ProfileImageUncheckedUpdateOneWithoutUserNestedInput
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
 }
@@ -1346,11 +1445,8 @@ export type UserCreateWithoutWatchHistoryInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -1361,6 +1457,7 @@ export type UserCreateWithoutWatchHistoryInput = {
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
 
@@ -1375,11 +1472,8 @@ export type UserUncheckedCreateWithoutWatchHistoryInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -1390,6 +1484,7 @@ export type UserUncheckedCreateWithoutWatchHistoryInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -1420,11 +1515,8 @@ export type UserUpdateWithoutWatchHistoryInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -1435,6 +1527,7 @@ export type UserUpdateWithoutWatchHistoryInput = {
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
 
@@ -1449,11 +1542,8 @@ export type UserUncheckedUpdateWithoutWatchHistoryInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
@@ -1464,6 +1554,7 @@ export type UserUncheckedUpdateWithoutWatchHistoryInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -1478,11 +1569,8 @@ export type UserCreateWithoutPlaybackProgressInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -1492,6 +1580,7 @@ export type UserCreateWithoutPlaybackProgressInput = {
   profileImage?: Prisma.ProfileImageCreateNestedOneWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
@@ -1507,11 +1596,8 @@ export type UserUncheckedCreateWithoutPlaybackProgressInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -1521,6 +1607,7 @@ export type UserUncheckedCreateWithoutPlaybackProgressInput = {
   profileImage?: Prisma.ProfileImageUncheckedCreateNestedOneWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
@@ -1552,11 +1639,8 @@ export type UserUpdateWithoutPlaybackProgressInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -1566,6 +1650,7 @@ export type UserUpdateWithoutPlaybackProgressInput = {
   profileImage?: Prisma.ProfileImageUpdateOneWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
@@ -1581,11 +1666,8 @@ export type UserUncheckedUpdateWithoutPlaybackProgressInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
@@ -1595,6 +1677,7 @@ export type UserUncheckedUpdateWithoutPlaybackProgressInput = {
   profileImage?: Prisma.ProfileImageUncheckedUpdateOneWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
 }
@@ -1610,11 +1693,8 @@ export type UserCreateWithoutBookmarksInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
@@ -1624,6 +1704,7 @@ export type UserCreateWithoutBookmarksInput = {
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
@@ -1639,11 +1720,8 @@ export type UserUncheckedCreateWithoutBookmarksInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
@@ -1653,6 +1731,7 @@ export type UserUncheckedCreateWithoutBookmarksInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
@@ -1684,11 +1763,8 @@ export type UserUpdateWithoutBookmarksInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
@@ -1698,6 +1774,7 @@ export type UserUpdateWithoutBookmarksInput = {
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
@@ -1713,11 +1790,8 @@ export type UserUncheckedUpdateWithoutBookmarksInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
@@ -1727,6 +1801,7 @@ export type UserUncheckedUpdateWithoutBookmarksInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
 }
@@ -1742,11 +1817,8 @@ export type UserCreateWithoutWishlistInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -1757,6 +1829,7 @@ export type UserCreateWithoutWishlistInput = {
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
 }
 
@@ -1771,11 +1844,8 @@ export type UserUncheckedCreateWithoutWishlistInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -1786,6 +1856,7 @@ export type UserUncheckedCreateWithoutWishlistInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -1816,11 +1887,8 @@ export type UserUpdateWithoutWishlistInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -1831,6 +1899,7 @@ export type UserUpdateWithoutWishlistInput = {
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
 }
 
@@ -1845,11 +1914,8 @@ export type UserUncheckedUpdateWithoutWishlistInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
@@ -1860,6 +1926,7 @@ export type UserUncheckedUpdateWithoutWishlistInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -1874,11 +1941,8 @@ export type UserCreateWithoutPageViewsInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -1888,6 +1952,7 @@ export type UserCreateWithoutPageViewsInput = {
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
@@ -1903,11 +1968,8 @@ export type UserUncheckedCreateWithoutPageViewsInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -1917,6 +1979,7 @@ export type UserUncheckedCreateWithoutPageViewsInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
@@ -1948,11 +2011,8 @@ export type UserUpdateWithoutPageViewsInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -1962,6 +2022,7 @@ export type UserUpdateWithoutPageViewsInput = {
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
@@ -1977,11 +2038,8 @@ export type UserUncheckedUpdateWithoutPageViewsInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
@@ -1991,6 +2049,7 @@ export type UserUncheckedUpdateWithoutPageViewsInput = {
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
 }
@@ -2006,11 +2065,8 @@ export type UserCreateWithoutReviewsInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkCreateNestedManyWithoutUserInput
@@ -2020,6 +2076,7 @@ export type UserCreateWithoutReviewsInput = {
   profileImage?: Prisma.ProfileImageCreateNestedOneWithoutUserInput
   playbackProgress?: Prisma.PlaybackProgressCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemCreateNestedManyWithoutUserInput
 }
@@ -2035,11 +2092,8 @@ export type UserUncheckedCreateWithoutReviewsInput = {
   phoneNumber?: string | null
   role?: $Enums.Role
   pushToken?: string | null
-  verificationCode?: string | null
-  verificationCodeExpiry?: Date | string | null
   twoFactorEnabled?: boolean
-  resetCode?: string | null
-  resetCodeExpiry?: Date | string | null
+  sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   bookmarks?: Prisma.BookmarkUncheckedCreateNestedManyWithoutUserInput
@@ -2049,6 +2103,7 @@ export type UserUncheckedCreateWithoutReviewsInput = {
   profileImage?: Prisma.ProfileImageUncheckedCreateNestedOneWithoutUserInput
   playbackProgress?: Prisma.PlaybackProgressUncheckedCreateNestedManyWithoutUserInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutUserInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedCreateNestedManyWithoutUserInput
   watchHistory?: Prisma.WatchHistoryUncheckedCreateNestedManyWithoutUserInput
   wishlist?: Prisma.WishlistItemUncheckedCreateNestedManyWithoutUserInput
 }
@@ -2080,11 +2135,8 @@ export type UserUpdateWithoutReviewsInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUpdateManyWithoutUserNestedInput
@@ -2094,6 +2146,7 @@ export type UserUpdateWithoutReviewsInput = {
   profileImage?: Prisma.ProfileImageUpdateOneWithoutUserNestedInput
   playbackProgress?: Prisma.PlaybackProgressUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUpdateManyWithoutUserNestedInput
 }
@@ -2109,11 +2162,8 @@ export type UserUncheckedUpdateWithoutReviewsInput = {
   phoneNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   pushToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  verificationCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   twoFactorEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  resetCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  resetCodeExpiry?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookmarks?: Prisma.BookmarkUncheckedUpdateManyWithoutUserNestedInput
@@ -2123,6 +2173,7 @@ export type UserUncheckedUpdateWithoutReviewsInput = {
   profileImage?: Prisma.ProfileImageUncheckedUpdateOneWithoutUserNestedInput
   playbackProgress?: Prisma.PlaybackProgressUncheckedUpdateManyWithoutUserNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutUserNestedInput
+  temporaryCodes?: Prisma.TemporaryCodeUncheckedUpdateManyWithoutUserNestedInput
   watchHistory?: Prisma.WatchHistoryUncheckedUpdateManyWithoutUserNestedInput
   wishlist?: Prisma.WishlistItemUncheckedUpdateManyWithoutUserNestedInput
 }
@@ -2140,6 +2191,7 @@ export type UserCountOutputType = {
   playbackProgress: number
   reviews: number
   subscriptions: number
+  temporaryCodes: number
   watchHistory: number
   wishlist: number
 }
@@ -2152,6 +2204,7 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   playbackProgress?: boolean | UserCountOutputTypeCountPlaybackProgressArgs
   reviews?: boolean | UserCountOutputTypeCountReviewsArgs
   subscriptions?: boolean | UserCountOutputTypeCountSubscriptionsArgs
+  temporaryCodes?: boolean | UserCountOutputTypeCountTemporaryCodesArgs
   watchHistory?: boolean | UserCountOutputTypeCountWatchHistoryArgs
   wishlist?: boolean | UserCountOutputTypeCountWishlistArgs
 }
@@ -2218,6 +2271,13 @@ export type UserCountOutputTypeCountSubscriptionsArgs<ExtArgs extends runtime.Ty
 /**
  * UserCountOutputType without action
  */
+export type UserCountOutputTypeCountTemporaryCodesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.TemporaryCodeWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
 export type UserCountOutputTypeCountWatchHistoryArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.WatchHistoryWhereInput
 }
@@ -2241,11 +2301,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   phoneNumber?: boolean
   role?: boolean
   pushToken?: boolean
-  verificationCode?: boolean
-  verificationCodeExpiry?: boolean
   twoFactorEnabled?: boolean
-  resetCode?: boolean
-  resetCodeExpiry?: boolean
+  sessionVersion?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   bookmarks?: boolean | Prisma.User$bookmarksArgs<ExtArgs>
@@ -2256,6 +2313,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   playbackProgress?: boolean | Prisma.User$playbackProgressArgs<ExtArgs>
   reviews?: boolean | Prisma.User$reviewsArgs<ExtArgs>
   subscriptions?: boolean | Prisma.User$subscriptionsArgs<ExtArgs>
+  temporaryCodes?: boolean | Prisma.User$temporaryCodesArgs<ExtArgs>
   watchHistory?: boolean | Prisma.User$watchHistoryArgs<ExtArgs>
   wishlist?: boolean | Prisma.User$wishlistArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
@@ -2272,11 +2330,8 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   phoneNumber?: boolean
   role?: boolean
   pushToken?: boolean
-  verificationCode?: boolean
-  verificationCodeExpiry?: boolean
   twoFactorEnabled?: boolean
-  resetCode?: boolean
-  resetCodeExpiry?: boolean
+  sessionVersion?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["user"]>
@@ -2292,11 +2347,8 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   phoneNumber?: boolean
   role?: boolean
   pushToken?: boolean
-  verificationCode?: boolean
-  verificationCodeExpiry?: boolean
   twoFactorEnabled?: boolean
-  resetCode?: boolean
-  resetCodeExpiry?: boolean
+  sessionVersion?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["user"]>
@@ -2312,16 +2364,13 @@ export type UserSelectScalar = {
   phoneNumber?: boolean
   role?: boolean
   pushToken?: boolean
-  verificationCode?: boolean
-  verificationCodeExpiry?: boolean
   twoFactorEnabled?: boolean
-  resetCode?: boolean
-  resetCodeExpiry?: boolean
+  sessionVersion?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "passwordHash" | "country" | "phoneNumber" | "role" | "pushToken" | "verificationCode" | "verificationCodeExpiry" | "twoFactorEnabled" | "resetCode" | "resetCodeExpiry" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "passwordHash" | "country" | "phoneNumber" | "role" | "pushToken" | "twoFactorEnabled" | "sessionVersion" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bookmarks?: boolean | Prisma.User$bookmarksArgs<ExtArgs>
   notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>
@@ -2331,6 +2380,7 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   playbackProgress?: boolean | Prisma.User$playbackProgressArgs<ExtArgs>
   reviews?: boolean | Prisma.User$reviewsArgs<ExtArgs>
   subscriptions?: boolean | Prisma.User$subscriptionsArgs<ExtArgs>
+  temporaryCodes?: boolean | Prisma.User$temporaryCodesArgs<ExtArgs>
   watchHistory?: boolean | Prisma.User$watchHistoryArgs<ExtArgs>
   wishlist?: boolean | Prisma.User$wishlistArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
@@ -2349,6 +2399,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     playbackProgress: Prisma.$PlaybackProgressPayload<ExtArgs>[]
     reviews: Prisma.$ReviewPayload<ExtArgs>[]
     subscriptions: Prisma.$SubscriptionPayload<ExtArgs>[]
+    temporaryCodes: Prisma.$TemporaryCodePayload<ExtArgs>[]
     watchHistory: Prisma.$WatchHistoryPayload<ExtArgs>[]
     wishlist: Prisma.$WishlistItemPayload<ExtArgs>[]
   }
@@ -2363,11 +2414,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     phoneNumber: string | null
     role: $Enums.Role
     pushToken: string | null
-    verificationCode: string | null
-    verificationCodeExpiry: Date | null
     twoFactorEnabled: boolean
-    resetCode: string | null
-    resetCodeExpiry: Date | null
+    sessionVersion: number
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["user"]>
@@ -2772,6 +2820,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   playbackProgress<T extends Prisma.User$playbackProgressArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$playbackProgressArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlaybackProgressPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   reviews<T extends Prisma.User$reviewsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$reviewsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ReviewPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   subscriptions<T extends Prisma.User$subscriptionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$subscriptionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SubscriptionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  temporaryCodes<T extends Prisma.User$temporaryCodesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$temporaryCodesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TemporaryCodePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   watchHistory<T extends Prisma.User$watchHistoryArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$watchHistoryArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WatchHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   wishlist<T extends Prisma.User$wishlistArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$wishlistArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WishlistItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
@@ -2813,11 +2862,8 @@ export interface UserFieldRefs {
   readonly phoneNumber: Prisma.FieldRef<"User", 'String'>
   readonly role: Prisma.FieldRef<"User", 'Role'>
   readonly pushToken: Prisma.FieldRef<"User", 'String'>
-  readonly verificationCode: Prisma.FieldRef<"User", 'String'>
-  readonly verificationCodeExpiry: Prisma.FieldRef<"User", 'DateTime'>
   readonly twoFactorEnabled: Prisma.FieldRef<"User", 'Boolean'>
-  readonly resetCode: Prisma.FieldRef<"User", 'String'>
-  readonly resetCodeExpiry: Prisma.FieldRef<"User", 'DateTime'>
+  readonly sessionVersion: Prisma.FieldRef<"User", 'Int'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"User", 'DateTime'>
 }
@@ -3397,6 +3443,30 @@ export type User$subscriptionsArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   distinct?: Prisma.SubscriptionScalarFieldEnum | Prisma.SubscriptionScalarFieldEnum[]
+}
+
+/**
+ * User.temporaryCodes
+ */
+export type User$temporaryCodesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the TemporaryCode
+   */
+  select?: Prisma.TemporaryCodeSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the TemporaryCode
+   */
+  omit?: Prisma.TemporaryCodeOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TemporaryCodeInclude<ExtArgs> | null
+  where?: Prisma.TemporaryCodeWhereInput
+  orderBy?: Prisma.TemporaryCodeOrderByWithRelationInput | Prisma.TemporaryCodeOrderByWithRelationInput[]
+  cursor?: Prisma.TemporaryCodeWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.TemporaryCodeScalarFieldEnum | Prisma.TemporaryCodeScalarFieldEnum[]
 }
 
 /**

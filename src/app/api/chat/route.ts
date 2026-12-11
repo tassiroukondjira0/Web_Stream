@@ -4,7 +4,7 @@ import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { readRequestBodyLimited } from "@/lib/request-body";
 
 export async function POST(request: Request) {
-  const retryAfter = rateLimit(request, "chat", 15, 60_000);
+  const retryAfter = await rateLimit(request, "chat", 15, 60_000);
   if (retryAfter) return tooManyRequests(retryAfter);
 
   const body = await readRequestBodyLimited(request, 80_000);

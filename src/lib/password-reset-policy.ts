@@ -1,5 +1,6 @@
 import { hashPassword, verifyPassword } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { checkOtpWithClient, consumeOtpWithClient } from "@/lib/otp";
 
 export const PASSWORD_HISTORY_LIMIT = 5;
 
@@ -34,7 +35,7 @@ export function updatePasswordWithHistory(
 
     const user = await tx.user.findUnique({
       where: { id: userId },
-      select: { passwordHash: true, resetCode: true, resetCodeExpiry: true },
+      select: { passwordHash: true },
     });
     if (!user) return "user-not-found";
 
@@ -44,8 +45,9 @@ export function updatePasswordWithHistory(
         return "current-password-invalid";
       }
     } else {
-      if (user.resetCode !== options.resetCode) return "reset-code-invalid";
-      if (!user.resetCodeExpiry || user.resetCodeExpiry < new Date()) return "reset-code-expired";
+      const validation = await checkOtpWithClient(tx, userId, "PASSWORD_RESET", options.resetCode);
+      if (validation === "expired" || validation === "attempts-exceeded") return "reset-code-expired";
+      if (validation !== "valid") return "reset-code-invalid";
     }
 
     const history = await tx.passwordHistory.findMany({
@@ -61,6 +63,11 @@ export function updatePasswordWithHistory(
     if (await isPasswordReused(newPassword, passwordHashes)) return "password-reused";
 
     const passwordHash = await hashPassword(newPassword);
+    if (options.mode === "reset") {
+      const consumed = await consumeOtpWithClient(tx, userId, "PASSWORD_RESET", options.resetCode);
+      if (consumed === "expired" || consumed === "attempts-exceeded") return "reset-code-expired";
+      if (consumed !== "valid") return "reset-code-invalid";
+    }
     if (user.passwordHash) {
       await tx.passwordHistory.create({
         data: { userId, passwordHash: user.passwordHash },
@@ -71,7 +78,7 @@ export function updatePasswordWithHistory(
       where: { id: userId },
       data: {
         passwordHash,
-        ...(options.mode === "reset" ? { resetCode: null, resetCodeExpiry: null } : {}),
+        sessionVersion: { increment: 1 },
       },
     });
 

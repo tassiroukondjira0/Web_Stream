@@ -1,17 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword, signSessionToken, COOKIE_NAME, sessionCookieOptions } from "@/lib/auth";
+import { hashPassword } from "@/lib/auth";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { sendVerificationEmail, generateVerificationCode } from "@/lib/emailjs";
 import { isHoneypotTriggered } from "@/lib/anti-spam";
-
-// Mémoire tampon pour tests si la base PostgreSQL locale n'est pas encore démarrée
-const memoryUsers = new Map<string, { id: string; email: string; name: string; passwordHash: string; country: string | null; phoneNumber: string | null; role: "USER" | "SUBSCRIBER" | "ADMIN" | "SUPER_ADMIN" }>();
+import { storeOtpWithClient } from "@/lib/otp";
 
 export async function POST(request: Request) {
   try {
-    const retryAfter = rateLimit(request, "auth-register", 5, 60 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-register", 5, 60 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 8 * 1024);
@@ -59,6 +57,8 @@ export async function POST(request: Request) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       return NextResponse.json({ error: "Adresse e-mail invalide." }, { status: 400 });
     }
+    const emailRetryAfter = await rateLimit(request, `auth-register-email:${normalizedEmail}`, 5, 60 * 60_000);
+    if (emailRetryAfter) return tooManyRequests(emailRetryAfter);
     const commonPasswords = new Set([
       "password",
       "password1",
@@ -92,92 +92,66 @@ export async function POST(request: Request) {
 
     const hashedPassword = await hashPassword(password);
 
-    let user: { id: string; email: string; name: string; country: string | null; phoneNumber: string | null; role: "USER" | "SUBSCRIBER" | "ADMIN" | "SUPER_ADMIN"; emailVerified: boolean };
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
 
-    if (process.env.DATABASE_READY === "true") {
-      const existingUser = await prisma.user.findUnique({
-        where: { email: normalizedEmail },
-      });
+    if (existingUser) {
+      return NextResponse.json(
+        { error: "Un compte existe déjà avec cette adresse e-mail." },
+        { status: 409 }
+      );
+    }
 
-      if (existingUser) {
-        return NextResponse.json(
-          { error: "Un compte existe déjà avec cette adresse e-mail." },
-          { status: 409 }
-        );
-      }
-
-      // Générer un code de vérification
-      const verificationCode = generateVerificationCode();
-      const codeExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-      const created = await prisma.user.create({
+    const verificationCode = generateVerificationCode();
+    const created = await prisma.$transaction(async (tx) => {
+      const account = await tx.user.create({
         data: {
           name: typeof name === "string" ? name.trim() || "Utilisateur" : "Utilisateur",
           email: normalizedEmail,
           passwordHash: hashedPassword,
-          country: typeof country === "string" && country.trim() ? country.trim() : null,
-          phoneNumber: typeof phoneNumber === "string" && phoneNumber.trim() ? phoneNumber.trim() : null,
+          country: country.trim(),
+          phoneNumber: phoneNumber.trim(),
           role: "USER",
-          verificationCode,
-          verificationCodeExpiry: codeExpiry,
+        },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          country: true,
+          phoneNumber: true,
+          role: true,
+          emailVerified: true,
         },
       });
+      await storeOtpWithClient(tx, account.id, "EMAIL_VERIFICATION", verificationCode);
+      return account;
+    });
 
-      // Envoyer l'email de vérification (bloquant — on attend la réponse)
-      try {
-        await sendVerificationEmail(normalizedEmail, verificationCode);
-        console.log('Email de vérification envoyé à', normalizedEmail);
-      } catch (emailErr) {
-        console.error('Erreur envoi email vérification:', emailErr);
-        // On continue même si l'email échoue — l'utilisateur peut demander un renvoi
-      }
+    try {
+      await sendVerificationEmail(normalizedEmail, verificationCode);
+    } catch (emailErr) {
+      console.error("Échec de l'envoi du code de vérification.", emailErr instanceof Error ? emailErr.name : "UnknownError");
+    }
 
-      user = {
+    return NextResponse.json({
+      success: true,
+      user: {
         id: created.id,
         email: created.email,
-        name: created.name || "Utilisateur",
+        name: created.name ?? "Utilisateur",
         country: created.country,
         phoneNumber: created.phoneNumber,
         role: created.role,
-        emailVerified: created.emailVerified ? true : false,
-      };
-    } else {
-      if (memoryUsers.has(normalizedEmail)) {
-        return NextResponse.json(
-          { error: "Un compte existe déjà avec cette adresse e-mail." },
-          { status: 409 }
-        );
-      }
-
-      const role = "USER" as const;
-      const id = `usr-${Date.now()}`;
-      const newUser = {
-        id,
-        email: normalizedEmail,
-        name: typeof name === "string" ? name.trim() || "Utilisateur" : "Utilisateur",
-        passwordHash: hashedPassword,
-        country: typeof country === "string" && country.trim() ? country.trim() : null,
-        phoneNumber: typeof phoneNumber === "string" && phoneNumber.trim() ? phoneNumber.trim() : null,
-        role,
-      };
-      memoryUsers.set(normalizedEmail, newUser);
-      user = { id: newUser.id, email: newUser.email, name: newUser.name, country: newUser.country, phoneNumber: newUser.phoneNumber, role: newUser.role, emailVerified: false };
-    }
-
-    const sessionToken = await signSessionToken(user);
-
-    const response = NextResponse.json({
-      success: true,
-      user,
-      token: sessionToken,
-      message: "Compte créé avec succès.",
+        emailVerified: Boolean(created.emailVerified),
+      },
+      token: null,
+      requiresEmailVerification: true,
+      emailVerified: false,
+      message: "Compte créé. Vérifiez votre adresse e-mail pour activer l'accès.",
     });
-
-    response.cookies.set(COOKIE_NAME, sessionToken, sessionCookieOptions());
-
-    return response;
   } catch (error) {
-    console.error("Erreur inscription :", error);
+    console.error("Erreur inscription :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }

@@ -2,41 +2,21 @@ import { prisma } from "@/lib/prisma";
 
 /**
  * Nettoie les codes de vérification et de réinitialisation expirés de la base de données.
- * Appelé automatiquement avant chaque opération d'authentification pour éviter
- * l'accumulation de codes sensibles dans la base.
+ * Appelé uniquement par la tâche planifiée de maintenance.
  */
 export async function cleanupExpiredCodes() {
   const now = new Date();
+  const consumedBefore = new Date(now.getTime() - 30 * 24 * 60 * 60_000);
 
-  // Nettoie les codes de vérification email expirés
-  await prisma.user.updateMany({
-    where: {
-      verificationCodeExpiry: {
-        lt: now,
-      },
-      verificationCode: {
-        not: null,
-      },
-    },
-    data: {
-      verificationCode: null,
-      verificationCodeExpiry: null,
-    },
-  });
+  const [expiredCodes, consumedCodes, rateLimitBuckets] = await prisma.$transaction([
+    prisma.temporaryCode.deleteMany({ where: { expiresAt: { lt: now }, consumedAt: null } }),
+    prisma.temporaryCode.deleteMany({ where: { consumedAt: { lt: consumedBefore } } }),
+    prisma.rateLimitBucket.deleteMany({ where: { resetAt: { lt: now } } }),
+  ]);
 
-  // Nettoie les codes de réinitialisation de mot de passe expirés
-  await prisma.user.updateMany({
-    where: {
-      resetCodeExpiry: {
-        lt: now,
-      },
-      resetCode: {
-        not: null,
-      },
-    },
-    data: {
-      resetCode: null,
-      resetCodeExpiry: null,
-    },
-  });
+  return {
+    expiredCodes: expiredCodes.count,
+    consumedCodes: consumedCodes.count,
+    rateLimitBuckets: rateLimitBuckets.count,
+  };
 }

@@ -9,7 +9,7 @@ const newsletterSubscribers = new Set<string>();
 
 export async function POST(request: Request) {
   try {
-    const retryAfter = rateLimit(request, "newsletter", 10, 60 * 60_000);
+    const retryAfter = await rateLimit(request, "newsletter", 10, 60 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 4 * 1024);

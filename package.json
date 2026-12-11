@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma migrate deploy && prisma generate && next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "tsx tests/validation.ts",
+    "cleanup:codes": "tsx scripts/cleanup-codes.ts",
     "newsletter:send": "tsx scripts/send-newsletter.ts",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate deploy",

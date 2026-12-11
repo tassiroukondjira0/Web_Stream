@@ -400,6 +400,8 @@ export const ModelName = {
   BuildInfo: 'BuildInfo',
   User: 'User',
   PasswordHistory: 'PasswordHistory',
+  TemporaryCode: 'TemporaryCode',
+  RateLimitBucket: 'RateLimitBucket',
   ProfileImage: 'ProfileImage',
   Notification: 'Notification',
   Subscription: 'Subscription',
@@ -437,7 +439,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "buildInfo" | "user" | "passwordHistory" | "profileImage" | "notification" | "subscription" | "payment" | "paymentEvent" | "category" | "media" | "mediaCategory" | "season" | "episode" | "watchHistory" | "playbackProgress" | "bookmark" | "wishlistItem" | "pageView" | "providerAsset" | "providerSyncRun" | "newsletterSubscriber" | "contactMessage" | "notificationBroadcast" | "newsletterCampaign" | "review"
+    modelProps: "buildInfo" | "user" | "passwordHistory" | "temporaryCode" | "rateLimitBucket" | "profileImage" | "notification" | "subscription" | "payment" | "paymentEvent" | "category" | "media" | "mediaCategory" | "season" | "episode" | "watchHistory" | "playbackProgress" | "bookmark" | "wishlistItem" | "pageView" | "providerAsset" | "providerSyncRun" | "newsletterSubscriber" | "contactMessage" | "notificationBroadcast" | "newsletterCampaign" | "review"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -660,6 +662,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.PasswordHistoryCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.PasswordHistoryCountAggregateOutputType> | number
+        }
+      }
+    }
+    TemporaryCode: {
+      payload: Prisma.$TemporaryCodePayload<ExtArgs>
+      fields: Prisma.TemporaryCodeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TemporaryCodeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TemporaryCodeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload>
+        }
+        findFirst: {
+          args: Prisma.TemporaryCodeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TemporaryCodeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload>
+        }
+        findMany: {
+          args: Prisma.TemporaryCodeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload>[]
+        }
+        create: {
+          args: Prisma.TemporaryCodeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload>
+        }
+        createMany: {
+          args: Prisma.TemporaryCodeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TemporaryCodeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload>[]
+        }
+        delete: {
+          args: Prisma.TemporaryCodeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload>
+        }
+        update: {
+          args: Prisma.TemporaryCodeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload>
+        }
+        deleteMany: {
+          args: Prisma.TemporaryCodeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TemporaryCodeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TemporaryCodeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload>[]
+        }
+        upsert: {
+          args: Prisma.TemporaryCodeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TemporaryCodePayload>
+        }
+        aggregate: {
+          args: Prisma.TemporaryCodeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTemporaryCode>
+        }
+        groupBy: {
+          args: Prisma.TemporaryCodeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TemporaryCodeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TemporaryCodeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TemporaryCodeCountAggregateOutputType> | number
+        }
+      }
+    }
+    RateLimitBucket: {
+      payload: Prisma.$RateLimitBucketPayload<ExtArgs>
+      fields: Prisma.RateLimitBucketFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.RateLimitBucketFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.RateLimitBucketFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload>
+        }
+        findFirst: {
+          args: Prisma.RateLimitBucketFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.RateLimitBucketFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload>
+        }
+        findMany: {
+          args: Prisma.RateLimitBucketFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload>[]
+        }
+        create: {
+          args: Prisma.RateLimitBucketCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload>
+        }
+        createMany: {
+          args: Prisma.RateLimitBucketCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.RateLimitBucketCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload>[]
+        }
+        delete: {
+          args: Prisma.RateLimitBucketDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload>
+        }
+        update: {
+          args: Prisma.RateLimitBucketUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload>
+        }
+        deleteMany: {
+          args: Prisma.RateLimitBucketDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.RateLimitBucketUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.RateLimitBucketUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload>[]
+        }
+        upsert: {
+          args: Prisma.RateLimitBucketUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitBucketPayload>
+        }
+        aggregate: {
+          args: Prisma.RateLimitBucketAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateRateLimitBucket>
+        }
+        groupBy: {
+          args: Prisma.RateLimitBucketGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RateLimitBucketGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.RateLimitBucketCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RateLimitBucketCountAggregateOutputType> | number
         }
       }
     }
@@ -2354,11 +2504,8 @@ export const UserScalarFieldEnum = {
   phoneNumber: 'phoneNumber',
   role: 'role',
   pushToken: 'pushToken',
-  verificationCode: 'verificationCode',
-  verificationCodeExpiry: 'verificationCodeExpiry',
   twoFactorEnabled: 'twoFactorEnabled',
-  resetCode: 'resetCode',
-  resetCodeExpiry: 'resetCodeExpiry',
+  sessionVersion: 'sessionVersion',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2374,6 +2521,30 @@ export const PasswordHistoryScalarFieldEnum = {
 } as const
 
 export type PasswordHistoryScalarFieldEnum = (typeof PasswordHistoryScalarFieldEnum)[keyof typeof PasswordHistoryScalarFieldEnum]
+
+
+export const TemporaryCodeScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  purpose: 'purpose',
+  codeHash: 'codeHash',
+  expiresAt: 'expiresAt',
+  failedAttempts: 'failedAttempts',
+  consumedAt: 'consumedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type TemporaryCodeScalarFieldEnum = (typeof TemporaryCodeScalarFieldEnum)[keyof typeof TemporaryCodeScalarFieldEnum]
+
+
+export const RateLimitBucketScalarFieldEnum = {
+  key: 'key',
+  count: 'count',
+  resetAt: 'resetAt',
+  createdAt: 'createdAt'
+} as const
+
+export type RateLimitBucketScalarFieldEnum = (typeof RateLimitBucketScalarFieldEnum)[keyof typeof RateLimitBucketScalarFieldEnum]
 
 
 export const ProfileImageScalarFieldEnum = {
@@ -2778,6 +2949,34 @@ export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
+ * Reference to a field of type 'Int'
+ */
+export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int'>
+    
+
+
+/**
+ * Reference to a field of type 'Int[]'
+ */
+export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
+    
+
+
+/**
+ * Reference to a field of type 'TemporaryCodePurpose'
+ */
+export type EnumTemporaryCodePurposeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TemporaryCodePurpose'>
+    
+
+
+/**
+ * Reference to a field of type 'TemporaryCodePurpose[]'
+ */
+export type ListEnumTemporaryCodePurposeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TemporaryCodePurpose[]'>
+    
+
+
+/**
  * Reference to a field of type 'Bytes'
  */
 export type BytesFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Bytes'>
@@ -2816,20 +3015,6 @@ export type EnumSubscriptionPlanFieldRefInput<$PrismaModel> = FieldRefInputType<
  * Reference to a field of type 'SubscriptionPlan[]'
  */
 export type ListEnumSubscriptionPlanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SubscriptionPlan[]'>
-    
-
-
-/**
- * Reference to a field of type 'Int'
- */
-export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int'>
-    
-
-
-/**
- * Reference to a field of type 'Int[]'
- */
-export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
     
 
 
@@ -3084,6 +3269,8 @@ export type GlobalOmitConfig = {
   buildInfo?: Prisma.BuildInfoOmit
   user?: Prisma.UserOmit
   passwordHistory?: Prisma.PasswordHistoryOmit
+  temporaryCode?: Prisma.TemporaryCodeOmit
+  rateLimitBucket?: Prisma.RateLimitBucketOmit
   profileImage?: Prisma.ProfileImageOmit
   notification?: Prisma.NotificationOmit
   subscription?: Prisma.SubscriptionOmit

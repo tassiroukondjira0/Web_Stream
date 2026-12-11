@@ -3,6 +3,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { updatePasswordWithHistory } from "@/lib/password-reset-policy";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { COOKIE_NAME } from "@/lib/auth";
+import { sendSecurityNotificationEmail } from "@/lib/emailjs";
+import { logSecurityEvent } from "@/lib/security-events";
 
 const commonPasswords = new Set([
   "password",
@@ -34,13 +37,15 @@ function isPasswordStrong(password: string, email?: string | null): boolean {
 
 export async function POST(request: Request) {
   try {
-    const retryAfter = rateLimit(request, "auth-change-password", 5, 15 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-change-password", 5, 15 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
     }
+    const accountRetryAfter = await rateLimit(request, `auth-change-password-user:${user.id}`, 5, 15 * 60_000);
+    if (accountRetryAfter) return tooManyRequests(accountRetryAfter);
 
     const body = await readRequestBodyLimited(request, 8 * 1024);
     if (!body) return NextResponse.json({ error: "Requête trop volumineuse." }, { status: 413 });
@@ -93,9 +98,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Impossible de modifier le mot de passe." }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true, message: "Mot de passe modifié avec succès." });
+    logSecurityEvent("password_changed", user.id);
+    await sendSecurityNotificationEmail(user.email, "Le mot de passe de votre compte a été modifié.");
+    const response = NextResponse.json({ success: true, message: "Mot de passe modifié. Reconnectez-vous sur vos appareils." });
+    response.cookies.delete(COOKIE_NAME);
+    return response;
   } catch (error) {
-    console.error("Erreur changement mot de passe :", error);
+    console.error("Erreur changement mot de passe :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }

@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     }
     return res;
   } catch (error) {
-    console.error("Erreur PayPal capture :", error);
+    console.error("Erreur PayPal capture :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Capture échouée." }, { status: 500 });
   }
 }

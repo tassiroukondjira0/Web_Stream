@@ -3,8 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { signSessionToken, COOKIE_NAME, sessionCookieOptions } from "@/lib/auth";
-import { generateVerificationCode } from "@/lib/emailjs";
-import { sendVerificationEmail } from "@/lib/emailjs";
+import { generateVerificationCode, sendVerificationEmail } from "@/lib/emailjs";
+import { consumeOtp, storeOtp } from "@/lib/otp";
 
 /**
  * POST /api/auth/verify/2fa
@@ -17,7 +17,7 @@ import { sendVerificationEmail } from "@/lib/emailjs";
  */
 export async function POST(request: Request) {
   try {
-    const retryAfter = rateLimit(request, "auth-verify-2fa", 10, 5 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-verify-2fa", 10, 5 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 1024);
@@ -36,6 +36,8 @@ export async function POST(request: Request) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const emailRetryAfter = await rateLimit(request, `auth-verify-2fa-email:${normalizedEmail}`, 5, 5 * 60_000);
+    if (emailRetryAfter) return tooManyRequests(emailRetryAfter);
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
     });
@@ -47,15 +49,13 @@ export async function POST(request: Request) {
     if (!user.twoFactorEnabled) {
       return NextResponse.json({ error: "L'authentification à deux facteurs n'est pas activée sur ce compte." }, { status: 400 });
     }
-
-    // Vérifier le code (même colonne verificationCode que le flux email)
-    if (user.verificationCode !== code) {
-      return NextResponse.json({ error: "Code 2FA incorrect." }, { status: 400 });
+    if (!user.emailVerified) {
+      return NextResponse.json({ error: "L'adresse e-mail doit être vérifiée avant la connexion." }, { status: 403 });
     }
 
-    // Vérifier l'expiration
-    if (!user.verificationCodeExpiry || user.verificationCodeExpiry < new Date()) {
-      return NextResponse.json({ error: "Le code 2FA a expiré. Demandez un nouveau code." }, { status: 400 });
+    const validation = await consumeOtp(user.id, "TWO_FACTOR", code);
+    if (validation !== "valid") {
+      return NextResponse.json({ error: "Code invalide, expiré ou trop souvent tenté." }, { status: 400 });
     }
 
     // Code valide : ouvrir la session et invalider le code pour usage unique
@@ -67,16 +67,10 @@ export async function POST(request: Request) {
       phoneNumber: user.phoneNumber,
       role: user.role,
       emailVerified: user.emailVerified ? true : false,
+      sessionVersion: user.sessionVersion,
     };
 
     const sessionToken = await signSessionToken(sessionUser);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        verificationCode: null,
-        verificationCodeExpiry: null,
-      },
-    });
 
     const res = NextResponse.json({
       success: true,
@@ -87,7 +81,7 @@ export async function POST(request: Request) {
     res.cookies.set(COOKIE_NAME, sessionToken, sessionCookieOptions());
     return res;
   } catch (error) {
-    console.error("Erreur vérification 2FA :", error);
+    console.error("Erreur vérification 2FA :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }
@@ -99,7 +93,7 @@ export async function POST(request: Request) {
  */
 export async function PUT(request: Request) {
   try {
-    const retryAfter = rateLimit(request, "auth-verify-2fa-resend", 3, 5 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-verify-2fa-resend", 3, 5 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 512);
@@ -118,6 +112,8 @@ export async function PUT(request: Request) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const emailRetryAfter = await rateLimit(request, `auth-verify-2fa-resend-email:${normalizedEmail}`, 3, 5 * 60_000);
+    if (emailRetryAfter) return tooManyRequests(emailRetryAfter);
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
     });
@@ -129,24 +125,21 @@ export async function PUT(request: Request) {
     if (!user.twoFactorEnabled) {
       return NextResponse.json({ error: "L'authentification à deux facteurs n'est pas activée sur ce compte." }, { status: 400 });
     }
+    if (!user.emailVerified) {
+      return NextResponse.json({ error: "L'adresse e-mail doit être vérifiée avant la connexion." }, { status: 403 });
+    }
 
     // Générer un nouveau code 2FA
     const newCode = generateVerificationCode();
     const codeExpiry = new Date(Date.now() + 10 * 60 * 1000);
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        verificationCode: newCode,
-        verificationCodeExpiry: codeExpiry,
-      },
-    });
+    await storeOtp(user.id, "TWO_FACTOR", newCode, codeExpiry);
 
     // Envoyer le nouvel email
     try {
       await sendVerificationEmail(normalizedEmail, newCode);
     } catch (emailErr) {
-      console.error("Erreur envoi email 2FA:", emailErr);
+      console.error("Échec de l'envoi du code 2FA.", emailErr instanceof Error ? emailErr.name : "UnknownError");
       return NextResponse.json({ error: "Impossible d'envoyer le code 2FA." }, { status: 500 });
     }
 
@@ -155,7 +148,7 @@ export async function PUT(request: Request) {
       message: "Un nouveau code 2FA a été envoyé à votre adresse email.",
     });
   } catch (error) {
-    console.error("Erreur renvoi code 2FA :", error);
+    console.error("Erreur renvoi code 2FA :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }

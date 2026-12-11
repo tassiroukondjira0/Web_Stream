@@ -21,33 +21,31 @@ model BuildInfo {
 }
 
 model User {
-  id                     String             @id @default(cuid())
-  name                   String?
-  email                  String             @unique
-  emailVerified          DateTime?
-  image                  String?
-  passwordHash           String?
-  country                String?
-  phoneNumber            String?
-  role                   Role               @default(USER)
-  pushToken              String?
-  verificationCode       String?
-  verificationCodeExpiry DateTime?
-  twoFactorEnabled       Boolean            @default(false)
-  resetCode              String?
-  resetCodeExpiry        DateTime?
-  createdAt              DateTime           @default(now())
-  updatedAt              DateTime           @updatedAt
-  bookmarks              Bookmark[]
-  notifications          Notification[]
-  pageViews              PageView[]
-  passwordHistory        PasswordHistory[]
-  profileImage           ProfileImage?
-  playbackProgress       PlaybackProgress[]
-  reviews                Review[]
-  subscriptions          Subscription[]
-  watchHistory           WatchHistory[]
-  wishlist               WishlistItem[]
+  id               String             @id @default(cuid())
+  name             String?
+  email            String             @unique
+  emailVerified    DateTime?
+  image            String?
+  passwordHash     String?
+  country          String?
+  phoneNumber      String?
+  role             Role               @default(USER)
+  pushToken        String?
+  twoFactorEnabled Boolean            @default(false)
+  sessionVersion   Int                @default(0)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  bookmarks        Bookmark[]
+  notifications    Notification[]
+  pageViews        PageView[]
+  passwordHistory  PasswordHistory[]
+  profileImage     ProfileImage?
+  playbackProgress PlaybackProgress[]
+  reviews          Review[]
+  subscriptions    Subscription[]
+  temporaryCodes   TemporaryCode[]
+  watchHistory     WatchHistory[]
+  wishlist         WishlistItem[]
 
   @@map("users")
 }
@@ -61,6 +59,33 @@ model PasswordHistory {
 
   @@index([userId, createdAt])
   @@map("password_history")
+}
+
+model TemporaryCode {
+  id             String               @id @default(cuid())
+  userId         String
+  purpose        TemporaryCodePurpose
+  codeHash       String
+  expiresAt      DateTime
+  failedAttempts Int                  @default(0)
+  consumedAt     DateTime?
+  createdAt      DateTime             @default(now())
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
+  @@index([purpose, expiresAt])
+  @@index([expiresAt])
+  @@map("temporary_codes")
+}
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  createdAt DateTime @default(now())
+
+  @@index([resetAt])
+  @@map("rate_limit_buckets")
 }
 
 model ProfileImage {
@@ -459,6 +484,12 @@ enum Role {
   SUBSCRIBER
   ADMIN
   SUPER_ADMIN
+}
+
+enum TemporaryCodePurpose {
+  EMAIL_VERIFICATION
+  TWO_FACTOR
+  PASSWORD_RESET
 }
 
 enum MediaType {

@@ -11,6 +11,7 @@ import { AdScript } from "@/components/AdScript";
 import { CookieConsentProvider } from "@/components/CookieConsentProvider";
 import { AndroidAppBanner } from "@/components/AndroidAppBanner";
 import { PullToRefresh } from "@/components/PullToRefresh";
+import { UnregisterServiceWorker } from "@/components/UnregisterServiceWorker";
 import { getMetadataBase } from "@/lib/env";
 
 const geistSans = Geist({
@@ -91,6 +92,7 @@ export default function RootLayout({
     <html lang="fr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}>
       <body className="min-h-full flex flex-col bg-background text-zinc-100">
         <CookieConsentProvider>
+          <UnregisterServiceWorker />
           <Suspense fallback={null}>
             <PageViewTracker />
             <PullToRefresh />

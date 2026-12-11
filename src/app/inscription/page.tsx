@@ -61,8 +61,7 @@ export default function RegisterPage() {
         return;
       }
 
-      // Compte créé — l'utilisateur est connecté (cookie de session défini).
-      // Rediriger vers la vérification du code OTP à 6 chiffres avant d'accéder au compte.
+      // Aucun accès n'est accordé avant la validation du code OTP.
       sessionStorage.setItem("inscription_pending_email", email.trim().toLowerCase());
       router.push("/inscription/verifier");
       router.refresh();

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, ArrowRight, RefreshCw, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Lock, Mail, ArrowRight, RefreshCw, CheckCircle2 } from "lucide-react";
 import { AuthLayout } from "@/components/AuthLayout";
 import { OtpInput } from "@/components/OtpInput";
 import { PasswordVisibilityToggle } from "@/components/PasswordVisibilityToggle";
@@ -43,6 +43,7 @@ export default function LoginPage() {
   const rateLimitTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Nettoyer le timer au démontage
+
   useEffect(() => {
     return () => {
       if (rateLimitTimerRef.current) {
@@ -235,26 +236,10 @@ export default function LoginPage() {
         return;
       }
 
-      // Email vérifié — se connecter automatiquement
+      // La vérification ne crée jamais de session ; demander ensuite le mot de passe.
       setVerifySuccess(true);
       setVerifyLoading(false);
-
-      // Re-tenter la connexion après vérification
-      const loginRes = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      // Effacer le mot de passe de la mémoire après utilisation
       setPassword("");
-      await loginRes.json();
-      if (loginRes.ok) {
-        router.push("/mon-compte");
-        router.refresh();
-      } else {
-        // Si la connexion automatique échoue, rester sur le succès de vérification
-        setVerifySuccess(true);
-      }
     } catch {
       setVerifyError("Une erreur réseau est survenue.");
       setVerifyLoading(false);
@@ -380,10 +365,18 @@ export default function LoginPage() {
                   </span>
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />
                 </div>
-                <div className="mt-4 flex items-center justify-center gap-2 text-xs text-zinc-400">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
-                  Connexion en cours…
-                </div>
+                <p className="mt-4 text-xs text-zinc-400">Connectez-vous avec votre mot de passe pour continuer.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmailUnverified(false);
+                    setVerifySuccess(false);
+                    setVerifyCode("");
+                  }}
+                  className="mt-5 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500"
+                >
+                  Continuer vers la connexion
+                </button>
               </div>
             ) : (
               <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#121829]/80 backdrop-blur-xl p-6 sm:p-8 shadow-[0_0_60px_rgba(0,0,0,0.4)]">

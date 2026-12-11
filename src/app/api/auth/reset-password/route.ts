@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { updatePasswordWithHistory } from "@/lib/password-reset-policy";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
-import { cleanupExpiredCodes } from "@/lib/cleanup-codes";
+import { sendSecurityNotificationEmail } from "@/lib/emailjs";
+import { logSecurityEvent } from "@/lib/security-events";
 
 /**
  * POST /api/auth/reset-password
@@ -12,10 +13,8 @@ import { cleanupExpiredCodes } from "@/lib/cleanup-codes";
  */
 export async function POST(request: Request) {
   try {
-    // Nettoie les codes expirés avant de traiter la requête
-    await cleanupExpiredCodes();
 
-    const retryAfter = rateLimit(request, "auth-reset-password", 5, 15 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-reset-password", 5, 15 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 1024);
@@ -53,8 +52,11 @@ export async function POST(request: Request) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const emailRetryAfter = await rateLimit(request, `auth-reset-email:${normalizedEmail}`, 5, 15 * 60_000);
+    if (emailRetryAfter) return tooManyRequests(emailRetryAfter);
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
+      select: { id: true },
     });
 
     if (!user) {
@@ -63,16 +65,6 @@ export async function POST(request: Request) {
         success: true,
         message: "Si le code est valide, votre mot de passe a été réinitialisé.",
       });
-    }
-
-    // Vérifier le code de réinitialisation
-    if (user.resetCode !== code) {
-      return NextResponse.json({ error: "Code de réinitialisation incorrect." }, { status: 400 });
-    }
-
-    // Vérifier l'expiration
-    if (!user.resetCodeExpiry || user.resetCodeExpiry < new Date()) {
-      return NextResponse.json({ error: "Le code a expiré. Demandez un nouveau code." }, { status: 400 });
     }
 
     const result = await updatePasswordWithHistory(user.id, newPassword, { mode: "reset", resetCode: code });
@@ -92,12 +84,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
     }
 
+    logSecurityEvent("password_reset", user.id);
+    await sendSecurityNotificationEmail(normalizedEmail, "Le mot de passe de votre compte a été réinitialisé.");
     return NextResponse.json({
       success: true,
       message: "Votre mot de passe a été réinitialisé avec succès.",
     });
   } catch (error) {
-    console.error("Erreur reset-password :", error);
+    console.error("Erreur reset-password :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }

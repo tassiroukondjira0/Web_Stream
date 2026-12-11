@@ -56,6 +56,7 @@ export interface SessionUser {
   emailVerified?: boolean;
   emailVerifiedAt?: string | null;
   twoFactorEnabled?: boolean;
+  sessionVersion?: number;
 }
 
 /**
@@ -88,7 +89,7 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 
 // 2. Gestion des Jetons JWT
 export async function signSessionToken(user: SessionUser): Promise<string> {
-  return new SignJWT({ ...user })
+  return new SignJWT({ ...user, sessionVersion: user.sessionVersion ?? 0 })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE_SECONDS}s`)
@@ -130,15 +131,18 @@ export async function getCurrentUser(token?: string): Promise<SessionUser | null
       role: true,
       emailVerified: true,
       twoFactorEnabled: true,
+      sessionVersion: true,
     },
   }).catch(() => null);
   if (!current) return null;
+  if (!current.emailVerified || (claims.sessionVersion ?? 0) !== current.sessionVersion) return null;
   return {
     id: current.id,
     email: current.email,
     name: current.name || "Utilisateur",
     image: current.image ?? null,
     role: current.role,
+    sessionVersion: current.sessionVersion,
     ...serializeAccountSecurity(current),
   };
 }

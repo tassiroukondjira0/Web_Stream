@@ -1,7 +1,6 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
-import { buildExternalEmbedCsp } from "./src/lib/embed-ext-csp";
 
 /**
  * Racine explicite du projet. Sans cela, Turbopack remonte l'arborescence à la
@@ -71,30 +70,11 @@ const nextConfig: NextConfig = {
             // `light-sensor` n'est pas une directive reconnue par Chrome :
             // sa présence déclenche �� Unrecognized feature �� dans la console.
             value:
-              "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+              'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(self "https://www.paypal.com"), usb=()',
           },
-          {
-            key: "Content-Security-Policy",
-            value: [
-              "default-src 'self'",
-              process.env.NODE_ENV === "development"
-                ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https: blob:"
-                : "script-src 'self' 'unsafe-inline' https: blob:",
-              "script-src-elem 'self' 'unsafe-inline' https: blob:",
-              "worker-src 'self' blob:",
-              "child-src 'self' blob:",
-              "style-src 'self' 'unsafe-inline' https:",
-              "img-src 'self' data: https: blob:",
-              "media-src 'self' https: blob:",
-              "connect-src 'self' https: wss: blob:",
-              "frame-src 'self' https:",
-              "font-src 'self' data: https:",
-              "object-src 'none'",
-              "base-uri 'self' https:",
-              "form-action 'self'",
-              "frame-ancestors 'self'",
-            ].join("; "),
-          },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+          { key: "Cross-Origin-Resource-Policy", value: "same-site" },
+          { key: "X-XSS-Protection", value: "0" },
         ],
       },
       {
@@ -104,25 +84,6 @@ const nextConfig: NextConfig = {
         // autres routes conservent la politique globale.
         source: "/api/embed/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
-      },
-      {
-        // UQload et FSVID/Premium exigent eval pour initialiser leur lecteur.
-        // L'exception est limitée à leurs URLs d'embed, dans une CSP sandboxée.
-        source: "/api/embed/ext",
-        has: [
-          {
-            type: "query",
-            key: "u",
-            value:
-              "^(?:https?://|https?%3A%2F%2F)(?:[a-z0-9-]+\\.)*(?:uqload|fsvid)\\.[a-z0-9-]+(?::[0-9]+)?(?:/|%2[Ff]|\\?|%3[Ff]|#|%23|$).*",
-          },
-        ],
-        headers: [
-          {
-            key: "Content-Security-Policy",
-            value: buildExternalEmbedCsp("uqload.vc"),
-          },
-        ],
       },
     ];
   },

@@ -9,54 +9,75 @@
  * bon référent côté serveur.
  */
 
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { isPublicIp } from "@/lib/outbound-network";
 
 export const EMBED_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
-/**
- * Domaines d'embeds autorisés (le partenaire peut faire tourner les TLD :
- * `.lol`, `.vc`, `.sx`, `.com`, `.to`, `.me`, etc.).
- */
-export const EXTERNAL_EMBED_HOST_RE =
-  /(^|\.)(uqload|fsvid|filemoon|kokoflix|kakaflix|trakx|voe|netu|waaw|hqq|luluvido|luluvise|doodstream|dood|ds2play|streamtape|strtape|mixdrop|upstream|streamwish|swishsrv|vidmoly|vido|vidzy|vidara|gaqghe|multiup|flixeo|do7go|playmogo|96ar|heatherwholeinvolve|evoload|ykfrtza)(\.[a-z0-9-]+)+$/i;
+/** Domaines exacts des hébergeurs autorisés, maintenus lors de la revue fournisseur. */
+export const EXTERNAL_EMBED_DOMAINS = [
+  "uqload.vc",
+  "uqload.com",
+  "uqload.to",
+  "fsvid.lol",
+  "fsvid.com",
+  "filemoon.sx",
+  "filemoon.to",
+  "kokoflix.lol",
+  "kokoflix.com",
+  "kakaflix.lol",
+  "kakaflix.com",
+  "trakx.to",
+  "voe.sx",
+  "netu.tv",
+  "waaw.to",
+  "hqq.to",
+  "luluvido.com",
+  "luluvid.com",
+  "luluvise.com",
+  "doodstream.com",
+  "dood.to",
+  "ds2play.com",
+  "streamtape.com",
+  "strtape.com",
+  "mixdrop.co",
+  "upstream.to",
+  "streamwish.to",
+  "swishsrv.com",
+  "vidmoly.to",
+  "vidoza.net",
+  "vidzy.org",
+  "vidzy.cc",
+  "vidara.net",
+  "vidara.to",
+  "gaqghe.com",
+  "multiup.us",
+  "flixeo.xyz",
+  "do7go.com",
+  "playmogo.com",
+  "96ar.com",
+  "heatherwholeinvolve.com",
+  "evoload.io",
+  "ykfrtza.com",
+] as const;
+
+const externalEmbedDomainPattern = EXTERNAL_EMBED_DOMAINS
+  .map((domain) => domain.replaceAll(".", "\\."))
+  .join("|");
+export const EXTERNAL_EMBED_HOST_RE = new RegExp(
+  `^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)*(?:${externalEmbedDomainPattern})$`,
+  "i",
+);
 
 export const EXT_PROXY_PREFIX = "/api/embed/ext/proxy?u=";
 export const EXT_DOC_PREFIX = "/api/embed/ext?u=";
 /** Route unique qui sert à la fois de bridge (h+p) et de proxy absolu (u). */
 export const EXT_BRIDGE_PATH = "/api/embed/ext/proxy";
 
-/**
- * Secret utilisé pour signer les URLs d'embeds que nous générons nous-mêmes.
- * Il permet de proxifier un hébergeur inconnu (nouveau domaine du partenaire)
- * sans ouvrir le proxy à n'importe quelle URL fournie par l'utilisateur.
- */
-const EMBED_SIGNING_SECRET =
-  process.env.EMBED_PROXY_SECRET?.trim() || process.env.NEXTAUTH_SECRET?.trim() || "";
-
-function signEmbedUrl(url: string): string {
-  if (!EMBED_SIGNING_SECRET) return "";
-  return createHmac("sha256", EMBED_SIGNING_SECRET).update(url).digest("base64url");
-}
-
-/** Vrai si les URLs d'embeds peuvent être signées (proxy des hôtes inconnus). */
-export function canSignExternalEmbeds(): boolean {
-  return EMBED_SIGNING_SECRET.length > 0;
-}
-
-/** Vrai si l'URL et sa signature autorisent le proxy document. */
-export function isEmbedDocumentAllowed(url: string, signature?: string | null): boolean {
-  if (isExternalEmbedHost(url)) return true;
-  if (!signature || !EMBED_SIGNING_SECRET) return false;
-  const expected = signEmbedUrl(url);
-  if (expected.length !== signature.length) return false;
-  try {
-    return timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
-  } catch {
-    return false;
-  }
+/** Vrai si l'URL appartient à un domaine d'embed autorisé. */
+export function isEmbedDocumentAllowed(url: string): boolean {
+  return isExternalEmbedHost(url);
 }
 
 /**
@@ -106,7 +127,14 @@ export function isPrivateHostname(hostname: string): boolean {
 /** Vrai si l'URL (absolue) pointe vers un hébergeur externe reconnu. */
 export function isExternalEmbedHost(url: string): boolean {
   try {
-    return EXTERNAL_EMBED_HOST_RE.test(new URL(url).hostname);
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      (parsed.port === "" || parsed.port === "443") &&
+      EXTERNAL_EMBED_HOST_RE.test(parsed.hostname.toLowerCase().replace(/\.$/, ""))
+    );
   } catch {
     return false;
   }
@@ -114,13 +142,10 @@ export function isExternalEmbedHost(url: string): boolean {
 
 /**
  * Vrai si l'URL peut être rejouée par un proxy d'hébergeur : un domaine
- * reconnu, un CDN de diffusion connu, une URL « sentinelle » construite par le
- * bootstrap (chemin brut relatif), ou un hôte mémorisé par le proxy document
- * (flux HLS externes résolus par le document d'embed).
- * Toute URL http/https externe est autorisée (le proxy n'est pas un relais
- * ouvert : il est appelé uniquement depuis nos propres documents d'embed).
+ * reconnu, une URL « sentinelle » construite par le bootstrap, ou un hôte
+ * runtime situé sous la même racine fournisseur autorisée que le document.
  */
-export function isAllowedProxyUrl(url: string, isRuntimeHost?: (h: string) => boolean): boolean {
+export function isAllowedProxyUrl(url: string, contextHost?: string | null): boolean {
   try {
     const u = new URL(url);
     if (
@@ -129,16 +154,16 @@ export function isAllowedProxyUrl(url: string, isRuntimeHost?: (h: string) => bo
     ) return false;
     if (isExternalEmbedHost(url)) return true;
     if (u.hostname === "x") return true;
-    return isRuntimeHost?.(u.hostname) ?? false;
+    return isRuntimeHostAllowedForContext(u.hostname, contextHost);
   } catch {
     return false;
   }
 }
 
-/** Enveloppe une URL d'embed externe dans notre proxy document (signée). */
+/** Enveloppe une URL d'embed autorisée dans notre proxy document. */
 export function externalEmbedUrl(url: string): string {
-  const signature = signEmbedUrl(url);
-  return `${EXT_DOC_PREFIX}${encodeURIComponent(url)}${signature ? `&s=${signature}` : ""}`;
+  if (!isExternalEmbedHost(url)) return url;
+  return `${EXT_DOC_PREFIX}${encodeURIComponent(url)}`;
 }
 
 /** Vrai si l'URL est déjà une URL proxifiée par nos soins. */
@@ -222,9 +247,8 @@ export function documentRefererPath(url: string): string {
 }
 
 /**
- * Hôtes externes (ex. `strm5.uqload.vc`) que les documents d'embed ont résolu
- * à l'exécution. Le proxy runtime les autorise tant qu'ils sont mémorisés,
- * afin de relayer les flux (HLS/DASH) qu'aucune allowlist statique ne couvre.
+ * Hôtes référencés par les documents d'embed; utilisés par le bridge pour
+ * reconnaître les flux runtime, pas comme autorisation de proxy à eux seuls.
  */
 const runtimeEmbedHosts = new Map<string, number>();
 const RUNTIME_HOST_TTL = 10 * 60 * 1000;
@@ -247,39 +271,6 @@ export function runtimeHostList(): string[] {
   return [...runtimeEmbedHosts.keys()];
 }
 
-const PUBLIC_SUFFIXES = new Set([
-  "co.uk",
-  "org.uk",
-  "ac.uk",
-  "gov.uk",
-  "net.uk",
-  "com.au",
-  "net.au",
-  "org.au",
-  "co.jp",
-  "ne.jp",
-  "or.jp",
-  "co.nz",
-  "net.nz",
-  "org.nz",
-  "com.br",
-  "com.mx",
-  "com.sg",
-  "com.hk",
-  "co.za",
-]);
-
-function getRegistrableDomain(host: string): string {
-  const h = host.toLowerCase().replace(/\.$/, "");
-  const parts = h.split(".");
-  if (parts.length <= 2) return h;
-  const lastTwo = parts.slice(-2).join(".");
-  if (PUBLIC_SUFFIXES.has(lastTwo) && parts.length >= 3) {
-    return parts.slice(-3).join(".");
-  }
-  return lastTwo;
-}
-
 export function isRuntimeHostAllowedForContext(
   runtimeHost?: string | null,
   contextHost?: string | null,
@@ -288,14 +279,6 @@ export function isRuntimeHostAllowedForContext(
   const rh = runtimeHost.toLowerCase().replace(/\.$/, "");
   const ch = contextHost.toLowerCase().replace(/\.$/, "");
   if (isPrivateHostname(rh) || isIP(rh)) return false;
-  if (!isRuntimeHost(rh)) return false;
-  if (rh === ch) return true;
-  if (rh.endsWith("." + ch)) return true;
-  const rhReg = getRegistrableDomain(rh);
-  const chReg = getRegistrableDomain(ch);
-  if (rhReg !== chReg) return false;
-  if (rh.endsWith("." + rhReg) && ch.endsWith("." + chReg)) {
-    return true;
-  }
-  return false;
+  const allowedRoot = EXTERNAL_EMBED_DOMAINS.find((domain) => ch === domain || ch.endsWith(`.${domain}`));
+  return !!allowedRoot && (rh === allowedRoot || rh.endsWith(`.${allowedRoot}`));
 }

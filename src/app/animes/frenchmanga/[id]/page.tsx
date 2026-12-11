@@ -49,6 +49,7 @@ interface FrenchMangaAnimePageProps {
 export const instant = false;
 
 export async function generateMetadata({ params }: FrenchMangaAnimePageProps): Promise<Metadata> {
+  await connection();
   const { id } = await params;
   const asset = await prisma.providerAsset
     .findFirst({

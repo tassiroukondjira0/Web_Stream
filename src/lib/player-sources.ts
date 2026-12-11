@@ -9,7 +9,7 @@
  */
 
 import { vidzyMovieUrl, vidzySeriesUrl, type CatalogPlayback } from "./vidzy";
-import { canSignExternalEmbeds, externalEmbedUrl, isExternalEmbedHost } from "./embed-ext";
+import { externalEmbedUrl, isExternalEmbedHost } from "./embed-ext";
 
 /** Identifiant d'hébergeur de notre lecteur TMDB (distinct des slugs fournisseur). */
 export const VIDZY_HOST = "vidzy-org";
@@ -194,7 +194,11 @@ export function providerSources(
   provider?: "frenchstream" | "frenchmanga" | "fstreamtv",
 ): PlayerSource[] {
   return streams
-    .filter((s) => Number.isSafeInteger(s.episode) && s.episode > 0)
+    .filter((s) =>
+      Number.isSafeInteger(s.episode) &&
+      s.episode > 0 &&
+      (isVidaraUrl(s.url) || isVidzyUrl(s.url) || isExternalEmbedHost(s.url)),
+    )
     .map((s) => ({
       host: `ext:${provider ? `${provider}:` : ""}${s.host}`,
       label: hostLabel(s.host, s.url),
@@ -209,7 +213,7 @@ export function providerSources(
         ? s.url
         : isVidzyUrl(s.url)
           ? s.url
-          : canSignExternalEmbeds() || isExternalEmbedHost(s.url)
+          : isExternalEmbedHost(s.url)
             ? externalEmbedUrl(s.url)
             : s.url,
     }));
@@ -218,7 +222,14 @@ export function providerSources(
 /** Vrai si l'URL pointe vers un domaine Vidzy (vidzy.org, vidzy.cc…). */
 function isVidzyUrl(url: string): boolean {
   try {
-    return /(^|\.)vidzy\./i.test(new URL(url).hostname);
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      (parsed.port === "" || parsed.port === "443") &&
+      ["vidzy.org", "vidzy.cc"].some((domain) => parsed.hostname === domain || parsed.hostname.endsWith(`.${domain}`))
+    );
   } catch {
     return false;
   }
@@ -226,7 +237,14 @@ function isVidzyUrl(url: string): boolean {
 
 function isVidaraUrl(url: string): boolean {
   try {
-    return /(^|\.)vidara\./i.test(new URL(url).hostname);
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      (parsed.port === "" || parsed.port === "443") &&
+      ["vidara.to", "vidara.net"].some((domain) => parsed.hostname === domain || parsed.hostname.endsWith(`.${domain}`))
+    );
   } catch {
     return false;
   }

@@ -3,13 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { verifyPassword, signSessionToken, COOKIE_NAME, sessionCookieOptions } from "@/lib/auth";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
-import { generateVerificationCode } from "@/lib/emailjs";
-import { sendVerificationEmail } from "@/lib/emailjs";
+import { generateVerificationCode, sendVerificationEmail } from "@/lib/emailjs";
+import { storeOtp } from "@/lib/otp";
 
 export async function POST(request: Request) {
   try {
     // Plus strict : 10 tentatives par 15 min par IP
-    const retryAfter = rateLimit(request, "auth-login", 10, 15 * 60_000);
+    const retryAfter = await rateLimit(request, "auth-login", 10, 15 * 60_000);
     if (retryAfter) return tooManyRequests(retryAfter);
 
     const body = await readRequestBodyLimited(request, 8 * 1024);
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       return NextResponse.json({ error: "Identifiants invalides." }, { status: 400 });
     }
-    const emailRetryAfter = rateLimit(request, `auth-login-email:${normalizedEmail}`, 8, 15 * 60_000);
+    const emailRetryAfter = await rateLimit(request, `auth-login-email:${normalizedEmail}`, 8, 15 * 60_000);
     if (emailRetryAfter) return tooManyRequests(emailRetryAfter);
 
     if (process.env.DATABASE_READY === "true") {
@@ -61,6 +61,7 @@ export async function POST(request: Request) {
         phoneNumber: dbUser.phoneNumber,
         role: dbUser.role,
         emailVerified: dbUser.emailVerified ? true : false,
+        sessionVersion: dbUser.sessionVersion,
       };
 
       // Bloquer la connexion si l'email n'est pas vérifié
@@ -76,20 +77,12 @@ export async function POST(request: Request) {
       if (dbUser.twoFactorEnabled) {
         const verificationCode = generateVerificationCode();
         const codeExpiry = new Date(Date.now() + 10 * 60 * 1000);
-
-        await prisma.user.update({
-          where: { id: dbUser.id },
-          data: {
-            verificationCode,
-            verificationCodeExpiry: codeExpiry,
-          },
-        });
+        await storeOtp(dbUser.id, "TWO_FACTOR", verificationCode, codeExpiry);
 
         try {
           await sendVerificationEmail(normalizedEmail, verificationCode);
-          console.log("Code 2FA envoyé à", normalizedEmail);
         } catch (emailErr) {
-          console.error("Erreur envoi email 2FA:", emailErr);
+          console.error("Échec de l'envoi du code 2FA.", emailErr instanceof Error ? emailErr.name : "UnknownError");
           return NextResponse.json({ error: "Impossible d'envoyer le code 2FA." }, { status: 500 });
         }
 
@@ -114,7 +107,7 @@ export async function POST(request: Request) {
       { status: 503 }
     );
   } catch (error) {
-    console.error("Erreur connexion :", error);
+    console.error("Erreur connexion :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }

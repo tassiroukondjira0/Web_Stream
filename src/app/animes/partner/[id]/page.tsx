@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { ChevronLeft, Search, Calendar, Tv } from "lucide-react";
 import { SourcePlayer } from "@/components/SourcePlayer";
@@ -39,6 +40,7 @@ interface PartnerAnimePageProps {
 export const instant = false;
 
 export async function generateMetadata({ params }: PartnerAnimePageProps): Promise<Metadata> {
+  await connection();
   const { id } = await params;
   const asset = await prisma.providerAsset
     .findFirst({
@@ -75,6 +77,7 @@ export default async function PartnerAnimePage({
   params,
   searchParams,
 }: PartnerAnimePageProps) {
+  await connection();
   const { id } = await params;
   const sp = await searchParams;
 

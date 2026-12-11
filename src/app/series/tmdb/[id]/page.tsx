@@ -48,6 +48,7 @@ interface TmdbSeriesPageProps {
 export const instant = false;
 
 export async function generateMetadata({ params }: TmdbSeriesPageProps): Promise<Metadata> {
+  await connection();
   const { id } = await params;
   const asset = await prisma.providerAsset
     .findFirst({

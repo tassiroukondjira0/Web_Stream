@@ -78,6 +78,11 @@ git push origin main
 | `DATABASE_URL` | URL Neon **poolée** | Obligatoire. Prisma en a besoin au build |
 | `DATABASE_READY` | `true` | Active PostgreSQL. Sinon le catalogue local reste vide |
 | `NEXTAUTH_SECRET` | `openssl rand -base64 32` | Signature des sessions. **Aucun repli** |
+| `OTP_SECRET` | Secret aléatoire d'au moins 32 octets | Requis pour HMAC des codes e-mail, 2FA et reset |
+| `CRON_SECRET` | Secret aléatoire d'au moins 32 octets | Même valeur sur l'application et le Cron Render de nettoyage |
+| `RATE_LIMIT_CLIENT_IP_HEADER` | `x-real-ip` | Facultatif ; choisir seulement un en-tête réécrit par le proxy de confiance |
+| `CSP_REPORT_URI` | `/api/security/csp-report` | Facultatif ; collecteur HTTPS ou chemin local de rapports CSP |
+| `EMAILJS_SECURITY_TEMPLATE_ID` | ID de modèle EmailJS | Facultatif ; notifications e-mail des changements sensibles |
 | `NEXT_PUBLIC_APP_NAME` | `CinéMax` | Nom affiché |
 | `NEXT_PUBLIC_APP_URL` | `https://cinemax-stream.site` | URL canonique du site; surcharge facultative |
 | `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | Identifiant du site Umami | Facultatif; l'audience externe ne démarre qu'après consentement |
@@ -132,6 +137,15 @@ Le déploiement ne crée **pas** les tables. Vérification rapide en local :
 ```bash
 npm run db:studio    # ou : npm run db:push si les tables manquent
 ```
+
+Le build n'applique pas les migrations. Avant chaque changement de schéma,
+créez une sauvegarde restaurable, appliquez-le sur une base de préproduction et
+validez les flux OTP/2FA, les sessions et les limites partagées. En production,
+utilisez `npm run db:migrate` uniquement si la base est gérée par l'historique
+Prisma; pour une base initialisée avec `db push`, appliquez `npm run db:push`
+après avoir examiné son diff en préproduction. Ne mélangez pas ces deux
+mécanismes. Les migrations versionnées ajoutent les nouvelles tables avant la
+migration séparée qui supprime les anciennes colonnes OTP en clair.
 
 Le schéma est habituellement synchronisé avec `prisma db push`. Le dossier
 `prisma/migrations` contient également les migrations SQL versionnées. Pour
@@ -218,12 +232,16 @@ Renseigner les variables pour **Production** et **Preview** (cocher les deux col
 | `DATABASE_URL` | URL Neon **poolée** | Obligatoire. Prisma en a besoin au build |
 | `DATABASE_READY` | `true` | Active PostgreSQL. Sinon le catalogue local reste vide |
 | `NEXTAUTH_SECRET` | `openssl rand -base64 32` | Signature des sessions. **Aucun repli** |
+| `OTP_SECRET` | Secret aléatoire d'au moins 32 octets | Requis pour HMAC des codes temporaires |
+| `RATE_LIMIT_CLIENT_IP_HEADER` | `x-real-ip` | Facultatif ; doit être écrasé par le proxy de confiance |
+| `CSP_REPORT_URI` | `/api/security/csp-report` | Facultatif ; destination des rapports CSP |
 | `NEXT_PUBLIC_APP_NAME` | `CinéMax` | Nom affiché |
 | `NEXT_PUBLIC_APP_URL` | *(optionnel)* | Voir encadré ci-dessous |
 | `TMDB_API_TOKEN` | Token TMDB (v4) | Affiches et métadonnées |
 | `RESEND_API_KEY` | Clé API Resend | Nécessaire aux newsletters automatiques et administrateur |
 | `RESEND_FROM_EMAIL` | Adresse sur un domaine vérifié | Expéditeur des newsletters, par ex. `CinéMax <newsletter@exemple.com>` |
-| `CRON_SECRET` | Secret aléatoire fort | Optionnel : protège le déclenchement HTTP manuel du digest |
+| `EMAILJS_SECURITY_TEMPLATE_ID` | ID de modèle EmailJS | Facultatif ; notification e-mail des changements sensibles |
+| `CRON_SECRET` | Secret aléatoire d'au moins 32 octets | Requis par la tâche de nettoyage; facultatif pour le digest manuel |
 
 > `NEXT_PUBLIC_APP_URL` : laisser vide pour le premier déploiement. Renseigner
 > uniquement si vous attachez un domaine personnalisé.
@@ -231,6 +249,29 @@ Renseigner les variables pour **Production** et **Preview** (cocher les deux col
 ### Newsletter hebdomadaire sur Render
 
 Le fichier `render.yaml` définit un Cron Job indépendant des annonces admin, exécuté chaque lundi à 09:00 UTC (`0 9 * * 1`). Après avoir créé/synchronisé ce service Cron dans Render, renseignez-y `DATABASE_URL`, `DATABASE_READY=true`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL` et `NEXT_PUBLIC_APP_URL`. Ces variables doivent être configurées sur le Cron Job, car elles ne sont pas automatiquement partagées avec le service web. Créez la clé API dans Resend et vérifiez le domaine utilisé dans `RESEND_FROM_EMAIL` avant l’envoi. Le digest hebdomadaire inclut les titres tendances et les derniers ajouts publiés. Chaque e-mail propose un lien de désinscription confirmé et les en-têtes standard de désinscription en un clic; les adresses désinscrites sont exclues des campagnes suivantes. Appliquez la migration `20261206_add_newsletter_unsubscribe` avant de réactiver `DATABASE_READY=true`. EmailJS reste utilisé pour l’authentification et les courriels de contact.
+
+### Nettoyage de sécurité sur Render
+
+Le Cron `web-stream-security-cleanup` s'exécute chaque heure à la minute 17
+(`17 * * * *`) et appelle `/api/cron/cleanup`. Configurez `CRON_SECRET` (au moins
+32 octets aléatoires) sur le service Next.js et la même valeur sur ce Cron, ainsi
+que `NEXT_PUBLIC_APP_URL`. L'endpoint vérifie le secret en temps constant et
+nettoie les codes temporaires et compteurs expirés ; il ne doit pas être appelé
+directement depuis le navigateur.
+
+Les quotas distribués sont stockés dans PostgreSQL (aucun Redis requis) et
+s'appliquent aux groupes d'API à travers `src/proxy.ts`; les routes sensibles
+conservent leurs limites plus strictes par opération et par compte.
+
+### Journaux de sécurité
+
+Les journaux applicatifs ne doivent contenir ni OTP, mot de passe, jeton ni clé
+API. Les nouveaux événements de sécurité ne consignent que le type d'événement,
+l'identifiant interne du compte et des détails non secrets. Dans Render, limitez
+l'accès aux journaux et définissez une rétention de 30 jours. Les journaux
+Render historiques ne sont pas accessibles depuis ce dépôt : avant le
+déploiement, vérifiez les anciennes traces EmailJS et révoquez tout secret qui
+y aurait été exposé; la migration invalide les anciens codes OTP en clair.
 
 ### 4. Vérifier la base de données
 
@@ -286,10 +327,15 @@ Ou sur l'interface Netlify : **Deploys** → **Trigger deploy**.
 | `DATABASE_URL` | `prisma/schema.prisma` | Build + Runtime |
 | `DATABASE_READY` | `src/lib/catalog.ts`, `api/auth/*`, `api/admin/*` | Runtime |
 | `NEXTAUTH_SECRET` | `src/lib/auth.ts` | Runtime |
+| `OTP_SECRET` | `src/lib/otp.ts` | Runtime, requis pour toutes les opérations OTP |
+| `CRON_SECRET` | `src/app/api/cron/cleanup/route.ts` | Runtime, requis pour le Cron de nettoyage |
+| `RATE_LIMIT_CLIENT_IP_HEADER` | `src/lib/rate-limit.ts` | Runtime; défaut `x-real-ip` |
+| `CSP_REPORT_URI` | `src/proxy.ts` | Runtime, facultatif |
 | `NEXT_PUBLIC_APP_URL` | `src/lib/env.ts` | Build (inliné) |
 | `NEXT_PUBLIC_APP_NAME` | — *(non lue actuellement)* | Build |
 | `TMDB_API_TOKEN` / `TMDB_API_KEY` | `src/lib/tmdb.ts` | Runtime |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | `src/lib/resend-newsletter.ts` | Runtime |
+| `EMAILJS_SECURITY_TEMPLATE_ID` | `src/lib/emailjs.ts` | Runtime, facultatif |
 
 **Non utilisée** (ne la renseignez pas) : `NEXTAUTH_URL`.
 

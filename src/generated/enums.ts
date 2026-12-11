@@ -19,6 +19,15 @@ export const Role = {
 export type Role = (typeof Role)[keyof typeof Role]
 
 
+export const TemporaryCodePurpose = {
+  EMAIL_VERIFICATION: 'EMAIL_VERIFICATION',
+  TWO_FACTOR: 'TWO_FACTOR',
+  PASSWORD_RESET: 'PASSWORD_RESET'
+} as const
+
+export type TemporaryCodePurpose = (typeof TemporaryCodePurpose)[keyof typeof TemporaryCodePurpose]
+
+
 export const MediaType = {
   MOVIE: 'MOVIE',
   SERIES: 'SERIES',

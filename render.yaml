@@ -28,3 +28,15 @@ services:
         sync: false
       - key: NEXT_PUBLIC_APP_URL
         sync: false
+  - type: cron
+    name: web-stream-security-cleanup
+    runtime: node
+    plan: starter
+    schedule: "17 * * * *"
+    buildCommand: npm ci --include=dev
+    startCommand: npm run cleanup:codes
+    envVars:
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: CRON_SECRET
+        sync: false

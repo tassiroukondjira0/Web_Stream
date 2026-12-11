@@ -121,7 +121,7 @@ export async function GET(request: Request) {
     }
     return res;
   } catch (error) {
-    console.error("Erreur vérification paiement PayDunya :", error);
+    console.error("Erreur vérification paiement PayDunya :", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Vérification du paiement impossible." }, { status: 500 });
   }
 }

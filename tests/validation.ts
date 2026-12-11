@@ -11,8 +11,20 @@ import {
   verifySessionToken,
 } from "../src/lib/auth";
 import { getAllMedias } from "../src/lib/catalog";
-import { EXT_DOC_PREFIX, isExternalEmbedHost, originalEmbedUrl } from "../src/lib/embed-ext";
+import { readFileSync } from "node:fs";
+import {
+  EXT_DOC_PREFIX,
+  isAllowedProxyUrl,
+  isExternalEmbedHost,
+  isRuntimeHost,
+  isRuntimeHostAllowedForContext,
+  originalEmbedUrl,
+  rememberRuntimeHost,
+} from "../src/lib/embed-ext";
+import { isAllowedVidzyUrl, resolveAllowedVidzyRedirect } from "../src/lib/vidzy-security";
 import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
+import nextConfig from "../next.config";
+import { getApiRatePolicy, shouldApplyGlobalCsp } from "../src/proxy";
 import { buildUnavailableEmbedHtml } from "../src/lib/embed-unavailable";
 import { PLAYER_BRIDGE_SCRIPT } from "../src/lib/player-bridge";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
@@ -68,7 +80,10 @@ import {
 } from "../src/lib/premium-promotion";
 import { isHoneypotTriggered } from "../src/lib/anti-spam";
 import { parseCookieConsent } from "../src/lib/cookie-consent";
-import { isPasswordResetCodeValid } from "../src/lib/password-reset-code";
+import { checkOtpWithClient, consumeOtpWithClient, hashOtp } from "../src/lib/otp";
+import { isPublicIp } from "../src/lib/outbound-network";
+import { publicOrigin } from "../src/lib/public-origin";
+import type { Prisma } from "../src/generated/client";
 import { isPasswordReused, PASSWORD_HISTORY_LIMIT } from "../src/lib/password-reset-policy";
 import { getProfileImageExtension, parseProfileImageFilename } from "../src/lib/profile-image";
 import { shouldOptimizeImage } from "../src/lib/image";
@@ -236,9 +251,9 @@ async function runValidationTests() {
   );
   assert(
     verificationUpdate.emailVerified === verifiedAt &&
-      verificationUpdate.verificationCode === null &&
-      verificationUpdate.verificationCodeExpiry === null,
-    "E-mail : la validation enregistre la date et invalide le code utilisé",
+      !Object.hasOwn(verificationUpdate, "verificationCode") &&
+      !Object.hasOwn(verificationUpdate, "verificationCodeExpiry"),
+    "E-mail : la validation enregistre la date sans conserver le code en clair",
   );
 
   const consentCookie = encodeURIComponent(
@@ -252,15 +267,78 @@ async function runValidationTests() {
     "Cookies : les préférences valides sont lues et les valeurs invalides ignorées",
   );
 
-  const resetCodeExpiry = new Date("2026-01-01T00:10:00.000Z");
-  const resetCodeNow = new Date("2026-01-01T00:00:00.000Z");
-  assert(
-    isPasswordResetCodeValid("123456", resetCodeExpiry, "123456", resetCodeNow) &&
-      !isPasswordResetCodeValid("123456", resetCodeExpiry, "123457", resetCodeNow) &&
-      !isPasswordResetCodeValid("123456", resetCodeNow, "123456", resetCodeNow) &&
-      !isPasswordResetCodeValid("123456", resetCodeExpiry, "12345x", resetCodeNow),
-    "Réinitialisation : le code à six chiffres doit correspondre et être encore valide",
-  );
+  const previousOtpSecret = process.env.OTP_SECRET;
+  process.env.OTP_SECRET = "test-only-otp-secret-for-validation-2026";
+  try {
+    type TestOtp = {
+      id: string;
+      userId: string;
+      purpose: "TWO_FACTOR";
+      codeHash: string;
+      expiresAt: Date;
+      failedAttempts: number;
+      consumedAt: Date | null;
+      createdAt: Date;
+    };
+    const makeClient = (state: TestOtp) => ({
+      temporaryCode: {
+        findUnique: async () => ({ ...state }),
+        updateMany: async ({ where, data }: {
+          where: { id: string; codeHash: string; consumedAt: null; expiresAt: { gt: Date }; failedAttempts: { lt: number } };
+          data: { consumedAt?: Date; failedAttempts?: { increment: number } };
+        }) => {
+          if (
+            state.id !== where.id ||
+            state.codeHash !== where.codeHash ||
+            state.consumedAt !== null ||
+            state.expiresAt <= where.expiresAt.gt ||
+            state.failedAttempts >= where.failedAttempts.lt
+          ) return { count: 0 };
+          if (data.consumedAt) state.consumedAt = data.consumedAt;
+          if (data.failedAttempts) state.failedAttempts += data.failedAttempts.increment;
+          return { count: 1 };
+        },
+      },
+    }) as unknown as Prisma.TransactionClient;
+
+    const makeState = (code: string, expiresAt = new Date(Date.now() + 60_000)): TestOtp => ({
+      id: "otp-test-id",
+      userId: "user-test-id",
+      purpose: "TWO_FACTOR",
+      codeHash: hashOtp("user-test-id", "TWO_FACTOR", code),
+      expiresAt,
+      failedAttempts: 0,
+      consumedAt: null,
+      createdAt: new Date(),
+    });
+    const concurrentState = makeState("123456");
+    const concurrentClient = makeClient(concurrentState);
+    const concurrentResults = await Promise.all(
+      Array.from({ length: 8 }, () => consumeOtpWithClient(concurrentClient, "user-test-id", "TWO_FACTOR", "123456")),
+    );
+    const failedState = makeState("654321");
+    const failedClient = makeClient(failedState);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await consumeOtpWithClient(failedClient, "user-test-id", "TWO_FACTOR", "000000");
+    }
+    const expiredClient = makeClient(makeState("123456", new Date(Date.now() - 1)));
+
+    assert(
+      concurrentResults.filter((result) => result === "valid").length === 1 &&
+        concurrentState.consumedAt !== null &&
+        (await checkOtpWithClient(expiredClient, "user-test-id", "TWO_FACTOR", "123456")) === "expired" &&
+        failedState.failedAttempts === 5 &&
+        (await consumeOtpWithClient(failedClient, "user-test-id", "TWO_FACTOR", "654321")) === "attempts-exceeded" &&
+        hashOtp("user-test-id", "TWO_FACTOR", "123456") !== hashOtp("user-test-id", "EMAIL_VERIFICATION", "123456") &&
+        hashOtp("user-test-id", "TWO_FACTOR", "123456") !== hashOtp("another-user", "TWO_FACTOR", "123456"),
+      "OTP : HMAC isolé par utilisateur/type, expiration, compteur d'échecs et consommation atomique unique",
+    );
+  } catch (error) {
+    assert(false, `Test OTP en erreur : ${error instanceof Error ? error.name : "UnknownError"}`);
+  } finally {
+    if (previousOtpSecret === undefined) delete process.env.OTP_SECRET;
+    else process.env.OTP_SECRET = previousOtpSecret;
+  }
   const currentPasswordHash = await hashPassword("CurrentPassword42!");
   const previousPasswordHash = await hashPassword("PreviousPassword41!");
   assert(
@@ -679,14 +757,86 @@ async function runValidationTests() {
   const uqloadCsp = buildExternalEmbedCsp("uqload.vc");
   const premiumCsp = buildExternalEmbedCsp("fsvid.lol");
   const otherEmbedCsp = buildExternalEmbedCsp("voe.sx");
+  const noncedEmbedCsp = buildExternalEmbedCsp("uqload.vc", "nonce-for-test");
   assert(
     uqloadCsp.includes("'unsafe-eval'") &&
       premiumCsp.includes("'unsafe-eval'") &&
       !otherEmbedCsp.includes("'unsafe-eval'") &&
       uqloadCsp.includes("sandbox allow-scripts") &&
-      !buildExternalEmbedCsp("uqload.example.attacker").includes("'unsafe-eval'"),
-    "Lecture : eval est limité aux embeds UQload/FSVID, avec sandbox et sans exception pour les autres hôtes",
+      !buildExternalEmbedCsp("uqload.example.attacker").includes("'unsafe-eval'") &&
+      !uqloadCsp.includes("default-src 'self' https:") &&
+      !uqloadCsp.split("; ").find((directive) => directive.startsWith("script-src "))?.includes("'unsafe-inline'") &&
+      uqloadCsp.includes("report-uri /api/security/csp-report") &&
+      noncedEmbedCsp.includes("'nonce-nonce-for-test'") &&
+      !noncedEmbedCsp.split("; ").find((directive) => directive.startsWith("script-src "))?.includes("'unsafe-inline'"),
+    "Lecture : CSP d'embed en surveillance, sources fournisseur exactes et eval réservé à UQload/FSVID",
   );
+  const previousNodeEnv = process.env.NODE_ENV;
+  let productionHeaderRules: Awaited<ReturnType<NonNullable<typeof nextConfig.headers>>> = [];
+  try {
+    Reflect.set(process.env, "NODE_ENV", "production");
+    productionHeaderRules = await nextConfig.headers?.() ?? [];
+  } finally {
+    if (previousNodeEnv === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Reflect.set(process.env, "NODE_ENV", previousNodeEnv);
+  }
+  const securityHeaderNames = new Set(
+    productionHeaderRules.flatMap((rule) => rule.headers.map(({ key }) => key.toLowerCase())),
+  );
+  assert(
+    [
+      "strict-transport-security",
+      "x-frame-options",
+      "x-content-type-options",
+      "referrer-policy",
+      "permissions-policy",
+      "cross-origin-opener-policy",
+      "cross-origin-resource-policy",
+    ].every((name) => securityHeaderNames.has(name)),
+    "En-têtes HTTP : HSTS, protections anti-framing, politiques de permissions et d'isolation sont configurées en production",
+  );
+  const catalogRateA = getApiRatePolicy("/api/catalog/one", "GET");
+  const catalogRateB = getApiRatePolicy("/api/catalog/two", "GET");
+  const mediaRate = getApiRatePolicy("/api/media-playback", "GET");
+  assert(
+    catalogRateA.scope === catalogRateB.scope &&
+      catalogRateA.scope === "api:catalog:GET" &&
+      catalogRateA.limit === 180 &&
+      mediaRate.scope === "api:media:GET" &&
+      getApiRatePolicy("/api/unrecognized/dynamic-path", "POST").scope === "api:other:POST" &&
+      getApiRatePolicy("/api/catalog", "custom-method-1").scope === "api:catalog:OTHER" &&
+      getApiRatePolicy("/api/catalog", "custom-method-2").scope === "api:catalog:OTHER",
+    "Rate limiting API : quotas distribués par groupes fixes, sans compartiments créés pour chaque chemin dynamique",
+  );
+  assert(
+    !shouldApplyGlobalCsp("/api/embed/ext") &&
+      !shouldApplyGlobalCsp("/api/embed/ext/proxy") &&
+      shouldApplyGlobalCsp("/films/partner/4123"),
+    "CSP : les routes API, notamment les documents d'embed isolés, ne reçoivent pas la politique globale des pages",
+  );
+  const previousDevNodeEnv = process.env.NODE_ENV;
+  const previousDevAppOrigin = process.env.APP_ORIGIN;
+  const previousDevRenderExternalUrl = process.env.RENDER_EXTERNAL_URL;
+  const localDevRequest = {
+    headers: new Headers({ host: "localhost:3000" }),
+    nextUrl: new URL("http://localhost:3000/api/embed/ext"),
+  } as Parameters<typeof publicOrigin>[0];
+  try {
+    Reflect.set(process.env, "NODE_ENV", "development");
+    Reflect.deleteProperty(process.env, "APP_ORIGIN");
+    Reflect.set(process.env, "RENDER_EXTERNAL_URL", "https://web-stream-mncx.onrender.com");
+    assert(
+      publicOrigin(localDevRequest) === "http://localhost:3000",
+      "Origine publique : les bridges de lecture en développement restent sur l'origine locale malgré une URL Render configurée",
+    );
+  } finally {
+    if (previousDevNodeEnv === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Reflect.set(process.env, "NODE_ENV", previousDevNodeEnv);
+    if (previousDevAppOrigin === undefined) Reflect.deleteProperty(process.env, "APP_ORIGIN");
+    else Reflect.set(process.env, "APP_ORIGIN", previousDevAppOrigin);
+    if (previousDevRenderExternalUrl === undefined) Reflect.deleteProperty(process.env, "RENDER_EXTERNAL_URL");
+    else Reflect.set(process.env, "RENDER_EXTERNAL_URL", previousDevRenderExternalUrl);
+  }
   assert(
     buildUnavailableEmbedHtml("L'hébergeur ne répond pas.").includes("videoError"),
     "Lecture : une page proxy indisponible signale immédiatement l'échec au lecteur parent",
@@ -985,6 +1135,66 @@ async function runValidationTests() {
     assert(
       hosts.every((url) => isExternalEmbedHost(url)),
       "Proxy : Les nouveaux hébergeurs du partenaire sont reconnus",
+    );
+    assert(
+      !isExternalEmbedHost("https://uqload.com.attacker.test/e/x") &&
+        !isExternalEmbedHost("https://notuqload.vc/e/x") &&
+        !isExternalEmbedHost("http://uqload.vc/e/x") &&
+        !isExternalEmbedHost("https://uqload.vc:8443/e/x") &&
+        isExternalEmbedHost("https://cdn.uqload.vc/e/x"),
+      "Proxy : La liste des hébergeurs refuse les suffixes ressemblants, HTTP et les ports non standards",
+    );
+    assert(
+      isAllowedVidzyUrl("https://vidzy.org/movie/123") &&
+        isAllowedVidzyUrl("https://v6.vidzy.cc/gate.php") &&
+        !isAllowedVidzyUrl("https://assets.vidzy.org/player.js") &&
+        !isAllowedVidzyUrl("https://vidzy.org.attacker.test/movie/123") &&
+        !isAllowedVidzyUrl("https://vidzy.example/movie/123") &&
+        !isAllowedVidzyUrl("http://vidzy.org/movie/123") &&
+        !isAllowedVidzyUrl("https://vidzy.org:8443/movie/123"),
+      "Proxy Vidzy : seuls les domaines officiels HTTPS et leurs ports standards sont admis",
+    );
+    const vidzyBase = new URL("https://vidzy.org/embed/movie");
+    assert(
+      resolveAllowedVidzyRedirect(vidzyBase, "/player/123")?.href === "https://vidzy.org/player/123" &&
+        resolveAllowedVidzyRedirect(vidzyBase, "https://v6.vidzy.cc/gate.php")?.hostname === "v6.vidzy.cc" &&
+        resolveAllowedVidzyRedirect(vidzyBase, "https://vidzy.org.attacker.test/redirect") === null &&
+        resolveAllowedVidzyRedirect(vidzyBase, "http://vidzy.org/redirect") === null &&
+        resolveAllowedVidzyRedirect(vidzyBase, "https://127.0.0.1/redirect") === null,
+      "Proxy Vidzy : chaque redirection est revalidée contre la liste blanche HTTPS",
+    );
+    rememberRuntimeHost("strm5.uqload.vc");
+    rememberRuntimeHost("cdn.attacker.test");
+    assert(
+      isAllowedProxyUrl("https://strm5.uqload.vc/segment.m3u8", "uqload.vc") &&
+        isRuntimeHost("strm5.uqload.vc") &&
+        isRuntimeHostAllowedForContext("strm5.uqload.vc", "uqload.vc") &&
+        isRuntimeHostAllowedForContext("new-cdn.uqload.vc", "uqload.vc") &&
+        !isRuntimeHostAllowedForContext("cdn.attacker.test", "uqload.vc") &&
+        !isAllowedProxyUrl("https://cdn.attacker.test/segment.m3u8", "uqload.vc") &&
+        !isAllowedProxyUrl("http://uqload.vc/e/x") &&
+        !isAllowedProxyUrl("https://uqload.vc:8443/e/x") &&
+        !isAllowedProxyUrl("https://uqload.vc.attacker.test/e/x"),
+      "Proxy externe : les hôtes runtime restent sous le domaine fournisseur et HTTPS sur port standard est obligatoire",
+    );
+    assert(
+      !isPublicIp("127.0.0.1") &&
+        !isPublicIp("10.0.0.5") &&
+        !isPublicIp("192.0.2.1") &&
+        !isPublicIp("192.31.196.1") &&
+        !isPublicIp("198.18.0.1") &&
+        !isPublicIp("2001:db8::1") &&
+        !isPublicIp("3fff::1") &&
+        isPublicIp("1.1.1.1") &&
+        isPublicIp("2606:4700:4700::1111"),
+      "Réseau sortant : adresses privées, de documentation et réservées refusées; adresses publiques permises",
+    );
+    const serviceWorker = readFileSync("public/sw.js", "utf8");
+    assert(
+      !/\bimportScripts\s*\(/i.test(serviceWorker) &&
+        !/https?:\/\//i.test(serviceWorker) &&
+        /unregister\s*\(/.test(serviceWorker),
+      "Service Worker : aucun script tiers n'est importé et les anciens workers se désinscrivent",
     );
     const source = "https://exemple.test/e/abc?x=1&y=2";
     const proxied = `${EXT_DOC_PREFIX}${encodeURIComponent(source)}&s=signature`;

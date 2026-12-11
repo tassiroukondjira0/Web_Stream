@@ -34,6 +34,11 @@ $Whitelist = [ordered]@{
     "DATABASE_URL"                        = $null   # URL PostgreSQL poolée
     "DATABASE_READY"                      = "true"  # active PostgreSQL
     "NEXTAUTH_SECRET"                     = $null   # signature des sessions JWT
+    "OTP_SECRET"                          = $null   # HMAC des codes temporaires
+    "CRON_SECRET"                         = $null   # protège le déclenchement du nettoyage
+    "RATE_LIMIT_CLIENT_IP_HEADER"         = $null   # en-tête d'IP du proxy de confiance
+    "CSP_REPORT_URI"                      = $null   # collecteur CSP facultatif
+    "EMAILJS_SECURITY_TEMPLATE_ID"        = $null   # notification des changements sensibles
     "NEXT_PUBLIC_APP_NAME"                = $null
     "NEXT_PUBLIC_APP_URL"                 = $null   # vide => fallback Vercel
     "NEXT_PUBLIC_UMAMI_WEBSITE_ID"        = $null   # identifiant du site Umami
@@ -90,7 +95,7 @@ foreach ($name in $Whitelist.Keys) {
         continue
     }
 
-    $preview = if ($value.Length -gt 10) { $value.Substring(0, 6) + "..." } else { "***" }
+    $preview = "***"
     $plan += [pscustomobject]@{
         Name   = $name
         Value  = $value
