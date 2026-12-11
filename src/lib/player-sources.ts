@@ -181,10 +181,18 @@ export function vidzySources(playback: CatalogPlayback): PlayerSource[] {
   return sources;
 }
 
+function providerEmbedUrl(url: string, provider?: "frenchstream" | "frenchmanga" | "fstreamtv"): string {
+  if (isVidaraUrl(url)) return url;
+  if (isVidzyUrl(url)) {
+    return provider === "fstreamtv" ? `/api/embed?src=${encodeURIComponent(url)}` : url;
+  }
+  return isExternalEmbedHost(url) ? externalEmbedUrl(url) : url;
+}
+
 /** Sources du fournisseur (iframes bruts) → une entrée par flux.
  *
- * Les embeds Vidzy restent sur leur origine officielle afin que le fournisseur
- * puisse appliquer ses propres règles d'origine et de lecture.
+ * Les embeds Vidzy FStreamTV passent par le proxy Vidzy; les autres partenaires
+ * gardent leur origine officielle afin de préserver les règles de lecture.
  * Les autres hébergeurs (uqload, voe, fsvid…) refusent le hotlink : ils
  * passent par `/api/embed/ext`, qui rejoue la requête avec le référent du
  * fournisseur et réécrit les appels runtime. */
@@ -205,17 +213,8 @@ export function providerSources(
       lang: s.lang,
       season,
       episode: s.episode,
-      // Vidara redirige ses embeds vers un domaine de lecture (ex. gaqghe.com).
-      // Son API /api/stream doit être appelée sur ce domaine final : le proxy
-      // reconstruit actuellement ce chemin sur vidara.to et reçoit un 400.
-      // Laisser l'iframe suivre la redirection conserve l'origine attendue.
-      url: isVidaraUrl(s.url)
-        ? s.url
-        : isVidzyUrl(s.url)
-          ? s.url
-          : isExternalEmbedHost(s.url)
-            ? externalEmbedUrl(s.url)
-            : s.url,
+      // Vidara redirige vers son origine de lecture; garder son URL directe.
+      url: providerEmbedUrl(s.url, provider),
     }));
 }
 

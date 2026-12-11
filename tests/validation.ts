@@ -929,9 +929,15 @@ async function runValidationTests() {
   const [partnerVidzySource] = providerSources([
     { lang: "vf", episode: 1, host: "vidzy", url: "https://vidzy.cc/embed-player.html" },
   ]);
+  const [fstreamTvVidzySource] = providerSources(
+    [{ lang: "vf", episode: 1, host: "vidzy", url: "https://vidzy.org/embed-player.html" }],
+    1,
+    "fstreamtv",
+  );
   assert(
-    partnerVidzySource?.url === "https://vidzy.cc/embed-player.html",
-    "Playback : les embeds Vidzy partenaires restent sur leur origine officielle",
+    partnerVidzySource?.url === "https://vidzy.cc/embed-player.html" &&
+      fstreamTvVidzySource?.url === `/api/embed?src=${encodeURIComponent("https://vidzy.org/embed-player.html")}`,
+    "Playback : les embeds Vidzy FStreamTV passent par le proxy, les autres partenaires gardent l'origine officielle",
   );
 
   const vidzySource = {
