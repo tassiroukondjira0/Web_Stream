@@ -39,6 +39,10 @@ export function shouldApplyGlobalCsp(pathname: string): boolean {
   return !pathname.startsWith("/api/");
 }
 
+export function shouldApplyGlobalApiRateLimit(pathname: string): boolean {
+  return pathname !== "/api/security/csp-report";
+}
+
 export function buildGlobalCsp(nonce: string, reportUri: string, isDevelopment: boolean): string {
   const scriptSources = [
     "'self'",
@@ -62,7 +66,7 @@ export function buildGlobalCsp(nonce: string, reportUri: string, isDevelopment: 
     "font-src 'self' data:",
     "connect-src 'self' wss: https://cloud.umami.is https://*.paypal.com https://*.paypalobjects.com https://*.paydunya.com https://n6wxm.com https://nap5k.com https://5gvci.com",
     "media-src 'self' blob: data:",
-    "frame-src 'self' https://*.paypal.com https://*.paydunya.com https://www.youtube.com https://www.youtube-nocookie.com https://vidzy.org https://*.vidzy.org https://vidzy.cc https://*.vidzy.cc",
+    "frame-src 'self' https://*.paypal.com https://*.paydunya.com https://www.youtube.com https://www.youtube-nocookie.com https://vidzy.org https://*.vidzy.org https://vidzy.cc https://*.vidzy.cc https://vidara.to https://*.vidara.to https://vidara.net https://*.vidara.net",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -97,9 +101,11 @@ function getReportUri(): string {
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   if (pathname.startsWith("/api/")) {
-    const policy = getApiRatePolicy(pathname, request.method);
-    const retryAfter = await rateLimit(request, policy.scope, policy.limit, policy.windowMs);
-    if (retryAfter) return tooManyRequests(retryAfter);
+    if (shouldApplyGlobalApiRateLimit(pathname)) {
+      const policy = getApiRatePolicy(pathname, request.method);
+      const retryAfter = await rateLimit(request, policy.scope, policy.limit, policy.windowMs);
+      if (retryAfter) return tooManyRequests(retryAfter);
+    }
     if (!shouldApplyGlobalCsp(pathname)) return NextResponse.next();
   }
 

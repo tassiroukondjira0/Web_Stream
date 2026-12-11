@@ -24,7 +24,12 @@ import {
 import { isAllowedVidzyUrl, resolveAllowedVidzyRedirect } from "../src/lib/vidzy-security";
 import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
 import nextConfig from "../next.config";
-import { buildGlobalCsp, getApiRatePolicy, shouldApplyGlobalCsp } from "../src/proxy";
+import {
+  buildGlobalCsp,
+  getApiRatePolicy,
+  shouldApplyGlobalApiRateLimit,
+  shouldApplyGlobalCsp,
+} from "../src/proxy";
 import { buildUnavailableEmbedHtml } from "../src/lib/embed-unavailable";
 import { PLAYER_BRIDGE_SCRIPT } from "../src/lib/player-bridge";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
@@ -805,7 +810,9 @@ async function runValidationTests() {
       mediaRate.scope === "api:media:GET" &&
       getApiRatePolicy("/api/unrecognized/dynamic-path", "POST").scope === "api:other:POST" &&
       getApiRatePolicy("/api/catalog", "custom-method-1").scope === "api:catalog:OTHER" &&
-      getApiRatePolicy("/api/catalog", "custom-method-2").scope === "api:catalog:OTHER",
+      getApiRatePolicy("/api/catalog", "custom-method-2").scope === "api:catalog:OTHER" &&
+      !shouldApplyGlobalApiRateLimit("/api/security/csp-report") &&
+      shouldApplyGlobalApiRateLimit("/api/security/events"),
     "Rate limiting API : quotas distribués par groupes fixes, sans compartiments créés pour chaque chemin dynamique",
   );
   assert(
@@ -819,8 +826,13 @@ async function runValidationTests() {
     fstreamTvCsp.includes("https://www.french-streaming.tv") &&
       fstreamTvCsp.includes("https://vidzy.cc") &&
       fstreamTvCsp.includes("https://vidzy.org") &&
+      fstreamTvCsp.includes("https://vidara.to") &&
+      fstreamTvCsp.includes("https://*.vidara.to") &&
+      fstreamTvCsp.includes("https://vidara.net") &&
+      fstreamTvCsp.includes("https://*.vidara.net") &&
+      !fstreamTvCsp.includes("pioqthn.com") &&
       !fstreamTvCsp.includes("'unsafe-inline'"),
-    "CSP : l'affiche FStreamTV et l'iframe Vidzy racine sont autorisées sans assouplir les scripts inline",
+    "CSP : les iframes Vidzy/Vidara autorisées sont admises, les domaines publicitaires et scripts inline restent bloqués",
   );
   const previousDevNodeEnv = process.env.NODE_ENV;
   const previousDevAppOrigin = process.env.APP_ORIGIN;
