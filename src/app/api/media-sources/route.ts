@@ -4,18 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { resolvePlaybackByTmdbId } from "@/lib/vidzy";
 import { providerSources, vidzySources, type PlayerSource } from "@/lib/player-sources";
 import {
-  fetchMovieEmbeds as fetchFStreamTvMovieEmbeds,
-  fetchSeriesDetail as fetchFStreamTvSeriesDetail,
-} from "@/modules/providers/fstreamtv/fstreamtv.client";
-import {
   fetchMovieEmbeds as fetchPartnerMovieEmbeds,
   fetchSeriesDetail as fetchPartnerSeriesDetail,
 } from "@/modules/providers/partner/partner.client";
-import {
-  resolveAllPartnerPlaybackSources,
-  resolveComplementaryPartnerPlaybackSources,
-  resolveFStreamTvPlaybackSources,
-} from "@/lib/partner-playback";
+import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
 import { publicOrigin } from "@/lib/public-origin";
 import {
   isEpisodicContentType,
@@ -33,10 +25,14 @@ export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const id = searchParams.get("id");
   const contentType = normalizeMediaContentType(searchParams.get("type"));
-  const provider = (searchParams.get("provider") || "FSTREAMTV").toUpperCase();
+  const requestedProvider = (searchParams.get("provider") || "FRENCHSTREAM").toUpperCase();
+  const provider = requestedProvider === "PARTNER" ? "FRENCHSTREAM" : requestedProvider;
 
   if (!id) {
     return NextResponse.json({ error: "Identifiant id requis." }, { status: 400 });
+  }
+  if (provider !== "TMDB" && provider !== "FRENCHSTREAM") {
+    return NextResponse.json({ error: "Fournisseur non pris en charge." }, { status: 400 });
   }
 
   try {
@@ -46,9 +42,7 @@ export async function GET(request: NextRequest) {
     // 1. Recherche des métadonnées dans Prisma si possible
     const asset = await prisma.providerAsset
       .findFirst({
-        where: {
-          OR: [{ externalId: id }, { id: id }],
-        },
+        where: { provider, externalId: id },
         select: { title: true, releaseYear: true, contentType: true, provider: true },
       })
       .catch(() => null);
@@ -81,48 +75,8 @@ export async function GET(request: NextRequest) {
 
         sources.push(...partnerSources);
       }
-    } else if (provider === "FSTREAMTV") {
-      // 3. Fournisseur FStreamTV
-      if (contentType === "MOVIE") {
-        // Recherche uniquement avec l'identifiant exact du fournisseur.
-        // On évite les correspondances approximatives par titre.
-        const embeds = await fetchFStreamTvMovieEmbeds(id).catch(() => []);
-
-        if (embeds.length > 0) {
-          sources.push(
-            ...providerSources(
-              embeds.map(({ host, url }) => ({
-                lang: "vf",
-                episode: 1,
-                host,
-                url,
-              })),
-              1,
-              "fstreamtv"
-            )
-          );
-        }
-      } else {
-        // Série FStreamTV
-        const detail = await fetchFStreamTvSeriesDetail(id).catch(() => null);
-
-        if (detail?.streams && detail.streams.length > 0) {
-          sources.push(...providerSources(detail.streams, 1, "fstreamtv"));
-        }
-      }
-
-      if (title) {
-        sources.push(
-          ...(await resolveComplementaryPartnerPlaybackSources(
-            "fstreamtv",
-            title,
-            contentType,
-            releaseYear,
-          ).catch(() => [])),
-        );
-      }
     } else {
-      // 4. Fournisseur Partenaire (FrenchStream)
+      // Fournisseur partenaire unique (FrenchStream)
       if (contentType === "MOVIE") {
         // Recherche uniquement avec l'identifiant exact du fournisseur.
         const embeds = await fetchPartnerMovieEmbeds(id).catch(() => []);
@@ -149,15 +103,6 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      if (title && (provider === "FRENCHSTREAM" || provider === "PARTNER")) {
-        sources.push(
-          ...(await resolveFStreamTvPlaybackSources(
-            title,
-            contentType,
-            releaseYear,
-          ).catch(() => [])),
-        );
-      }
     }
 
     // Déduplication par URL

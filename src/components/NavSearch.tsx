@@ -11,7 +11,6 @@ export function NavSearch() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Result[]>([]);
   const [loading, setLoading] = useState(false);
-  const [dropdownTop, setDropdownTop] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
@@ -51,23 +50,6 @@ export function NavSearch() {
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
-
-  useEffect(() => {
-    if (!open || !query.trim()) return;
-    const updateTop = () => {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        setDropdownTop(rect.bottom + 8);
-      }
-    };
-    updateTop();
-    window.addEventListener("resize", updateTop);
-    window.addEventListener("scroll", updateTop, { passive: true });
-    return () => {
-      window.removeEventListener("resize", updateTop);
-      window.removeEventListener("scroll", updateTop);
-    };
-  }, [open, query]);
 
   if (!open) {
     return (
@@ -121,7 +103,7 @@ export function NavSearch() {
       </form>
 
       {query.trim() && (
-        <div className="fixed left-0 right-0 max-h-[520px] overflow-y-auto rounded-xl border border-white/10 bg-zinc-900 shadow-2xl z-50" style={{ top: dropdownTop }}>
+        <div className="absolute left-1/2 top-full z-50 mt-2 max-h-[520px] w-screen -translate-x-1/2 overflow-y-auto rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
           {loading && (
             <div className="px-4 py-3 text-xs text-zinc-400">Recherche…</div>
           )}

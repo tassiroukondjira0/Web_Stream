@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { PLAYER_BRIDGE_SCRIPT } from "@/lib/player-bridge";
 import { isAllowedVidzyUrl, requestVidzy } from "@/lib/vidzy-security";
+import { createUnavailableEmbedResponse } from "@/lib/embed-unavailable";
 
 /**
  * Proxy d'embed Vidzy avec injection du token `gk`.
@@ -23,6 +24,7 @@ import { isAllowedVidzyUrl, requestVidzy } from "@/lib/vidzy-security";
 const VIDZY_BASE = "https://vidzy.org";
 const GATE_URL = "https://v6.vidzy.cc/gate.php";
 const GK_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 h; renouvelé à la prochaine requête après expiration.
+const VIDZY_GATE_TIMEOUT_MS = 1_500;
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
@@ -54,6 +56,7 @@ async function fetchGk(): Promise<string | null> {
         Referer: `${VIDZY_BASE}/`,
         Origin: VIDZY_BASE,
       },
+      timeoutMs: VIDZY_GATE_TIMEOUT_MS,
       maxBytes: 64 * 1024,
     });
     if (!res || res.status < 200 || res.status >= 300) return null;
@@ -68,8 +71,10 @@ async function fetchGk(): Promise<string | null> {
   }
 }
 
-/** Récupère le HTML d'une page Vidzy avec les headers appropriés. */
-async function fetchVidzyHtml(url: string): Promise<{ html: string; url: URL } | null> {
+/** Récupère une page Vidzy avec les headers appropriés. */
+async function fetchVidzyHtml(
+  url: string,
+): Promise<{ html: string; url: URL; status: number } | null> {
   try {
     const res = await requestVidzy(url, {
       headers: {
@@ -79,8 +84,8 @@ async function fetchVidzyHtml(url: string): Promise<{ html: string; url: URL } |
       },
       maxBytes: 4 * 1024 * 1024,
     });
-    if (!res || res.status < 200 || res.status >= 300) return null;
-    return { html: res.body.toString("utf8"), url: res.url };
+    if (!res) return null;
+    return { html: res.body.toString("utf8"), url: res.url, status: res.status };
   } catch {
     return null;
   }
@@ -397,20 +402,23 @@ export async function GET(request: NextRequest) {
   } else {
     const wrapperPage = await fetchVidzyHtml(wrapperUrl.href);
     if (!wrapperPage) {
-      return new Response("Page wrapper indisponible", { status: 502 });
+      return createUnavailableEmbedResponse("La page Vidzy ne répond pas.");
+    }
+    if (wrapperPage.status < 200 || wrapperPage.status >= 300) {
+      return createUnavailableEmbedResponse(`La page Vidzy a répondu HTTP ${wrapperPage.status}.`);
     }
     const extracted = extractEmbedUrl(wrapperPage.html);
     if (!extracted) {
-      return new Response("Embed introuvable", { status: 502 });
+      return createUnavailableEmbedResponse("La source de lecture Vidzy est introuvable.");
     }
     try {
       const extractedUrl = new URL(extracted, wrapperPage.url);
       if (!isAllowedVidzyUrl(extractedUrl)) {
-        return new Response("Domaine d'embed non autorisé", { status: 403 });
+        return createUnavailableEmbedResponse("L’origine de lecture Vidzy n’est pas autorisée.");
       }
       embedUrl = extractedUrl.href;
     } catch {
-      return new Response("URL d'embed invalide", { status: 502 });
+      return createUnavailableEmbedResponse("L’adresse de lecture Vidzy est invalide.");
     }
   }
 
@@ -418,13 +426,14 @@ export async function GET(request: NextRequest) {
     return new Response("Domaine d'embed non autorisé", { status: 403 });
   }
 
-  // 2. Récupérer le token gk (whitelisté côté serveur).
-  const gk = await fetchGk();
-
-  // 3. Récupérer le HTML de l'embed.
-  const embedPage = await fetchVidzyHtml(embedUrl);
+  // Le gate est facultatif : le récupérer en parallèle pour ne pas retarder
+  // l'affichage du lecteur quand l'endpoint de token est indisponible.
+  const [gk, embedPage] = await Promise.all([fetchGk(), fetchVidzyHtml(embedUrl)]);
   if (!embedPage) {
-    return new Response("Embed indisponible", { status: 502 });
+    return createUnavailableEmbedResponse("La source de lecture Vidzy ne répond pas.");
+  }
+  if (embedPage.status < 200 || embedPage.status >= 300) {
+    return createUnavailableEmbedResponse(`La source Vidzy a répondu HTTP ${embedPage.status}.`);
   }
   const finalEmbedUrl = embedPage.url.href;
 

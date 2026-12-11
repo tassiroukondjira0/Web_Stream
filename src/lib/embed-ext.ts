@@ -11,6 +11,7 @@
 
 import { isIP } from "node:net";
 import { isPublicIp } from "@/lib/outbound-network";
+import { FRENCHSTREAM_BASE_URL } from "@/lib/provider-domains";
 
 export const EMBED_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
@@ -187,23 +188,10 @@ export function originalEmbedUrl(url: string): string | null {
 }
 
 /**
- * Référent envoyé aux hébergeurs. Ordre de résolution :
- *  1. le domaine du fournisseur de repli `FSTREAMTV_DOMAIN` (fournisseur actif) ;
- *  2. le premier domaine de `PARTNER_DOMAINS` (partenaire principal, si présent) ;
- *  3. le domaine historique de repli.
+ * Référent envoyé aux hébergeurs du seul partenaire actif.
  */
 export function partnerReferer(): string {
-  // Les embeds (uqload, premium/fsvid…) sont publiés par le partenaire
-  // principal (`PARTNER_DOMAINS`) ; c'est son domaine qui est mis en liste
-  // blanche par les hébergeurs (fsvid renvoie 403 pour le domaine de repli).
-  // On privilégie donc le partenaire principal, avec repli sur le fournisseur
-  // de secours puis sur le domaine historique.
-  const raw =
-    process.env.PARTNER_DOMAINS?.split(",")[0]?.trim() ||
-    process.env.FSTREAMTV_DOMAIN?.trim();
-  if (!raw) return "https://www.french-streaming.tv/";
-  const base = raw.startsWith("http") ? raw : `https://${raw}`;
-  return base.endsWith("/") ? base : `${base}/`;
+  return `${FRENCHSTREAM_BASE_URL}/`;
 }
 
 /**

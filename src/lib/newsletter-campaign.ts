@@ -3,7 +3,7 @@ import { buildNewsletterDigest, getNewsletterPeriodKey } from "@/lib/newsletter-
 import { sendNewsletterCampaign } from "@/lib/resend-newsletter";
 
 const CONTENT_TYPES = ["MOVIE", "SERIES", "ANIME"] as const;
-const NEWSLETTER_PROVIDERS = ["FRENCHMANGA", "FRENCHSTREAM", "FSTREAMTV", "TMDB"];
+const NEWSLETTER_PROVIDERS = ["FRENCHMANGA", "FRENCHSTREAM", "TMDB"];
 
 export interface NewsletterRunResult {
   success: boolean;

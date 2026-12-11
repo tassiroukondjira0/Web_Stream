@@ -1,17 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeTitleKey } from "@/lib/title-key";
-import { mergePlayerSources, providerSources, type PlayerSource } from "@/lib/player-sources";
+import { providerSources, type PlayerSource } from "@/lib/player-sources";
 import { filterPlayableSources } from "@/lib/embed-health";
 import {
   PARTNER_PROVIDER,
   fetchMovieEmbeds,
   fetchSeriesDetail,
 } from "@/modules/providers/partner/partner.client";
-import {
-  FSTREAMTV_PROVIDER,
-  fetchMovieEmbeds as fetchFStreamTvMovieEmbeds,
-  fetchSeriesDetail as fetchFStreamTvSeriesDetail,
-} from "@/modules/providers/fstreamtv/fstreamtv.client";
 
 /**
  * Resolves provider embeds for an exact title/year match so TMDB catalogue
@@ -35,53 +30,14 @@ export async function resolvePartnerPlaybackSources(
   });
 }
 
-/**
- * Résout les flux de FStreamTV avec les mêmes règles de correspondance que le
- * partenaire principal; les deux fournisseurs peuvent être combinés.
- */
-export async function resolveFStreamTvPlaybackSources(
-  title: string,
-  contentType: "MOVIE" | "SERIES" | "ANIME",
-  year: number | null,
-  season = 1,
-): Promise<PlayerSource[]> {
-  return resolveProviderSources(
-    FSTREAMTV_PROVIDER,
-    "fstreamtv",
-    title,
-    contentType,
-    year,
-    season,
-    { fetchSeriesDetail: fetchFStreamTvSeriesDetail, fetchMovieEmbeds: fetchFStreamTvMovieEmbeds },
-  );
-}
-
-/** Résout les sources lisibles publiées par les deux fournisseurs partenaires. */
+/** Résout les sources lisibles publiées par le fournisseur partenaire. */
 export async function resolveAllPartnerPlaybackSources(
   title: string,
   contentType: "MOVIE" | "SERIES" | "ANIME",
   year: number | null,
   season = 1,
 ): Promise<PlayerSource[]> {
-  const [partnerSources, fstreamTvSources] = await Promise.all([
-    resolvePartnerPlaybackSources(title, contentType, year, season).catch(() => []),
-    resolveFStreamTvPlaybackSources(title, contentType, year, season).catch(() => []),
-  ]);
-
-  return mergePlayerSources(partnerSources, fstreamTvSources);
-}
-
-/** Résout le fournisseur partenaire alternatif à celui de la fiche courante. */
-export function resolveComplementaryPartnerPlaybackSources(
-  primaryProvider: "frenchstream" | "fstreamtv",
-  title: string,
-  contentType: "MOVIE" | "SERIES" | "ANIME",
-  year: number | null,
-  season = 1,
-): Promise<PlayerSource[]> {
-  return primaryProvider === "fstreamtv"
-    ? resolvePartnerPlaybackSources(title, contentType, year, season)
-    : resolveFStreamTvPlaybackSources(title, contentType, year, season);
+  return resolvePartnerPlaybackSources(title, contentType, year, season).catch(() => []);
 }
 
 type ProviderDetail = Awaited<ReturnType<typeof fetchSeriesDetail>>;
@@ -94,7 +50,7 @@ type ProviderEmbeds = Awaited<ReturnType<typeof fetchMovieEmbeds>>;
  */
 async function resolveProviderSources(
   provider: string,
-  providerKey: "frenchstream" | "fstreamtv",
+  providerKey: "frenchstream",
   title: string,
   contentType: "MOVIE" | "SERIES" | "ANIME",
   year: number | null,
@@ -187,7 +143,7 @@ async function resolveProviderSources(
  */
 async function firstPlayableMovieSources(
   matches: { externalId: string; title: string; releaseYear: number | null }[],
-  providerKey: "frenchstream" | "fstreamtv",
+  providerKey: "frenchstream",
   fetchMovieEmbeds: (externalId: string) => Promise<ProviderEmbeds>,
 ): Promise<PlayerSource[]> {
   for (const asset of matches.slice(0, 5)) {

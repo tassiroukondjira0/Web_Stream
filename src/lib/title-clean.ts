@@ -39,7 +39,7 @@ export function cleanTitle(title: string | null | undefined): string {
  * Exemple : "tmdb-movie-15139014" → "15139014" (fallback, mieux que le slug brut)
  */
 export function slugToFallbackTitle(slug: string): string {
-  const m = slug.match(/^(?:partner|frenchmanga|tmdb|fstreamtv)-(?:movie|series|anime)-(.+)$/i);
+  const m = slug.match(/^[a-z0-9]+-(?:movie|series|anime)-(.+)$/i);
   if (m) {
     return m[1].replace(/[-_]/g, ' ').trim();
   }

@@ -181,25 +181,23 @@ export function vidzySources(playback: CatalogPlayback): PlayerSource[] {
   return sources;
 }
 
-function providerEmbedUrl(url: string, provider?: "frenchstream" | "frenchmanga" | "fstreamtv"): string {
+function providerEmbedUrl(url: string): string {
   if (isVidaraUrl(url)) return url;
-  if (isVidzyUrl(url)) {
-    return provider === "fstreamtv" ? `/api/embed?src=${encodeURIComponent(url)}` : url;
-  }
+  if (isVidzyUrl(url)) return url;
   return isExternalEmbedHost(url) ? externalEmbedUrl(url) : url;
 }
 
 /** Sources du fournisseur (iframes bruts) → une entrée par flux.
  *
- * Les embeds Vidzy FStreamTV passent par le proxy Vidzy; les autres partenaires
- * gardent leur origine officielle afin de préserver les règles de lecture.
+ * Les embeds Vidzy gardent leur origine officielle afin de préserver les règles
+ * de lecture du fournisseur.
  * Les autres hébergeurs (uqload, voe, fsvid…) refusent le hotlink : ils
  * passent par `/api/embed/ext`, qui rejoue la requête avec le référent du
  * fournisseur et réécrit les appels runtime. */
 export function providerSources(
   streams: { lang: string; episode: number; host: string; url: string }[],
   season = 1,
-  provider?: "frenchstream" | "frenchmanga" | "fstreamtv",
+  provider?: "frenchstream" | "frenchmanga",
 ): PlayerSource[] {
   return streams
     .filter((s) =>
@@ -214,7 +212,7 @@ export function providerSources(
       season,
       episode: s.episode,
       // Vidara redirige vers son origine de lecture; garder son URL directe.
-      url: providerEmbedUrl(s.url, provider),
+      url: providerEmbedUrl(s.url),
     }));
 }
 

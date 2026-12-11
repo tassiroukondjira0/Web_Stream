@@ -830,7 +830,7 @@ export type $ProviderAssetPayload<ExtArgs extends runtime.Types.Extensions.Inter
     /**
      * Vrai si au moins une source de lecture est connue pour ce titre (Vidzy
      * ou un fournisseur de repli homologue). Calculé par la passe de couverture
-     * (scripts/coverage-fstreamtv.ts). Les grilles ne listent que hasSources=true
+     * (scripts/coverage-providers.ts). Les grilles ne listent que hasSources=true
      * pour ne pas exposer de fiches sans lecteur.
      */
     hasSources: boolean

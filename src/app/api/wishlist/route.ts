@@ -71,7 +71,7 @@ export async function GET(request: Request) {
 
     if (slugs.length > 0) {
       const externalIds = slugs.map((slug) => {
-        const m = slug.match(/^(?:partner|frenchmanga|tmdb|fstreamtv)-(?:movie|series|anime)-(.+)$/);
+        const m = slug.match(/^[a-z0-9]+-(?:movie|series|anime)-(.+)$/i);
         return m ? m[1] : slug;
       });
 
@@ -103,7 +103,7 @@ export async function GET(request: Request) {
       // Associer les affiches et titres des providerAssets
       for (const slug of slugs) {
         if (posterMap[slug] && titleMap[slug]) continue;
-        const m = slug.match(/^(?:partner|frenchmanga|tmdb|fstreamtv)-(?:movie|series|anime)-(.+)$/);
+        const m = slug.match(/^[a-z0-9]+-(?:movie|series|anime)-(.+)$/i);
         const id = m ? m[1] : slug;
         const asset = providerAssets.find((a) => a.externalId === id);
         if (asset?.posterUrl && !posterMap[slug]) {

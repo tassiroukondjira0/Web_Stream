@@ -97,21 +97,15 @@ export function PullToRefresh() {
 
   if (pullDistance === 0 && !refreshing) return null;
 
-  const progress = Math.min(pullDistance / PULL_THRESHOLD, 1);
-  const rotation = refreshing ? undefined : `${progress * 360}deg`;
-
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex justify-center transition-all duration-200"
-      style={{
-        transform: `translateY(${Math.max(pullDistance - 15, 8)}px)`,
-        opacity: Math.max(progress, refreshing ? 1 : 0),
-      }}
+      className={`pointer-events-none fixed inset-x-0 top-0 z-[100] flex justify-center transition-all duration-200 ${
+        refreshing ? "translate-y-12 opacity-100" : "translate-y-8 opacity-100"
+      }`}
     >
       <div className="flex items-center gap-2 rounded-full border border-violet-500/30 bg-zinc-900/90 px-3.5 py-1.5 shadow-2xl backdrop-blur-md">
         <RefreshCw
           className={`h-4 w-4 text-violet-400 ${refreshing ? "animate-spin" : ""}`}
-          style={{ transform: rotation ? `rotate(${rotation})` : undefined }}
         />
         <span className="text-xs font-medium text-zinc-200">
           {refreshing

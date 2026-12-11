@@ -2,7 +2,7 @@
  * Client du fournisseur partenaire (scraping DLE best-effort).
  *
  * Le site sert une page anti-bot aux clients non-navigateur : on envoie un
- * User-Agent Chrome et on essaie les domaines miroirs dans l'ordre. Toutes les
+ * User-Agent Chrome. Toutes les
  * erreurs sont absorbées (retour vide) : la synchro ne doit jamais casser le
  * site (§11).
  */
@@ -14,23 +14,11 @@ import type {
   PartnerMovieEmbed,
   PartnerStream,
 } from "./partner.types";
+import { FRENCHSTREAM_DOMAINS } from "@/lib/provider-domains";
 
 export const PARTNER_PROVIDER = "FRENCHSTREAM";
 
-/**
- * Domaines du fournisseur (essai dans l'ordre), définis via `PARTNER_DOMAINS`
- * (séparés par des virgules) : quand le fournisseur fait tourner ses
- * domaines, on met à jour la variable sans redéployer de code. Sans cette
- * variable, le fournisseur est inactif (toutes les fonctions retournent
- * vide) et seuls nos lecteurs hébergés (Vidzy TMDB) sont proposés.
- */
-const PARTNER_DOMAINS = process.env.PARTNER_DOMAINS
-  ?.split(",")
-  .map((d) => d.trim())
-  .filter(Boolean)
-  .map((d) => (d.startsWith("http") ? d : `https://${d}`));
-
-const DOMAINS: readonly string[] = PARTNER_DOMAINS?.length ? PARTNER_DOMAINS : [];
+const DOMAINS: readonly string[] = FRENCHSTREAM_DOMAINS;
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
@@ -43,7 +31,7 @@ function headers(extra?: Record<string, string>): Record<string, string> {
   return { "User-Agent": USER_AGENT, Accept: "*/*", ...extra };
 }
 
-/** Domaine opérationnel (résolu une fois, avec repli sur le miroir). */
+/** Domaine opérationnel unique du fournisseur partenaire. */
 async function getBaseUrl(): Promise<string> {
   if (!DOMAINS.length) return "";
   if (cachedBase) return cachedBase;
@@ -54,9 +42,8 @@ async function getBaseUrl(): Promise<string> {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (res.ok) {
-        // Une page réelle exposes les vignettes DLE ; un miroir mort ou un
-        // défi anti-bot peut répondre 200 avec un corps vide — on passe alors
-        // au domaine suivant au lieu de le mettre en cache.
+        // Une page réelle expose les vignettes DLE ; un défi anti-bot peut
+        // répondre 200 avec un corps vide.
         const body = await res.text();
         if (body.length > 1000) {
           cachedBase = domain;
@@ -64,7 +51,7 @@ async function getBaseUrl(): Promise<string> {
         }
       }
     } catch {
-      // Domaine injoignable : on tente le suivant.
+      // Domaine injoignable : le fournisseur restera indisponible cette fois.
     }
   }
   cachedBase = DOMAINS[0];

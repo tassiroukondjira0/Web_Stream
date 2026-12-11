@@ -29,7 +29,6 @@ import {
   resolveDisplayedEpisodes,
   seasonNumberFromTitle,
 } from "@/lib/episode-list";
-import { resolveComplementaryPartnerPlaybackSources } from "@/lib/partner-playback";
 import { isProviderAssetEligible } from "@/lib/video-object";
 import {
   fetchSeriesDetail,
@@ -141,17 +140,9 @@ export default async function PartnerSeriesPage({
     detail && ficheSeason === activeSeason
       ? providerSources(detail.streams, ficheSeason, "frenchstream")
       : [];
-  const complementarySources = await resolveComplementaryPartnerPlaybackSources(
-    "frenchstream",
-    title,
-    "SERIES",
-    asset?.releaseYear ?? null,
-    activeSeason,
-  ).catch(() => []);
   const sources = [
     ...(playback?.available ? vidzySources(playback) : []),
     ...providerSrcs,
-    ...complementarySources,
   ];
 
   if (sources.length === 0) {

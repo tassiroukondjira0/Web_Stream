@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { resolvePartnerPlaybackSources, resolveFStreamTvPlaybackSources } from "@/lib/partner-playback";
+import { resolvePartnerPlaybackSources } from "@/lib/partner-playback";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -31,22 +31,11 @@ export async function GET(request: Request) {
           1
         ).catch(() => []);
 
-        const fallbackSources =
-          partnerSources.length > 0
-            ? []
-            : await resolveFStreamTvPlaybackSources(
-                asset.title,
-                asset.contentType,
-                asset.releaseYear ?? null,
-                1
-              ).catch(() => []);
-
-        const allSources = [...partnerSources, ...fallbackSources];
-        if (allSources.length > 0 && allSources[0].url) {
+        if (partnerSources.length > 0 && partnerSources[0].url) {
           return NextResponse.json({
-            videoUrl: allSources[0].url,
+            videoUrl: partnerSources[0].url,
             type: "embed",
-            sources: allSources.map((s) => ({ label: s.label, url: s.url, lang: s.lang })),
+            sources: partnerSources.map((s) => ({ label: s.label, url: s.url, lang: s.lang })),
           });
         }
       }

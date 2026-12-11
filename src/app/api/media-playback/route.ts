@@ -8,7 +8,7 @@
  * Retourne :
  * - Métadonnées (titre, affiche, année, synopsis, nombre d'épisodes)
  * - Grille Vidzy (saisons avec listes d'épisodes, langues disponibles)
- * - Sources partenaires (FStreamTV, Partner)
+ * - Sources du fournisseur partenaire
  * - Détails TMDB des saisons/épisodes (nom, overview, still)
  * - Liste plate de PlayerSource pour le lecteur
  */

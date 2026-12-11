@@ -62,7 +62,7 @@ export function buildGlobalCsp(nonce: string, reportUri: string, isDevelopment: 
     "script-src-attr 'none'",
     `style-src 'self' 'nonce-${nonce}' https://*.paypal.com`,
     "style-src-attr 'none'",
-    "img-src 'self' data: blob: https://image.tmdb.org https://www.french-streaming.tv https://*.cinemax-stream.site https://*.paypal.com https://*.paypalobjects.com",
+    "img-src 'self' data: blob: https://image.tmdb.org https://french-stream.net https://*.cinemax-stream.site https://*.paypal.com https://*.paypalobjects.com",
     "font-src 'self' data:",
     "connect-src 'self' wss: https://cloud.umami.is https://*.paypal.com https://*.paypalobjects.com https://*.paydunya.com https://n6wxm.com https://nap5k.com https://5gvci.com",
     "media-src 'self' blob: data:",

@@ -4,13 +4,13 @@ import { prisma } from "@/lib/prisma";
  * Résolution groupée slug → affiche + titre.
  *
  * Les favoris, la liste de souhaits et la progression de lecture stockent un
- * slug pouvant désigner un `Media` local ou un asset partenaire
- * (`partner-series-…`, `tmdb-movie-…`, `frenchmanga-anime-…`, `fstreamtv-…`).
+ * slug pouvant désigner un `Media` local ou un asset fournisseur
+ * (`partner-series-…`, `tmdb-movie-…`, `frenchmanga-anime-…`).
  * Aucune FK n'existe vers ces assets : on fait donc deux requêtes et on
  * associe les résultats en mémoire.
  */
 const SLUG_PATTERN =
-  /^(?:partner|frenchmanga|tmdb|fstreamtv)-(?:movie|series|anime)-(.+)$/;
+  /^[a-z0-9]+-(?:movie|series|anime)-(.+)$/i;
 
 export function slugExternalId(slug: string): string {
   const match = slug.match(SLUG_PATTERN);

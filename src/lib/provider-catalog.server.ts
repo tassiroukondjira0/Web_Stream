@@ -22,17 +22,14 @@ const PARTNER_PROVIDER = "FRENCHSTREAM";
 /** Fournisseur French-Manga (animés). */
 const FRENCHMANGA_PROVIDER = "FRENCHMANGA";
 
-/** Fournisseur de repli `french-streaming.tv`. */
-const FSTREAMTV_PROVIDER = "FSTREAMTV";
-
 /** Fournisseur TMDB. */
 const TMDB_PROVIDER = "TMDB";
 
 /** Fournisseurs alimentant les grilles films / séries. */
-const MOVIE_SERIES_PROVIDERS = [PARTNER_PROVIDER, FSTREAMTV_PROVIDER, TMDB_PROVIDER];
+const MOVIE_SERIES_PROVIDERS = [PARTNER_PROVIDER, TMDB_PROVIDER];
 
 /** Fournisseurs alimentant la grille animés. */
-const ANIME_PROVIDERS = [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, FSTREAMTV_PROVIDER, TMDB_PROVIDER];
+const ANIME_PROVIDERS = [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, TMDB_PROVIDER];
 
 const ASSET_SELECT = {
   externalId: true,
@@ -151,7 +148,7 @@ export async function getLatestPartnerAssets(limit = 60): Promise<ProviderCatalo
   try {
     const rows = await prisma.providerAsset.findMany({
       where: {
-        provider: { in: [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, FSTREAMTV_PROVIDER, TMDB_PROVIDER] },
+        provider: { in: [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, TMDB_PROVIDER] },
         isPublished: true,
         isDuplicate: false,
         hasSources: true,
@@ -286,7 +283,7 @@ export async function searchPartnerAssets(
   try {
     const rows = await prisma.providerAsset.findMany({
       where: {
-        provider: { in: [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, FSTREAMTV_PROVIDER, TMDB_PROVIDER] },
+        provider: { in: [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, TMDB_PROVIDER] },
         contentType: { in: ["MOVIE", "SERIES", "ANIME"] },
         isPublished: true,
         isDuplicate: false,

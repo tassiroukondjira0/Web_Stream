@@ -1,9 +1,6 @@
 import { vidzySources } from "@/lib/player-sources";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
-import {
-  resolveFStreamTvPlaybackSources,
-  resolvePartnerPlaybackSources,
-} from "@/lib/partner-playback";
+import { resolvePartnerPlaybackSources } from "@/lib/partner-playback";
 import { SourcePlayer } from "@/components/SourcePlayer";
 import { VideoObjectJsonLd } from "@/components/VideoObjectJsonLd";
 import type { VideoObjectData } from "@/lib/video-object";
@@ -45,19 +42,9 @@ export async function VidzyPlayer({
     activeSeason,
   ).catch(() => []);
 
-  // Repli : si le partenaire principal n'expose aucune source lisible, on tente
-  // le fournisseur secondaire (`french-streaming.tv`, moteur distinct).
-  const fallbackSources =
-    partnerSources.length > 0
-      ? []
-      : await resolveFStreamTvPlaybackSources(cleanTitle, contentType, year, activeSeason).catch(
-          () => [],
-        );
-
   const sources = [
     ...(playback?.available ? vidzySources(playback) : []),
     ...partnerSources,
-    ...fallbackSources,
   ];
 
   if (sources.length === 0) return null;

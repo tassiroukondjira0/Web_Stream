@@ -86,12 +86,6 @@ const FRENCHMANGA_PROVIDER = "FRENCHMANGA";
 void FRENCHMANGA_PROVIDER;
 
 /**
- * Fournisseur de repli `french-streaming.tv` (films + séries). Alimente les
- * grilles en complément de TMDB/FRENCHSTREAM et sert de source à la lecture.
- */
-const FSTREAMTV_PROVIDER = "FSTREAMTV";
-
-/**
  * Fournisseur TMDB (films + séries) — catalogue de métadonnées TMDB lu via
  * Vidzy. `externalId` y est l'identifiant TMDB (lecture directe, sans
  * résolution par titre).
@@ -125,17 +119,13 @@ export function providerItemHref(
       ? `/series/partner/${item.externalId}`
       : `/films/partner/${item.externalId}`;
   }
-  if (item.provider === FSTREAMTV_PROVIDER) {
-    return item.contentType === "SERIES"
-      ? `/series/fstreamtv/${item.externalId}`
-      : `/films/fstreamtv/${item.externalId}`;
-  }
-  // FrenchManga (animés) : lecteur dédié `/animes/frenchmanga/`.
-  return `/animes/frenchmanga/${item.externalId}`;
+  return item.contentType === "SERIES"
+    ? `/series/partner/${item.externalId}`
+    : `/films/partner/${item.externalId}`;
 }
 
 export function providerSlugHref(slug: string): string {
-  const m = slug.match(/^(partner|frenchmanga|tmdb|fstreamtv)-(movie|series|anime)-(.+)$/i);
+  const m = slug.match(/^([a-z0-9]+)-(movie|series|anime)-(.+)$/i);
   if (!m) {
     return `/films/${slug}`;
   }
@@ -155,10 +145,6 @@ export function providerSlugHref(slug: string): string {
   if (normalizedProvider === "tmdb") {
     return isSeries ? `/series/tmdb/${id}` : `/films/tmdb/${id}`;
   }
-  if (normalizedProvider === "fstreamtv") {
-    return isSeries ? `/series/fstreamtv/${id}` : `/films/fstreamtv/${id}`;
-  }
-
   return isSeries ? `/series/partner/${id}` : `/films/partner/${id}`;
 }
 

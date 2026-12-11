@@ -2,7 +2,7 @@
  * Nettoie les doublons ProviderAsset : un même titre ne doit pas exister
  * à la fois comme MOVIE et SERIES pour un même provider.
  *
- * Le site source (french-streaming.tv, partenaire) peut lister un même titre
+ * Le site source (french-stream.net, partenaire) peut lister un même titre
  * dans les sections films ET séries. Ce script supprime les entrées SERIES
  * quand une entrée MOVIE existe déjà pour le même (provider, externalId).
  *

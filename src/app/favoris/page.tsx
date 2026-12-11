@@ -156,9 +156,9 @@ function slugToHref(slug: string): string {
 
 /** Libellé lisible à partir d'un slug (sans appel réseau), sans suffixe de type. */
 function prettyTitle(slug: string): string {
-  const m = slug.match(/^(partner|frenchmanga|tmdb|fstreamtv)-(movie|series|anime)-(.+)$/);
+  const m = slug.match(/^[a-z0-9]+-(?:movie|series|anime)-(.+)$/i);
   if (m) {
-    return cleanTitle(humanize(m[3]));
+    return cleanTitle(humanize(m[1]));
   }
   return cleanTitle(humanize(slug));
 }

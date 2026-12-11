@@ -3,7 +3,7 @@
  * selon qu'un fournisseur de repli expose un titre homologue.
  *
  * Un titre TMDB est marqué `hasSources=true` si :
- *   1. un asset d'un fournisseur de streaming (FSTREAMTV / FRENCHSTREAM /
+ *   1. un asset d'un fournisseur de streaming (FRENCHSTREAM /
  *      FRENCHMANGA) porte le même titre normalisé (et la même année quand elle
  *      est connue) — critère calculé en base, rapide ; ou
  *   2. (option `--check-vidzy`) l'API Vidzy annonce sa disponibilité pour
@@ -21,7 +21,7 @@ import { normalizeTitleKey } from "@/lib/title-key";
 import { fetchVidzyAvailability } from "@/lib/vidzy";
 
 /** Fournisseurs de streaming (leur fiche expose des flux). */
-const STREAM_PROVIDERS = ["FSTREAMTV", "FRENCHSTREAM", "FRENCHMANGA"] as const;
+const STREAM_PROVIDERS = ["FRENCHSTREAM", "FRENCHMANGA"] as const;
 
 const VIDZY_CONCURRENCY = 12;
 const UPDATE_CHUNK = 500;

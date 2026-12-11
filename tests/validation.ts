@@ -30,7 +30,10 @@ import {
   shouldApplyGlobalApiRateLimit,
   shouldApplyGlobalCsp,
 } from "../src/proxy";
-import { buildUnavailableEmbedHtml } from "../src/lib/embed-unavailable";
+import {
+  buildUnavailableEmbedHtml,
+  createUnavailableEmbedResponse,
+} from "../src/lib/embed-unavailable";
 import { PLAYER_BRIDGE_SCRIPT } from "../src/lib/player-bridge";
 import { resolveDisplayedEpisodes, resolveSeasonGrid } from "../src/lib/episode-list";
 import {
@@ -58,6 +61,7 @@ import {
   renderNewsletterUnsubscribePage,
 } from "../src/lib/newsletter-unsubscribe";
 import { getAppUrl } from "../src/lib/env";
+import { FRENCHSTREAM_DOMAINS } from "../src/lib/provider-domains";
 import { getSitemapIds, getSitemapRange, SITEMAP_URL_LIMIT } from "../src/lib/sitemap";
 import {
   buildVideoObjectJsonLd,
@@ -754,7 +758,7 @@ async function runValidationTests() {
 
   assert(
     shouldResolveTmdbSources("12345", "TMDB") &&
-      !shouldResolveTmdbSources("12345", "FSTREAMTV") &&
+      !shouldResolveTmdbSources("12345", "FRENCHMANGA") &&
       !shouldResolveTmdbSources("12345", "FRENCHSTREAM"),
     "Sources : les IDs numériques de fournisseurs restent routés vers leur fournisseur",
   );
@@ -821,18 +825,30 @@ async function runValidationTests() {
       shouldApplyGlobalCsp("/films/partner/4123"),
     "CSP : les routes API, notamment les documents d'embed isolés, ne reçoivent pas la politique globale des pages",
   );
-  const fstreamTvCsp = buildGlobalCsp("nonce-test", "/api/security/csp-report", false);
+  const partnerCsp = buildGlobalCsp("nonce-test", "/api/security/csp-report", false);
   assert(
-    fstreamTvCsp.includes("https://www.french-streaming.tv") &&
-      fstreamTvCsp.includes("https://vidzy.cc") &&
-      fstreamTvCsp.includes("https://vidzy.org") &&
-      fstreamTvCsp.includes("https://vidara.to") &&
-      fstreamTvCsp.includes("https://*.vidara.to") &&
-      fstreamTvCsp.includes("https://vidara.net") &&
-      fstreamTvCsp.includes("https://*.vidara.net") &&
-      !fstreamTvCsp.includes("pioqthn.com") &&
-      !fstreamTvCsp.includes("'unsafe-inline'"),
+    partnerCsp.includes("https://french-stream.net") &&
+      !partnerCsp.includes("french-streaming.tv") &&
+      partnerCsp.includes("https://vidzy.cc") &&
+      partnerCsp.includes("https://vidzy.org") &&
+      partnerCsp.includes("https://vidara.to") &&
+      partnerCsp.includes("https://*.vidara.to") &&
+      partnerCsp.includes("https://vidara.net") &&
+      partnerCsp.includes("https://*.vidara.net") &&
+      !partnerCsp.includes("pioqthn.com") &&
+      !partnerCsp.includes("'unsafe-inline'"),
     "CSP : les iframes Vidzy/Vidara autorisées sont admises, les domaines publicitaires et scripts inline restent bloqués",
+  );
+  const retiredCatalogMigration = readFileSync(
+    "prisma/migrations/20261211_remove_fstreamtv_assets/migration.sql",
+    "utf8",
+  );
+  assert(
+    FRENCHSTREAM_DOMAINS.length === 1 &&
+      FRENCHSTREAM_DOMAINS[0] === "https://french-stream.net" &&
+      retiredCatalogMigration.includes('DELETE FROM "provider_assets"') &&
+      retiredCatalogMigration.includes("WHERE \"provider\" = 'FSTREAMTV'"),
+    "Fournisseurs : french-stream.net est l’unique domaine actif et les anciennes fiches du fournisseur retiré sont purgées",
   );
   const previousDevNodeEnv = process.env.NODE_ENV;
   const previousDevAppOrigin = process.env.APP_ORIGIN;
@@ -860,6 +876,20 @@ async function runValidationTests() {
   assert(
     buildUnavailableEmbedHtml("L'hébergeur ne répond pas.").includes("videoError"),
     "Lecture : une page proxy indisponible signale immédiatement l'échec au lecteur parent",
+  );
+  const unavailableEmbedResponse = createUnavailableEmbedResponse("Source Vidzy indisponible.");
+  assert(
+    unavailableEmbedResponse.status === 200 &&
+      unavailableEmbedResponse.headers.get("Cache-Control") === "no-store" &&
+      (await unavailableEmbedResponse.text()).includes('postMessage({action:"videoError"}'),
+    "Lecture : une réponse HTML d'indisponibilité conserve le signal de repli vers une autre source",
+  );
+  const vidzyEmbedRoute = readFileSync("src/app/api/embed/route.ts", "utf8");
+  assert(
+    vidzyEmbedRoute.includes("createUnavailableEmbedResponse") &&
+      vidzyEmbedRoute.includes("VIDZY_GATE_TIMEOUT_MS") &&
+      vidzyEmbedRoute.includes("Promise.all"),
+    "Vidzy : les erreurs d'origine déclenchent le repli du lecteur et le gate ne bloque pas la page",
   );
   assert(
     PLAYER_BRIDGE_SCRIPT.includes('pl.on("error"') &&
@@ -929,15 +959,15 @@ async function runValidationTests() {
   const [partnerVidzySource] = providerSources([
     { lang: "vf", episode: 1, host: "vidzy", url: "https://vidzy.cc/embed-player.html" },
   ]);
-  const [fstreamTvVidzySource] = providerSources(
+  const [frenchstreamVidzySource] = providerSources(
     [{ lang: "vf", episode: 1, host: "vidzy", url: "https://vidzy.org/embed-player.html" }],
     1,
-    "fstreamtv",
+    "frenchstream",
   );
   assert(
     partnerVidzySource?.url === "https://vidzy.cc/embed-player.html" &&
-      fstreamTvVidzySource?.url === `/api/embed?src=${encodeURIComponent("https://vidzy.org/embed-player.html")}`,
-    "Playback : les embeds Vidzy FStreamTV passent par le proxy, les autres partenaires gardent l'origine officielle",
+      frenchstreamVidzySource?.url === "https://vidzy.org/embed-player.html",
+    "Playback : les embeds Vidzy du fournisseur actif gardent leur origine officielle",
   );
 
   const vidzySource = {
@@ -975,10 +1005,10 @@ async function runValidationTests() {
     selectPlayerSource([partnerSource, vidzySource], VIDZY_HOST, "vf")?.host === VIDZY_HOST,
     "Playback : le lecteur explicitement demandé reste sélectionné",
   );
-  const providerVidzySource = { ...vidzySource, host: "ext:fstreamtv:vidzy", label: "vidzy.org" };
-  const kokoflixSource = { ...partnerSource, host: "ext:fstreamtv:kokoflix", label: "Kokoflix" };
-  const uqloadSource = { ...partnerSource, host: "ext:fstreamtv:uqload", label: "Uqload" };
-  const premiumSource = { ...partnerSource, host: "ext:fstreamtv:premium", label: "Premium" };
+  const providerVidzySource = { ...vidzySource, host: "ext:frenchstream:vidzy", label: "vidzy.org" };
+  const kokoflixSource = { ...partnerSource, host: "ext:frenchstream:kokoflix", label: "Kokoflix" };
+  const uqloadSource = { ...partnerSource, host: "ext:frenchstream:uqload", label: "Uqload" };
+  const premiumSource = { ...partnerSource, host: "ext:frenchstream:premium", label: "Premium" };
   assert(
     selectPlayerSource([providerVidzySource, kokoflixSource], null, "vf")?.host === kokoflixSource.host &&
       selectPlayerSource([kokoflixSource, providerVidzySource], null, "vf")?.host === kokoflixSource.host,
@@ -1033,10 +1063,10 @@ async function runValidationTests() {
   );
 
   assert(
-    providerSlugHref("fstreamtv-movie-15113851") === "/films/fstreamtv/15113851" &&
+    providerSlugHref("archive-movie-15113851") === "/films/partner/15113851" &&
       providerSlugHref("tmdb-series-550") === "/series/tmdb/550" &&
       providerSlugHref("partner-anime-42") === "/animes/partner/42",
-    "Routes : les slugs fournisseurs reconduisent vers les fiches correctes (TMDB, partner, FStreamTV)",
+    "Routes : les slugs fournisseur génériques et connus reconduisent vers la fiche partenaire ou TMDB",
   );
 
   // TEST 1 : Inscription & Sécurité des données sensibles (Mots de passe hachés)

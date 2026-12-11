@@ -1657,9 +1657,9 @@ function titleFor(slug: string, meta: MediaMetaMaps): string {
 }
 
 function prettyTitle(slug: string): string {
-  const match = slug.match(/^(partner|frenchmanga|tmdb|fstreamtv)-(movie|series|anime)-(.+)$/);
+  const match = slug.match(/^[a-z0-9]+-(?:movie|series|anime)-(.+)$/i);
   if (match) {
-    return cleanTitle(humanize(match[3]));
+    return cleanTitle(humanize(match[1]));
   }
   return cleanTitle(humanize(slug));
 }

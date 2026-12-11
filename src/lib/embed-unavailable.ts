@@ -6,3 +6,13 @@ export function buildUnavailableEmbedHtml(message: string): string {
 <script>(function(){function signal(){try{if(window.parent!==window)window.parent.postMessage({action:"videoError"},"*");}catch(e){}}signal();setTimeout(signal,100);setTimeout(signal,500);setTimeout(signal,1500);})();</script>
 </head><body><div><strong>Source indisponible</strong><p>${message}</p></div></body></html>`;
 }
+
+export function createUnavailableEmbedResponse(message: string): Response {
+  return new Response(buildUnavailableEmbedHtml(message), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}

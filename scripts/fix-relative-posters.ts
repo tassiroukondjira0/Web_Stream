@@ -9,6 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { prisma } from "../src/lib/prisma";
+import { FRENCHSTREAM_BASE_URL } from "../src/lib/provider-domains";
 
 function loadEnv(): void {
   try {
@@ -23,8 +24,6 @@ function loadEnv(): void {
     // .env absent.
   }
 }
-
-const DEFAULT_DOMAIN = "https://www.french-streaming.tv";
 
 /** Résout un chemin relatif en URL absolue ; retourne null si invalide. */
 function absolutize(value: string, domain: string): string | null {
@@ -45,10 +44,11 @@ function absolutize(value: string, domain: string): string | null {
 async function main(): Promise<void> {
   loadEnv();
   const dryRun = process.argv.includes("--dry-run");
-  const DOMAIN = (process.env.FSTREAMTV_DOMAIN || DEFAULT_DOMAIN).replace(/\/+$/, "");
+  const DOMAIN = FRENCHSTREAM_BASE_URL;
 
   const rows = await prisma.providerAsset.findMany({
     where: {
+      provider: "FRENCHSTREAM",
       OR: [
         { posterUrl: { startsWith: "/poster" } },
         { posterUrl: { startsWith: "/static" } },
