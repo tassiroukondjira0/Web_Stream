@@ -1172,7 +1172,10 @@ async function runValidationTests() {
     );
     assert(
       isAllowedVidzyUrl("https://vidzy.org/movie/123") &&
+        isAllowedVidzyUrl("https://u14.vidzy.org/hls2/key?v=p1") &&
+        isAllowedVidzyUrl("https://v6.vidzy.org/hls2/key?v=p1") &&
         isAllowedVidzyUrl("https://v6.vidzy.cc/gate.php") &&
+        !isAllowedVidzyUrl("https://u15.vidzy.org/hls2/key") &&
         !isAllowedVidzyUrl("https://assets.vidzy.org/player.js") &&
         !isAllowedVidzyUrl("https://vidzy.org.attacker.test/movie/123") &&
         !isAllowedVidzyUrl("https://vidzy.example/movie/123") &&
@@ -1184,6 +1187,9 @@ async function runValidationTests() {
     assert(
       resolveAllowedVidzyRedirect(vidzyBase, "/player/123")?.href === "https://vidzy.org/player/123" &&
         resolveAllowedVidzyRedirect(vidzyBase, "https://v6.vidzy.cc/gate.php")?.hostname === "v6.vidzy.cc" &&
+        resolveAllowedVidzyRedirect(vidzyBase, "https://u14.vidzy.org/hls2/key")?.hostname === "u14.vidzy.org" &&
+        resolveAllowedVidzyRedirect(vidzyBase, "https://v6.vidzy.org/hls2/key")?.hostname === "v6.vidzy.org" &&
+        resolveAllowedVidzyRedirect(vidzyBase, "https://u15.vidzy.org/hls2/key") === null &&
         resolveAllowedVidzyRedirect(vidzyBase, "https://vidzy.org.attacker.test/redirect") === null &&
         resolveAllowedVidzyRedirect(vidzyBase, "http://vidzy.org/redirect") === null &&
         resolveAllowedVidzyRedirect(vidzyBase, "https://127.0.0.1/redirect") === null,

@@ -3,7 +3,13 @@ import type { IncomingHttpHeaders } from "node:http";
 import { isIP } from "node:net";
 import { resolvePublicAddresses } from "@/lib/outbound-network";
 
-export const VIDZY_ALLOWED_DOMAINS = ["vidzy.org", "vidzy.cc", "v6.vidzy.cc"] as const;
+export const VIDZY_ALLOWED_DOMAINS = [
+  "vidzy.org",
+  "vidzy.cc",
+  "v6.vidzy.cc",
+  "u14.vidzy.org",
+  "v6.vidzy.org",
+] as const;
 export const VIDZY_REQUEST_TIMEOUT_MS = 8_000;
 export const VIDZY_MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 export const VIDZY_MAX_REDIRECTS = 3;
