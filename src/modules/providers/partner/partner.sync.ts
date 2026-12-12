@@ -17,9 +17,10 @@ import {
   fetchAnimationSeriesPage,
   fetchFicheMeta,
   fetchMovieEmbeds,
-  fetchPartnerCatalogPage,
+  fetchPartnerCatalogPageForImport,
   fetchSeriesDetail,
 } from "./partner.client";
+import { assertPartnerSyncCatalogData } from "./partner-sync-validation";
 import type { PartnerItem } from "./partner.types";
 
 const DEFAULT_PAGES = 5;
@@ -99,7 +100,10 @@ async function fetchPages(
   kind: "films" | "series",
   pages: number,
 ): Promise<PartnerItem[]> {
-  const results = await fetchCatalogPages((page) => fetchPartnerCatalogPage(kind, page), pages);
+  const results = await fetchCatalogPages(
+    (page) => fetchPartnerCatalogPageForImport(kind, page),
+    pages,
+  );
   return results.flat();
 }
 
@@ -289,8 +293,13 @@ export async function syncPartnerCatalog(
   const [films, series, animationPagesResult] = await Promise.all([
     fetchPages("films", filmPages),
     fetchPages("series", seriesPages),
-    fetchCatalogPages(fetchAnimationSeriesPage, animePages),
+    fetchCatalogPages(
+      (page) => fetchPartnerCatalogPageForImport("animation", page),
+      animePages,
+    ),
   ]);
+
+  assertPartnerSyncCatalogData({ filmPages, seriesPages, films, series });
 
   // La catégorie « Animation » du site regroupe les séries animées : elles
   // partent dans la section « Animes » au lieu de « Séries ».

@@ -54,6 +54,7 @@ import { shouldResolveTmdbSources } from "../src/lib/media-sources-routing";
 import { parseMovieEmbeds } from "../src/modules/providers/partner/partner.client";
 import { scanCatalogPages } from "../src/modules/providers/partner/catalog-pagination";
 import { createPartnerCatalogTitleGuard } from "../src/modules/providers/partner/catalog-title-dedupe";
+import { assertPartnerSyncCatalogData } from "../src/modules/providers/partner/partner-sync-validation";
 import { rethrowPartnerCatalogImportFailure } from "../src/modules/providers/partner/catalog-import-errors";
 import { buildNotificationRecipientWhere } from "../src/lib/notification-target";
 import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsletter-digest";
@@ -1127,6 +1128,28 @@ async function runValidationTests() {
       reportedImportError.message.includes("240"),
     "Import partenaire : une panne de mise à jour du suivi ne masque pas l'erreur initiale ni le contexte de progression",
   );
+
+  let emptyPartnerSyncRejected = false;
+  try {
+    assertPartnerSyncCatalogData({
+      filmPages: 2,
+      seriesPages: 2,
+      films: [],
+      series: [{ externalId: "42", title: "Série valide", posterUrl: null, version: null, totalEpisodes: null }],
+    });
+  } catch (error) {
+    emptyPartnerSyncRejected = error instanceof Error && error.message.includes("film");
+  }
+  assert(
+    emptyPartnerSyncRejected,
+    "Synchro partenaire : refuse une catégorie demandée vide au lieu de déclarer une synchro réussie et incomplète",
+  );
+  assertPartnerSyncCatalogData({
+    filmPages: 2,
+    seriesPages: 2,
+    films: [{ externalId: "1514", title: "Film valide", posterUrl: null, version: null, totalEpisodes: null }],
+    series: [{ externalId: "42", title: "Série valide", posterUrl: null, version: null, totalEpisodes: null }],
+  });
 
   assert(
     providerSlugHref("archive-movie-15113851") === "/films/partner/15113851" &&
