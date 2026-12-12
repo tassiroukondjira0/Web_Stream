@@ -52,6 +52,9 @@ import {
 } from "../src/lib/media-content-type";
 import { shouldResolveTmdbSources } from "../src/lib/media-sources-routing";
 import { parseMovieEmbeds } from "../src/modules/providers/partner/partner.client";
+import { scanCatalogPages } from "../src/modules/providers/partner/catalog-pagination";
+import { createPartnerCatalogTitleGuard } from "../src/modules/providers/partner/catalog-title-dedupe";
+import { rethrowPartnerCatalogImportFailure } from "../src/modules/providers/partner/catalog-import-errors";
 import { buildNotificationRecipientWhere } from "../src/lib/notification-target";
 import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsletter-digest";
 import { buildNewsletterEmailMessage, deliverNewsletterCampaign } from "../src/lib/resend-newsletter";
@@ -1060,6 +1063,69 @@ async function runValidationTests() {
       movieEmbeds.map((embed) => embed.host).join(",") === "uqload.to,voe.sx,luluvid.com" &&
       movieEmbeds[0].url === "https://uqload.to/embed/movie?a=1&b=2",
     "Lecture : Les embeds Uqload, Voe et Luluvido déclarés par la fiche sont disponibles",
+  );
+
+  let scannedPageCalls = 0;
+  const completeScan = await scanCatalogPages(
+    async (page) => {
+      scannedPageCalls++;
+      return page === 1 ? ["film-1", "film-2"] : [];
+    },
+    { maxPages: 3 },
+  );
+  assert(
+    completeScan.items.join(",") === "film-1,film-2" &&
+      completeScan.pagesFetched === 1 &&
+      scannedPageCalls === 2,
+    "Import partenaire : le parcours s'arrête sur la première page vide après avoir conservé les fiches trouvées",
+  );
+
+  let pageLimitReached = false;
+  try {
+    await scanCatalogPages(async () => ["item"], { maxPages: 2 });
+  } catch (error) {
+    pageLimitReached = error instanceof Error && error.message.includes("limite de sécurité");
+  }
+  assert(
+    pageLimitReached,
+    "Import partenaire : l'atteinte de la limite sans page terminale échoue plutôt que de déclarer l'import complet",
+  );
+
+  const canImportPartnerTitle = createPartnerCatalogTitleGuard([
+    { externalId: "1514", title: "L'été du film", contentType: "MOVIE" },
+    { externalId: "42", title: "Série connue", contentType: "SERIES" },
+  ]);
+  assert(
+    canImportPartnerTitle({ externalId: "1514", title: "L'ete du film", contentType: "MOVIE" }) &&
+      !canImportPartnerTitle({ externalId: "9999", title: "L'ete du film", contentType: "MOVIE" }) &&
+      !canImportPartnerTitle({ externalId: "42", title: "Série connue", contentType: "ANIME" }) &&
+      canImportPartnerTitle({ externalId: "777", title: "Nouvelle série", contentType: "SERIES" }),
+    "Import partenaire : réutilise la fiche existante pour le même ID et bloque les titres normalisés déjà présents, y compris série/anime",
+  );
+
+  const importCause = new Error("Échec pendant un lot d'upsert");
+  const trackingCause = new Error("Can't reach database server");
+  let reportedImportError: unknown;
+  try {
+    await rethrowPartnerCatalogImportFailure(
+      importCause,
+      async () => {
+        throw trackingCause;
+      },
+      "run-123",
+      240,
+    );
+  } catch (error) {
+    reportedImportError = error;
+  }
+  assert(
+    reportedImportError instanceof Error &&
+      reportedImportError.cause === importCause &&
+      reportedImportError.message.includes(importCause.message) &&
+      reportedImportError.message.includes(trackingCause.message) &&
+      reportedImportError.message.includes("run-123") &&
+      reportedImportError.message.includes("240"),
+    "Import partenaire : une panne de mise à jour du suivi ne masque pas l'erreur initiale ni le contexte de progression",
   );
 
   assert(

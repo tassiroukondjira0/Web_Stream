@@ -17,6 +17,7 @@
     "db:reset-users": "tsx scripts/reset-users.ts",
     "db:studio": "prisma studio",
     "catalog:sync": "tsx scripts/sync-partner.ts",
+    "catalog:import-all": "tsx scripts/import-frenchstream-catalog.ts",
     "mangas:sync": "tsx scripts/sync-frenchmanga.ts",
     "tmdb:sync": "tsx scripts/sync-tmdb.ts",
     "platform:sync": "tsx scripts/sync-platforms.ts",

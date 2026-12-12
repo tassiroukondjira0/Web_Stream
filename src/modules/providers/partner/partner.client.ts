@@ -182,6 +182,76 @@ export async function fetchPartnerCatalogPage(
 }
 
 /**
+ * Récupère une page de catalogue pour l'import complet.
+ * Contrairement au client best-effort, les erreurs réseau et les réponses
+ * inattendues sont fatales afin qu'elles ne soient jamais prises pour la fin.
+ */
+export async function fetchPartnerCatalogPageForImport(
+  section: "films" | "series" | "animation",
+  page: number,
+): Promise<PartnerItem[]> {
+  if (!Number.isSafeInteger(page) || page < 1) {
+    throw new Error("Le numéro de page du catalogue doit être un entier positif.");
+  }
+
+  const base = await getBaseUrl();
+  if (!base) throw new Error("Le domaine french-stream.net est indisponible.");
+
+  const path = section === "animation" ? ANIMATION_SERIES_PATH : `/${section}/`;
+  const url = `${base}${path}page/${page}/`;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        headers: headers(),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+      continue;
+    }
+
+    if (response.status === 404 && page > 1) return [];
+    if (response.status >= 500 && attempt < 2) {
+      lastError = new Error(`Réponse HTTP ${response.status}`);
+      await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+      continue;
+    }
+    if (!response.ok) {
+      throw new Error(`Le catalogue a répondu HTTP ${response.status} sur la page ${page}.`);
+    }
+
+    const html = await response.text();
+    if (html.length > 4_000_000) {
+      throw new Error(`La page ${page} dépasse la taille maximale autorisée.`);
+    }
+
+    const items = await parseCatalog(html);
+    if (items.length > 0) return items;
+
+    if (
+      page === 1 ||
+      html.length < 500 ||
+      /cf-chl-|challenge-platform|captcha|just a moment|attention required|access denied|verify you are human/i.test(
+        html,
+      ) ||
+      /<div\s+class=["']short["']/i.test(html)
+    ) {
+      throw new Error(`La page ${page} ne ressemble pas à une page de catalogue valide.`);
+    }
+
+    return [];
+  }
+
+  throw new Error(
+    `Impossible de récupérer la page ${page} du catalogue : ${lastError instanceof Error ? lastError.message : "erreur réseau"}.`,
+  );
+}
+
+/**
  * Catégorie « Animation » des séries du partenaire (animes et séries animées).
  * Le partenaire ne distingue pas les animés des séries dans sa catégorie
  * principale : cette liste sert à les reclasser en `ANIME` pour la section
