@@ -775,7 +775,7 @@ async function runValidationTests() {
     uqloadCsp.includes("'unsafe-eval'") &&
       premiumCsp.includes("'unsafe-eval'") &&
       !otherEmbedCsp.includes("'unsafe-eval'") &&
-      uqloadCsp.includes("sandbox allow-scripts") &&
+      !uqloadCsp.includes("sandbox") &&
       !buildExternalEmbedCsp("uqload.example.attacker").includes("'unsafe-eval'") &&
       !uqloadCsp.includes("default-src 'self' https:") &&
       !uqloadCsp.split("; ").find((directive) => directive.startsWith("script-src "))?.includes("'unsafe-inline'") &&
@@ -828,6 +828,13 @@ async function runValidationTests() {
       !shouldApplyGlobalCsp("/api/embed/ext/proxy") &&
       shouldApplyGlobalCsp("/films/partner/4123"),
     "CSP : les routes API, notamment les documents d'embed isolés, ne reçoivent pas la politique globale des pages",
+  );
+  const proxiedPlayerFrame = readFileSync("src/components/EmbedFrame.tsx", "utf8");
+  const externalEmbedRoute = readFileSync("src/app/api/embed/ext/route.ts", "utf8");
+  assert(
+    !proxiedPlayerFrame.includes("sandbox={sandboxPolicy}") &&
+      !externalEmbedRoute.includes("; sandbox allow-scripts"),
+    "Lecture : les lecteurs proxifiés ne sont plus isolés par l'attribut iframe ni par le CSP effectif",
   );
   const partnerCsp = buildGlobalCsp("nonce-test", "/api/security/csp-report", false);
   assert(
@@ -1001,12 +1008,13 @@ async function runValidationTests() {
     "Playback : les hébergeurs partenaires distincts sont conservés sans dupliquer une même source",
   );
   assert(
-    selectPlayerSource([vidzySource, partnerSource], null, "vf")?.host === partnerSource.host &&
-      selectPlayerSource([partnerSource, vidzySource], null, "vf")?.host === partnerSource.host,
-    "Playback : un lecteur partenaire non-Vidzy est prioritaire par défaut",
+    selectPlayerSource([vidzySource, partnerSource], null, "vf")?.host === VIDZY_HOST &&
+      selectPlayerSource([partnerSource, vidzySource], null, "vf")?.host === VIDZY_HOST,
+    "Playback : Vidzy est prioritaire par défaut, indépendamment de l'ordre des sources",
   );
   assert(
-    selectPlayerSource([partnerSource, vidzySource], VIDZY_HOST, "vf")?.host === VIDZY_HOST,
+    selectPlayerSource([partnerSource, vidzySource], partnerSource.host, "vf")?.host === partnerSource.host &&
+      selectPlayerSource([partnerSource, vidzySource], VIDZY_HOST, "vf")?.host === VIDZY_HOST,
     "Playback : le lecteur explicitement demandé reste sélectionné",
   );
   const providerVidzySource = { ...vidzySource, host: "ext:frenchstream:vidzy", label: "vidzy.org" };
@@ -1014,30 +1022,38 @@ async function runValidationTests() {
   const uqloadSource = { ...partnerSource, host: "ext:frenchstream:uqload", label: "Uqload" };
   const premiumSource = { ...partnerSource, host: "ext:frenchstream:premium", label: "Premium" };
   assert(
-    selectPlayerSource([providerVidzySource, kokoflixSource], null, "vf")?.host === kokoflixSource.host &&
-      selectPlayerSource([kokoflixSource, providerVidzySource], null, "vf")?.host === kokoflixSource.host,
-    "Playback : un hébergeur partenaire non-Vidzy est choisi avant l'embed Vidzy défaillant",
+    selectPlayerSource([providerVidzySource, kokoflixSource], null, "vf")?.host === providerVidzySource.host &&
+      selectPlayerSource([kokoflixSource, providerVidzySource], null, "vf")?.host === providerVidzySource.host,
+    "Playback : un embed Vidzy partenaire est prioritaire quel que soit l'ordre des sources",
   );
   assert(
-    selectPlayerSource([providerVidzySource, kokoflixSource], providerVidzySource.host, "vf")?.host === providerVidzySource.host,
-    "Playback : le choix manuel d'un embed Vidzy reste sélectionné",
+    selectPlayerSource(
+      [providerVidzySource, vidzySource, kokoflixSource],
+      null,
+      "vf",
+    )?.host === VIDZY_HOST,
+    "Playback : la source Vidzy du catalogue passe avant l'embed Vidzy partenaire",
   );
   assert(
     selectPlayerSource([providerVidzySource], null, "vf")?.host === providerVidzySource.host,
     "Playback : Vidzy reste disponible comme source de repli quand aucun autre hébergeur n'existe",
   );
   assert(
+    selectPlayerSource([partnerSource], null, "vf")?.host === partnerSource.host,
+    "Playback : le fournisseur partenaire reste utilisé si aucune source Vidzy n'est disponible",
+  );
+  assert(
     selectPlayerFallbackSources(
       [providerVidzySource, uqloadSource, premiumSource],
       uqloadSource.host,
       "vf",
-    )[0]?.host === premiumSource.host &&
+    )[0]?.host === providerVidzySource.host &&
       selectPlayerFallbackSources(
         [providerVidzySource, uqloadSource, premiumSource],
         premiumSource.host,
         "vf",
-      )[0]?.host === uqloadSource.host,
-    "Playback : UQload et Premium basculent vers une alternative de même langue avant Vidzy",
+      )[0]?.host === providerVidzySource.host,
+    "Playback : les replis de même langue privilégient Vidzy",
   );
   assert(
     selectPlayerFallbackSources(

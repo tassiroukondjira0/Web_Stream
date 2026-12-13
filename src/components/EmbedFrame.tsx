@@ -125,20 +125,11 @@ export function EmbedFrame({
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const isProxiedEmbed = src.startsWith("/api/embed?src=");
-  const isExtEmbed = src.startsWith("/api/embed/ext?u=");
   const isDirectVidzyEmbed = !isProxiedEmbed && /vidzy/i.test(sourceHost);
   const failureStorageKey = `cinemax:player-failures:${selectionKey}`;
   const progressKey = mediaSlug
     ? localKey(mediaSlug, season ?? null, episode ?? null)
     : null;
-
-  // Les anciens embeds proxifiés restent sandboxés; le lecteur Vidzy officiel
-  // est désormais chargé directement depuis l'origine du fournisseur.
-  const sandboxPolicy = isProxiedEmbed
-    ? "allow-scripts allow-forms allow-popups allow-presentation"
-    : isExtEmbed
-    ? "allow-scripts allow-forms allow-popups allow-presentation allow-downloads"
-    : undefined;
 
   // Réinitialiser l'état quand la source change (pattern React :
   // ajustement d'état pendant le rendu plutôt que dans un effect).
@@ -546,7 +537,6 @@ export function EmbedFrame({
           className="h-full w-full"
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           referrerPolicy="strict-origin-when-cross-origin"
-          sandbox={sandboxPolicy}
           onLoad={handleIframeLoad}
           onError={reportPlayerFailure}
         />

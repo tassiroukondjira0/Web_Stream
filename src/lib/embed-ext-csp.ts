@@ -37,7 +37,6 @@ export function buildExternalEmbedCsp(embedHost: string, nonce?: string): string
     `base-uri 'self' ${providerSources.join(" ")}`,
     `form-action 'self' ${providerSources.join(" ")}`,
     "frame-ancestors 'self'",
-    "sandbox allow-scripts allow-forms allow-popups allow-presentation allow-downloads",
     "report-uri /api/security/csp-report",
   ].join("; ");
 }

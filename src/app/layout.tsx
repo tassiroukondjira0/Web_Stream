@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
-import Image from "next/image";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -57,14 +56,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-/**
- * Coquille statique de l'en-tête. Avec Cache Components, `Navbar` (Client
- * Component) appelle `usePathname()` : sur les routes à paramètre dynamique non
- * pré-généré, cette valeur n'existe qu'à la requête et fait suspendre le
- * composant. Le `<Suspense>` de RootLayout affiche donc ce squelette pendant le
- * pré-rendu, puis la navbar réelle le remplace après hydratation. Hauteur et
- * fond identiques pour éviter tout décalage visuel.
- */
+/** Squelette affiché si la navigation suspend, en conservant la hauteur du bandeau. */
 function NavbarFallback() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-black/80 backdrop-blur-md">
@@ -73,7 +65,14 @@ function NavbarFallback() {
           href="/"
           className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight text-white sm:text-xl"
         >
-          <Image src="/logo.svg" alt="CinéMax" width={36} height={36} className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.svg"
+            alt="CinéMax"
+            width={36}
+            height={36}
+            className="h-8 w-8 shrink-0 sm:h-9 sm:w-9"
+          />
           <span className="truncate bg-gradient-to-r from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent">
             CinéMax
           </span>

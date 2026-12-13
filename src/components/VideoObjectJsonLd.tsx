@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+
 import {
   buildVideoObjectJsonLd,
   getStableVidzyEmbedUrl,
@@ -11,7 +13,12 @@ interface VideoObjectJsonLdProps extends VideoObjectData {
   selection?: Pick<PlayerSelection, "season" | "episode">;
 }
 
-export function VideoObjectJsonLd({ sources, selection, ...data }: VideoObjectJsonLdProps) {
+export async function VideoObjectJsonLd({
+  sources,
+  selection,
+  ...data
+}: VideoObjectJsonLdProps) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const jsonLd = buildVideoObjectJsonLd({
     ...data,
     embedUrl: getStableVidzyEmbedUrl(sources, selection),
@@ -21,6 +28,7 @@ export function VideoObjectJsonLd({ sources, selection, ...data }: VideoObjectJs
   return (
     <script
       type="application/ld+json"
+      nonce={nonce}
       dangerouslySetInnerHTML={{ __html: serializeVideoObjectJsonLd(jsonLd) }}
     />
   );

@@ -160,12 +160,9 @@ function stripAdScripts(html: string): string {
 /** Injecte le gk + le bootstrap de réécriture des appels runtime. */
 function injectBootstrap(html: string, embOrigin: string, gk: string | null): string {
   const gkScript = gk ? `<script>window.__vzgk=${JSON.stringify(gk)};</script>` : "";
-  // L'iframe est sandboxée SANS allow-same-origin (origine opaque → les
-  // requêtes sortent avec `Origin: null`, accepté par le CDN). Mais une
-  // origine opaque interdit aussi localStorage/sessionStorage/document.cookie :
-  // le code Vidzy (videojs, plugins, SDKs) lève alors un SecurityError non
-  // catché et le lecteur ne démarre pas. On pose des shims mémoire avant
-  // tout autre script.
+  // Le lecteur proxifié partage l'origine du site. On isole son état de
+  // stockage dans cette fenêtre pour éviter de mélanger les données du lecteur
+  // et celles de l'application.
   const storageShim = `<script>(function(){
 try{
   function mk(){var d={};return{_d:d,getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null;},setItem:function(k,v){d[k]=String(v);},removeItem:function(k){delete d[k];},clear:function(){for(var k in d)delete d[k];},key:function(i){return Object.keys(d)[i]||null;},get length(){return Object.keys(d).length;}};}

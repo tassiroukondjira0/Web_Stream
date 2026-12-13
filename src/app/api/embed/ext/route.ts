@@ -253,7 +253,7 @@ return new Response(body, {
       "Cache-Control": "no-store",
       "X-Embed-Host": embedHost,
       "Referrer-Policy": "no-referrer",
-      "Content-Security-Policy": `object-src 'none'; base-uri https://${embedHost}; frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-popups allow-presentation allow-downloads`,
+      "Content-Security-Policy": `object-src 'none'; base-uri https://${embedHost}; frame-ancestors 'self'`,
       "Content-Security-Policy-Report-Only": buildExternalEmbedCsp(embedHost, nonce),
     },
   });
@@ -476,8 +476,7 @@ function map(u){
   if(typeof u!=="string"||!u)return null;
   // Playlist HLS réécrite : segments déjà en URL absolue vers notre proxy.
   // Il FAUT quand même renvoyer une URL (truthy) pour que fetch/XHR forcent
-  // credentials=omit — sinon JWPlayer/hls.js garde withCredentials=true et
-  // CORS échoue depuis l'origine opaque (sandbox sans allow-same-origin).
+  // credentials=omit et ne transmettent pas les cookies du site au proxy.
   if(isOurProxy(u))return ourProxyAbs(u);
   if(u.indexOf(location.origin)===0)return null;
   var a;try{

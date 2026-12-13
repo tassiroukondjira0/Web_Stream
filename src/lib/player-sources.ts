@@ -50,7 +50,7 @@ export function mergePlayerSources(...collections: PlayerSource[][]): PlayerSour
   });
 }
 
-/** Choisit la source demandée, ou un hébergeur partenaire non-Vidzy par défaut. */
+/** Choisit la source demandée, ou Vidzy par défaut quand il est disponible. */
 export function selectPlayerSource(
   sources: PlayerSource[],
   requestedHost: string | null | undefined,
@@ -61,8 +61,12 @@ export function selectPlayerSource(
         (source) => source.host === requestedHost && source.lang.toLowerCase() === language,
       ) ?? sources.find((source) => source.host === requestedHost)
     : undefined;
+  const catalogVidzySource = sources.find(
+    (source) => source.host === VIDZY_HOST && source.lang.toLowerCase() === language,
+  );
   const preferredVidzySource = sources.find(
     (source) =>
+      source.host !== VIDZY_HOST &&
       /vidzy/i.test(`${source.host} ${source.label}`) &&
       source.lang.toLowerCase() === language,
   );
@@ -78,14 +82,11 @@ export function selectPlayerSource(
 
   return (
     selectedByRequest ??
-    (!requestedHost
-      ? nonVidzyProviderSource ??
-        preferredVidzySource ??
-        providerSource ??
-        sources.find(
-          (source) => source.host === VIDZY_HOST && source.lang.toLowerCase() === language,
-        ) ?? sources.find((source) => source.host === VIDZY_HOST)
-      : undefined) ??
+    catalogVidzySource ??
+    preferredVidzySource ??
+    nonVidzyProviderSource ??
+    providerSource ??
+    sources.find((source) => source.host === VIDZY_HOST) ??
     sources.find((source) => source.lang.toLowerCase() === language) ??
     sources[0]
   );
@@ -108,10 +109,14 @@ export function selectPlayerFallbackSources(
         source.lang.toLowerCase() === normalizedLanguage,
     )
     .sort(
-      (left, right) =>
-        Number(/vidzy/i.test(`${left.host} ${left.label}`)) -
-        Number(/vidzy/i.test(`${right.host} ${right.label}`)),
+      (left, right) => vidzySourcePriority(left) - vidzySourcePriority(right),
     );
+}
+
+function vidzySourcePriority(source: PlayerSource): number {
+  if (source.host === VIDZY_HOST) return 0;
+  if (/vidzy/i.test(`${source.host} ${source.label}`)) return 1;
+  return 2;
 }
 
 /** Libellé lisible d'un hébergeur : son slug partenaire capitalisé, sinon son domaine. */
