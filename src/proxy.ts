@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { publicOrigin } from "@/lib/public-origin";
 
 const API_RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
   admin: { limit: 120, windowMs: 60_000 },
@@ -61,8 +62,8 @@ export function buildGlobalCsp(nonce: string, reportUri: string, isDevelopment: 
     `script-src-elem ${scriptSources}`,
     "script-src-attr 'none'",
     `style-src 'self' 'nonce-${nonce}' https://*.paypal.com`,
-    "style-src-attr 'none'",
-    "img-src 'self' data: blob: https://image.tmdb.org https://french-stream.net https://*.cinemax-stream.site https://*.paypal.com https://*.paypalobjects.com",
+    "style-src-attr 'unsafe-hashes' 'sha256-zlqnbDt84zf1iSefLU/ImC54isoprH/MRiVZGskwexk='",
+    "img-src 'self' data: blob: https://image.tmdb.org https://french-stream.net https://i.imgur.com https://*.cinemax-stream.site https://*.paypal.com https://*.paypalobjects.com",
     "font-src 'self' data:",
     "connect-src 'self' wss: https://cloud.umami.is https://*.paypal.com https://*.paypalobjects.com https://*.paydunya.com https://n6wxm.com https://nap5k.com https://5gvci.com",
     "media-src 'self' blob: data:",
@@ -119,7 +120,10 @@ export async function proxy(request: NextRequest) {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy-Report-Only", csp);
-  response.headers.set("Reporting-Endpoints", `csp="${new URL(reportUri, request.url).href}"`);
+  response.headers.set(
+    "Reporting-Endpoints",
+    `csp="${new URL(reportUri, publicOrigin(request)).href}"`,
+  );
   if (!request.nextUrl.pathname.startsWith("/api/embed")) {
     response.headers.set(
       "Content-Security-Policy",

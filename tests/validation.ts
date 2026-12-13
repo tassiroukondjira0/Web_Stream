@@ -852,6 +852,16 @@ async function runValidationTests() {
       !partnerCsp.includes("'unsafe-inline'"),
     "CSP : les iframes Vidzy/Vidara autorisées sont admises, les domaines publicitaires et scripts inline restent bloqués",
   );
+  assert(
+    partnerCsp.includes("style-src-attr 'unsafe-hashes' 'sha256-zlqnbDt84zf1iSefLU/ImC54isoprH/MRiVZGskwexk='") &&
+      !partnerCsp.includes("style-src-attr 'unsafe-inline'"),
+    "CSP : seule la déclaration style color:transparent émise par Next Image est permise",
+  );
+  assert(
+    partnerCsp.includes("img-src 'self' data: blob: https://image.tmdb.org https://french-stream.net https://i.imgur.com") &&
+      !partnerCsp.includes("https://*.imgur.com"),
+    "CSP : l'origine Imgur observée est autorisée précisément pour les images",
+  );
   const retiredCatalogMigration = readFileSync(
     "prisma/migrations/20261211_remove_fstreamtv_assets/migration.sql",
     "utf8",
@@ -866,11 +876,25 @@ async function runValidationTests() {
   const previousDevNodeEnv = process.env.NODE_ENV;
   const previousDevAppOrigin = process.env.APP_ORIGIN;
   const previousDevRenderExternalUrl = process.env.RENDER_EXTERNAL_URL;
+  const productionProxyRequest = {
+    headers: new Headers({
+      host: "localhost:10000",
+      "x-forwarded-host": "cinemax-stream.site",
+      "x-forwarded-proto": "https",
+    }),
+    nextUrl: new URL("http://localhost:10000/"),
+  } as Parameters<typeof publicOrigin>[0];
   const localDevRequest = {
     headers: new Headers({ host: "localhost:3000" }),
     nextUrl: new URL("http://localhost:3000/api/embed/ext"),
   } as Parameters<typeof publicOrigin>[0];
   try {
+    Reflect.set(process.env, "NODE_ENV", "production");
+    assert(
+      new URL("/api/security/csp-report", publicOrigin(productionProxyRequest)).href ===
+        "https://cinemax-stream.site/api/security/csp-report",
+      "CSP : l'endpoint de rapport utilise l'origine publique derrière le proxy Render",
+    );
     Reflect.set(process.env, "NODE_ENV", "development");
     Reflect.deleteProperty(process.env, "APP_ORIGIN");
     Reflect.set(process.env, "RENDER_EXTERNAL_URL", "https://web-stream-mncx.onrender.com");
