@@ -84,10 +84,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const report = await syncPartnerCatalog({ filmPages: pages, seriesPages: pages });
+    const report = await syncPartnerCatalog({
+      filmPages: pages,
+      seriesPages: pages,
+      checkSources: true,
+    });
     return NextResponse.json({
       success: true,
-      message: `Synchro terminée : ${report.fetchedMovies} films et ${report.fetchedSeries} séries récupérés, ${report.upserted} titres en base (${report.pruned} obsolètes retirés).`,
+      message: `Synchro terminée : ${report.fetchedMovies} films et ${report.fetchedSeries} séries récupérés, ${report.upserted} titres en base; ${report.titlesWithSources} flux détectés, ${report.titlesWithoutSources} sans flux détecté, ${report.sourceCheckErrors} vérification(s) en erreur (${report.pruned} obsolètes retirés).`,
       report,
     });
   } catch (error) {

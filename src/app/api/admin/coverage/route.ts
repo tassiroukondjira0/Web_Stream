@@ -39,11 +39,12 @@ export async function POST(request: Request) {
     const report = await markProviderCoverage({ checkVidzy });
     return NextResponse.json({
       success: true,
-      message: `${report.markedAvailable} titres marqués disponibles (${report.matchedByTitle} par titre, ${report.matchedByVidzy} par Vidzy), ${report.markedUnavailable} indisponibles.`,
+      message: `${report.markedAvailable} titres marqués disponibles (${report.matchedByTitle} par titre, ${report.matchedByVidzy} par Vidzy), ${report.markedUnavailable} indisponibles et ${report.availabilityUnknown} non vérifiés (état conservé en cas d'erreur Vidzy).`,
       report: {
         scanned: report.scanned,
         matchedByTitle: report.matchedByTitle,
         matchedByVidzy: report.matchedByVidzy,
+        availabilityUnknown: report.availabilityUnknown,
         markedAvailable: report.markedAvailable,
         markedUnavailable: report.markedUnavailable,
         durationMs: report.durationMs,

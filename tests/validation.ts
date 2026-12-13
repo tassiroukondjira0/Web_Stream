@@ -55,6 +55,8 @@ import { parseMovieEmbeds } from "../src/modules/providers/partner/partner.clien
 import { scanCatalogPages } from "../src/modules/providers/partner/catalog-pagination";
 import { createPartnerCatalogTitleGuard } from "../src/modules/providers/partner/catalog-title-dedupe";
 import { assertPartnerSyncCatalogData } from "../src/modules/providers/partner/partner-sync-validation";
+import { refreshTargetedPartnerAsset } from "../src/modules/providers/partner/partner-targeted-sync";
+import { partitionVidzyCoverageChecks } from "../src/modules/providers/coverage-results";
 import { rethrowPartnerCatalogImportFailure } from "../src/modules/providers/partner/catalog-import-errors";
 import { buildNotificationRecipientWhere } from "../src/lib/notification-target";
 import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsletter-digest";
@@ -1166,6 +1168,56 @@ async function runValidationTests() {
     films: [{ externalId: "1514", title: "Film valide", posterUrl: null, version: null, totalEpisodes: null }],
     series: [{ externalId: "42", title: "Série valide", posterUrl: null, version: null, totalEpisodes: null }],
   });
+
+  const targetedAssetUpdates: { hasSources?: boolean; releaseYear?: number; lastSeenAt?: Date }[] = [];
+  const targetedSyncResult = await refreshTargetedPartnerAsset(
+    { id: "asset-movie", externalId: "1514", contentType: "MOVIE", hasSources: false },
+    {
+      fetchFicheMeta: async () => ({ synopsis: null, runtime: null, releaseYear: 2025 }),
+      fetchMovieEmbeds: async () => [{ host: "uqload.vc", url: "https://uqload.vc/embed-a" }],
+      fetchSeriesDetail: async () => null,
+      updateAsset: async (_id, data) => {
+        targetedAssetUpdates.push(data);
+      },
+      now: () => new Date("2026-12-13T00:00:00.000Z"),
+    },
+  );
+  assert(
+    targetedSyncResult.sourceCount === 1 &&
+      targetedAssetUpdates[0]?.hasSources === true &&
+      targetedAssetUpdates[0]?.releaseYear === 2025 &&
+      targetedAssetUpdates[0]?.lastSeenAt?.toISOString() === "2026-12-13T00:00:00.000Z",
+    "Synchro ciblée : persiste la présence d'un flux trouvé avec les métadonnées",
+  );
+
+  const missingTargetedAssetHasSources: boolean[] = [];
+  const missingTargetedSyncResult = await refreshTargetedPartnerAsset(
+    { id: "asset-series", externalId: "42", contentType: "SERIES", hasSources: true },
+    {
+      fetchFicheMeta: async () => ({ synopsis: null, runtime: null, releaseYear: null }),
+      fetchMovieEmbeds: async () => [],
+      fetchSeriesDetail: async () => ({ externalId: "42", streams: [], info: {} }),
+      updateAsset: async (_id, data) => {
+        missingTargetedAssetHasSources.push(data.hasSources);
+      },
+    },
+  );
+  assert(
+    missingTargetedSyncResult.sourceCount === 0 && missingTargetedAssetHasSources[0] === true,
+    "Synchro ciblée : conserve un flux déjà connu si le partenaire ne renvoie rien",
+  );
+
+  const vidzyCoveragePartition = partitionVidzyCoverageChecks([
+    { id: "available", available: true },
+    { id: "unavailable", available: false },
+    { id: "network-error", available: null },
+  ]);
+  assert(
+    vidzyCoveragePartition.available.join() === "available" &&
+      vidzyCoveragePartition.unavailable.join() === "unavailable" &&
+      vidzyCoveragePartition.unknown.join() === "network-error",
+    "Couverture Vidzy : distingue les indisponibilités confirmées des erreurs de vérification",
+  );
 
   assert(
     providerSlugHref("archive-movie-15113851") === "/films/partner/15113851" &&

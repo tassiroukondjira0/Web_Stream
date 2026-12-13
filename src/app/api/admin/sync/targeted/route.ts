@@ -111,7 +111,7 @@ export async function POST(request: Request) {
     const report = await syncTargetedTitles(externalIds);
     return NextResponse.json({
       success: true,
-      message: `Synchro ciblée terminée : ${report.updated} titre(s) mis à jour, ${report.notFound} non trouvé(s), ${report.errors} erreur(s).`,
+      message: `Synchro ciblée terminée : ${report.updated} titre(s) mis à jour, ${report.titlesWithSources} avec flux détecté(s), ${report.titlesWithoutSources} sans flux détecté, ${report.notFound} non trouvé(s), ${report.errors} erreur(s).`,
       report,
     });
   } catch (error) {

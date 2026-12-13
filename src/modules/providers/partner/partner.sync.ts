@@ -21,6 +21,11 @@ import {
   fetchSeriesDetail,
 } from "./partner.client";
 import { assertPartnerSyncCatalogData } from "./partner-sync-validation";
+import {
+  countPartnerAssetSources,
+  refreshTargetedPartnerAsset,
+} from "./partner-targeted-sync";
+import type { TargetedPartnerContentType } from "./partner-targeted-sync";
 import type { PartnerItem } from "./partner.types";
 
 const DEFAULT_PAGES = 5;
@@ -41,6 +46,8 @@ export interface PartnerSyncOptions {
   /** Pages de la catégorie « Animation » parcourues pour le reclassement. */
   animePages?: number;
   dryRun?: boolean;
+  /** Vérifie les embeds des titres importés et marque ceux qui en ont. */
+  checkSources?: boolean;
 }
 
 export interface PartnerSyncReport {
@@ -52,6 +59,10 @@ export interface PartnerSyncReport {
   fetchedSeries: number;
   fetchedAnimes: number;
   upserted: number;
+  sourceChecks: number;
+  titlesWithSources: number;
+  titlesWithoutSources: number;
+  sourceCheckErrors: number;
   animesReclassified: number;
   animesRestored: number;
   pruned: number;
@@ -74,6 +85,12 @@ interface UpsertRow {
   item: PartnerItem;
   contentType: "MOVIE" | "SERIES" | "ANIME";
   sourceType: "movie" | "tv";
+}
+
+interface PartnerSourceCheckResult {
+  externalId: string;
+  contentType: TargetedPartnerContentType;
+  sourceCount: number | null;
 }
 
 /** Récupère `pages` pages en parallèle (ordre préservé). */
@@ -105,6 +122,36 @@ async function fetchPages(
     pages,
   );
   return results.flat();
+}
+
+async function checkPartnerAssetSources(rows: UpsertRow[]): Promise<PartnerSourceCheckResult[]> {
+  const results: PartnerSourceCheckResult[] = new Array(rows.length);
+  let next = 0;
+
+  async function worker(): Promise<void> {
+    for (;;) {
+      const index = next++;
+      if (index >= rows.length) return;
+      const { item, contentType } = rows[index];
+      try {
+        results[index] = {
+          externalId: item.externalId,
+          contentType,
+          sourceCount: await countPartnerAssetSources(item.externalId, contentType, {
+            fetchMovieEmbeds,
+            fetchSeriesDetail,
+          }),
+        };
+      } catch {
+        results[index] = { externalId: item.externalId, contentType, sourceCount: null };
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(FETCH_CONCURRENCY, rows.length) }, worker),
+  );
+  return results;
 }
 
 /**
@@ -182,6 +229,10 @@ export interface TargetedSyncReport {
   requested: number;
   /** Titres trouvés et mis à jour. */
   updated: number;
+  /** Titres dont au moins un flux a été récupéré. */
+  titlesWithSources: number;
+  /** Titres mis à jour sans flux récupéré. */
+  titlesWithoutSources: number;
   /** Titres non trouvés (externalId inconnu). */
   notFound: number;
   /** Erreurs lors du fetch. */
@@ -198,6 +249,8 @@ export async function syncTargetedTitles(
     provider: PARTNER_PROVIDER,
     requested: externalIds.length,
     updated: 0,
+    titlesWithSources: 0,
+    titlesWithoutSources: 0,
     notFound: 0,
     errors: 0,
     durationMs: 0,
@@ -215,13 +268,18 @@ export async function syncTargetedTitles(
       provider: PARTNER_PROVIDER,
       externalId: { in: validIds },
     },
-    select: { externalId: true, contentType: true, id: true },
+    select: { externalId: true, contentType: true, hasSources: true, id: true },
   });
 
   const existingMap = new Map(existing.map((a) => [a.externalId, a]));
 
   // Traite chaque titre en parallèle (borné).
-  const results: { externalId: string; ok: boolean; found: boolean }[] = new Array(validIds.length);
+  const results: {
+    externalId: string;
+    ok: boolean;
+    found: boolean;
+    sourceCount: number;
+  }[] = new Array(validIds.length);
   let next = 0;
   async function worker(): Promise<void> {
     for (;;) {
@@ -231,32 +289,23 @@ export async function syncTargetedTitles(
       try {
         const asset = existingMap.get(extId);
         if (!asset) {
-          results[idx] = { externalId: extId, ok: false, found: false };
+          results[idx] = { externalId: extId, ok: false, found: false, sourceCount: 0 };
           continue;
         }
 
-        // Récupère les métadonnées de la fiche.
-        const meta = await fetchFicheMeta(extId);
-
-        // Met à jour les métadonnées dans ProviderAsset.
-        await prisma.providerAsset.update({
-          where: { id: asset.id },
-          data: {
-            ...(meta.releaseYear ? { releaseYear: meta.releaseYear } : {}),
-            lastSeenAt: new Date(),
-          },
+        const { sourceCount } = await refreshTargetedPartnerAsset(asset, {
+          fetchFicheMeta,
+          fetchMovieEmbeds,
+          fetchSeriesDetail,
+          updateAsset: (id, data) =>
+            prisma.providerAsset.update({
+              where: { id },
+              data,
+            }),
         });
-
-        // Pour les séries, on récupère aussi les détails (flux).
-        if (asset.contentType === "SERIES" || asset.contentType === "ANIME") {
-          await fetchSeriesDetail(extId);
-        } else {
-          await fetchMovieEmbeds(extId);
-        }
-
-        results[idx] = { externalId: extId, ok: true, found: true };
+        results[idx] = { externalId: extId, ok: true, found: true, sourceCount };
       } catch {
-        results[idx] = { externalId: extId, ok: false, found: true };
+        results[idx] = { externalId: extId, ok: false, found: true, sourceCount: 0 };
       }
     }
   }
@@ -266,8 +315,11 @@ export async function syncTargetedTitles(
   );
 
   for (const r of results) {
-    if (r.found && r.ok) report.updated++;
-    else if (!r.found) report.notFound++;
+    if (r.found && r.ok) {
+      report.updated++;
+      if (r.sourceCount > 0) report.titlesWithSources++;
+      else report.titlesWithoutSources++;
+    } else if (!r.found) report.notFound++;
     else report.errors++;
   }
 
@@ -289,6 +341,7 @@ export async function syncPartnerCatalog(
     MAX_ANIME_PAGES,
   );
   const dryRun = options.dryRun ?? false;
+  const checkSources = options.checkSources ?? false;
 
   const [films, series, animationPagesResult] = await Promise.all([
     fetchPages("films", filmPages),
@@ -379,6 +432,40 @@ export async function syncPartnerCatalog(
     upserted = movieRows.length + seriesRows.length;
   }
 
+  let sourceChecks = 0;
+  let titlesWithSources = 0;
+  let titlesWithoutSources = 0;
+  let sourceCheckErrors = 0;
+  if (checkSources && !dryRun) {
+    const checkedSources = await checkPartnerAssetSources([...movieRows, ...seriesRows]);
+    sourceChecks = checkedSources.length;
+    const availableByType = new Map<TargetedPartnerContentType, string[]>();
+
+    for (const result of checkedSources) {
+      if (result.sourceCount === null) {
+        sourceCheckErrors++;
+      } else if (result.sourceCount > 0) {
+        titlesWithSources++;
+        const ids = availableByType.get(result.contentType) ?? [];
+        ids.push(result.externalId);
+        availableByType.set(result.contentType, ids);
+      } else {
+        titlesWithoutSources++;
+      }
+    }
+
+    for (const [contentType, externalIds] of availableByType) {
+      await prisma.providerAsset.updateMany({
+        where: {
+          provider: PARTNER_PROVIDER,
+          contentType,
+          externalId: { in: externalIds },
+        },
+        data: { hasSources: true },
+      });
+    }
+  }
+
   let pruned = 0;
   if (!dryRun) {
     const cutoff = new Date(Date.now() - PRUNE_AFTER_DAYS * 24 * 60 * 60 * 1000);
@@ -414,6 +501,10 @@ export async function syncPartnerCatalog(
     fetchedSeries: seriesRows.length - animeRows.length,
     fetchedAnimes: animeRows.length,
     upserted,
+    sourceChecks,
+    titlesWithSources,
+    titlesWithoutSources,
+    sourceCheckErrors,
     animesReclassified,
     animesRestored,
     pruned,

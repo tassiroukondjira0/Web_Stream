@@ -81,10 +81,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const report = await syncTmdbCatalog({ pages });
+    const report = await syncTmdbCatalog({ pages, checkSources: true });
     return NextResponse.json({
       success: true,
-      message: `Synchro TMDB terminée : ${report.fetched} titres récupérés, ${report.upserted} en base (${report.pruned} obsolètes retirés, ${report.duplicatesHidden} doublons FRENCHSTREAM masqués).`,
+      message: `Synchro TMDB terminée : ${report.fetched} titres récupérés, ${report.upserted} en base; disponibilité Vidzy : ${report.availabilityAvailable} disponible(s), ${report.availabilityUnavailable} indisponible(s), ${report.availabilityUnknown} non vérifié(s)${report.availabilityCheckFailed ? " (vérification incomplète)" : ""} (${report.pruned} obsolètes retirés, ${report.duplicatesHidden} doublons FRENCHSTREAM masqués).`,
       report,
     });
   } catch (error) {

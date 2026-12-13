@@ -19,6 +19,7 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeTitleKey } from "@/lib/title-key";
 import { fetchVidzyAvailability } from "@/lib/vidzy";
+import { partitionVidzyCoverageChecks } from "./coverage-results";
 
 /** Fournisseurs de streaming (leur fiche expose des flux). */
 const STREAM_PROVIDERS = ["FRENCHSTREAM", "FRENCHMANGA"] as const;
@@ -30,6 +31,7 @@ export interface CoverageReport {
   scanned: number;
   matchedByTitle: number;
   matchedByVidzy: number;
+  availabilityUnknown: number;
   markedAvailable: number;
   markedUnavailable: number;
   dryRun: boolean;
@@ -58,7 +60,7 @@ async function mapLimit<T, R>(items: T[], limit: number, worker: (item: T) => Pr
 }
 
 export async function markProviderCoverage(
-  options: { checkVidzy?: boolean; dryRun?: boolean } = {},
+  options: { checkVidzy?: boolean; dryRun?: boolean; tmdbExternalIds?: string[] } = {},
 ): Promise<CoverageReport> {
   const startedAt = Date.now();
   const dryRun = options.dryRun ?? false;
@@ -72,7 +74,10 @@ export async function markProviderCoverage(
 
   // 2. Titres TMDB à évaluer.
   const tmdbAssets = await prisma.providerAsset.findMany({
-    where: { provider: "TMDB" },
+    where: {
+      provider: "TMDB",
+      ...(options.tmdbExternalIds ? { externalId: { in: options.tmdbExternalIds } } : {}),
+    },
     select: { id: true, externalId: true, title: true, releaseYear: true, contentType: true },
   });
 
@@ -92,27 +97,25 @@ export async function markProviderCoverage(
 
   // 3. Vérification Vidzy (optionnelle) pour les titres sans correspondance.
   let matchedByVidzy = 0;
+  let availabilityUnknown = 0;
   if (options.checkVidzy) {
     const rest = tmdbAssets.filter((a) => !titleSet.has(a.id));
     const checks = await mapLimit(rest, VIDZY_CONCURRENCY, async (a) => {
       try {
         const info = await fetchVidzyAvailability(a.externalId);
-        return info?.available === true ? a.id : null;
+        return { id: a.id, available: info?.available ?? null };
       } catch {
-        return null;
+        return { id: a.id, available: null };
       }
     });
-    for (const id of checks) {
-      if (id) {
-        available.push(id);
-        matchedByVidzy++;
-      }
-    }
-  }
-
-  const availableSet = new Set(available);
-  for (const a of tmdbAssets) {
-    if (!availableSet.has(a.id)) unavailable.push(a.id);
+    const partition = partitionVidzyCoverageChecks(checks);
+    available.push(...partition.available);
+    unavailable.push(...partition.unavailable);
+    availabilityUnknown = partition.unknown.length;
+    matchedByVidzy = partition.available.length;
+  } else {
+    const rest = tmdbAssets.filter((a) => !titleSet.has(a.id));
+    unavailable.push(...rest.map((asset) => asset.id));
   }
 
   // 4. Écriture. Les fournisseurs de streaming restent toujours `true`.
@@ -139,6 +142,7 @@ export async function markProviderCoverage(
     scanned: tmdbAssets.length,
     matchedByTitle,
     matchedByVidzy,
+    availabilityUnknown,
     markedAvailable: available.length,
     markedUnavailable: unavailable.length,
     dryRun,

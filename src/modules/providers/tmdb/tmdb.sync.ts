@@ -16,6 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { fetchTmdbDiscover } from "@/lib/tmdb";
 import { bulkUpsertProviderAssets } from "../bulk-upsert";
 import { reclassifyProviderAssets, touchProviderAssets } from "../reclass";
+import { markProviderCoverage } from "../coverage";
 import { dedupeAgainstTmdb } from "./dedupe";
 import {
   TMDB_ANIMATION_GENRE_ID,
@@ -78,6 +79,8 @@ export interface TmdbSyncOptions {
   skipDedupe?: boolean;
   /** Ne pas rapporter ni taguer les séries dramatiques coréennes. */
   skipKDrama?: boolean;
+  /** Rafraîchir la disponibilité Vidzy des titres importés. */
+  checkSources?: boolean;
 }
 
 export interface TmdbSyncReport {
@@ -93,6 +96,11 @@ export interface TmdbSyncReport {
   kdramaTagged: number;
   /** Séries animées reclassées en `ANIME` pendant cette synchro. */
   animesReclassified: number;
+  availabilityChecked: number;
+  availabilityAvailable: number;
+  availabilityUnavailable: number;
+  availabilityUnknown: number;
+  availabilityCheckFailed: boolean;
   durationMs: number;
 }
 
@@ -200,6 +208,7 @@ export async function syncTmdbCatalog(options: TmdbSyncOptions = {}): Promise<Tm
   const pages = Math.min(Math.max(options.pages ?? DEFAULT_PAGES, 1), MAX_PAGES);
   const dryRun = options.dryRun ?? false;
   const skipDedupe = options.skipDedupe ?? false;
+  const checkSources = options.checkSources ?? false;
   const sources = options.sources ?? DEFAULT_SOURCES;
 
   const perSource = await Promise.all(sources.map((source) => fetchSource(source, pages)));
@@ -263,6 +272,7 @@ export async function syncTmdbCatalog(options: TmdbSyncOptions = {}): Promise<Tm
         sourceType: row.sourceType,
         categorySlug: row.categorySlug,
         trendingRank: row.trendingRank,
+        ...(checkSources ? { hasSources: false } : {}),
       })),
     );
   } else {
@@ -272,7 +282,27 @@ export async function syncTmdbCatalog(options: TmdbSyncOptions = {}): Promise<Tm
   let pruned = 0;
   let duplicatesHidden = 0;
   let kdramaTagged = 0;
+  let availabilityChecked = 0;
+  let availabilityAvailable = 0;
+  let availabilityUnavailable = 0;
+  let availabilityUnknown = 0;
+  let availabilityCheckFailed = false;
   if (!dryRun) {
+    if (checkSources && rows.length > 0) {
+      try {
+        const coverage = await markProviderCoverage({
+          checkVidzy: true,
+          tmdbExternalIds: rows.map((row) => row.externalId),
+        });
+        availabilityChecked = coverage.scanned;
+        availabilityAvailable = coverage.markedAvailable;
+        availabilityUnavailable = coverage.markedUnavailable;
+        availabilityUnknown = coverage.availabilityUnknown;
+      } catch {
+        availabilityCheckFailed = true;
+      }
+    }
+
     const cutoff = new Date(Date.now() - PRUNE_AFTER_DAYS * 24 * 60 * 60 * 1000);
     const stale = await prisma.providerAsset.findMany({
       where: { provider: TMDB_PROVIDER, lastSeenAt: { lt: cutoff } },
@@ -316,6 +346,11 @@ export async function syncTmdbCatalog(options: TmdbSyncOptions = {}): Promise<Tm
     duplicatesHidden,
     kdramaTagged,
     animesReclassified,
+    availabilityChecked,
+    availabilityAvailable,
+    availabilityUnavailable,
+    availabilityUnknown,
+    availabilityCheckFailed,
     durationMs: Date.now() - startedAt,
   };
 }
