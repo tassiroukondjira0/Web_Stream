@@ -368,6 +368,8 @@ export function parseVideoIframes(html: string): { host: string; url: string }[]
         "vidzy",
         "voe",
         "uqload",
+        "fsvid",
+        "premium",
         "luluvido",
         "netu",
         "kokoflix",

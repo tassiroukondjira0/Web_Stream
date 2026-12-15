@@ -88,10 +88,12 @@ export function isEmbedDocumentAllowed(url: string): boolean {
  * `location.replace(...)` vers un domaine parqué).
  */
 const DEAD_EMBED_RE =
-  /file (?:was )?locked|locked by administrator|file (?:was )?(?:deleted|removed)|no longer available|has expired|expired or has been deleted|video (?:is )?(?:not available|removed|supprim)|vid[ée]o supprim|404 not found|page not found|domain (?:name )?(?:is|may be) for sale|buy this domain|this domain is parked|parklogic/i;
+  /file (?:was )?locked|locked by administrator|file (?:was )?(?:deleted|removed)|no longer available|has expired|expired or has been deleted|video (?:is )?(?:not available|removed|supprim)|vid[ée]o.{0,80}(?:momentan[ée]ment|temporairement) indisponible|vid[ée]o supprim|404 not found|page not found|domain (?:name )?(?:is|may be) for sale|buy this domain|this domain is parked|parklogic/i;
 
 export function isDeadEmbedDocument(html: string): boolean {
-  const text = html.slice(0, 8_000);
+  const text = html
+    .slice(0, 8_000)
+    .replace(/&(?:eacute|#0*233|#x0*e9);/gi, "é");
   if (DEAD_EMBED_RE.test(text)) return true;
   return (
     text.length < 3_000 &&

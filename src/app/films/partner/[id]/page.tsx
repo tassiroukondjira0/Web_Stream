@@ -13,7 +13,9 @@ import { getAppUrl } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { fetchTmdbOverviewByTitle } from "@/lib/tmdb";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
-import { providerSources, vidzySources } from "@/lib/player-sources";
+import { vidzySources } from "@/lib/player-sources";
+import { resolvePlayableProviderSources } from "@/lib/partner-playback";
+import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { isProviderAssetEligible } from "@/lib/video-object";
 import {
   fetchMovieEmbeds,
@@ -95,14 +97,15 @@ export default async function PartnerMoviePage({
     fetchMovieEmbeds(id).catch(() => []),
   ]);
 
-  const sources = [
-    ...(playback?.available ? vidzySources(playback) : []),
-    ...providerSources(
-      embeds.map(({ host, url }) => ({ lang: "vf", episode: 1, host, url })),
-      1,
-      "frenchstream",
-    ),
-  ];
+  const providerSrcs = await resolvePlayableProviderSources(
+    embeds.map(({ host, url }) => ({ lang: "vf", episode: 1, host, url })),
+    1,
+    "frenchstream",
+  );
+  const sources = await filterUnavailableVidzySelection(
+    [...(playback?.available ? vidzySources(playback) : []), ...providerSrcs],
+    { lang: sp.lang, host: sp.host, season: 1, episode: 1 },
+  );
 
   const poster = asset?.posterUrl ?? playback?.poster ?? null;
   const year = asset?.releaseYear ?? playback?.year ?? null;

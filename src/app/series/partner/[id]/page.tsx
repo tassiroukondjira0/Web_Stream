@@ -22,7 +22,9 @@ import {
   type TmdbSeason,
 } from "@/lib/tmdb";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
-import { providerSources, vidzySources } from "@/lib/player-sources";
+import { vidzySources } from "@/lib/player-sources";
+import { resolvePlayableProviderSources } from "@/lib/partner-playback";
+import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import {
   episodeNumbersForSeason,
   pickActiveSeason,
@@ -132,18 +134,19 @@ export default async function PartnerSeriesPage({
     allSeasons.map((season) => season.season),
     titleSeason,
   );
+  const activeEpisode = Number.parseInt(sp.ep ?? "", 10) || 1;
 
   // La fiche fournisseur ne contient que les épisodes de SA saison : ses flux
   // ne doivent être proposés que lorsque la saison active est bien celle-là.
   const ficheSeason = titleSeason ?? activeSeason;
   const providerSrcs =
     detail && ficheSeason === activeSeason
-      ? providerSources(detail.streams, ficheSeason, "frenchstream")
+      ? await resolvePlayableProviderSources(detail.streams, ficheSeason, "frenchstream")
       : [];
-  const sources = [
-    ...(playback?.available ? vidzySources(playback) : []),
-    ...providerSrcs,
-  ];
+  const sources = await filterUnavailableVidzySelection(
+    [...(playback?.available ? vidzySources(playback) : []), ...providerSrcs],
+    { lang: sp.lang, host: sp.host, season: activeSeason, episode: activeEpisode },
+  );
 
   if (sources.length === 0) {
     return (
@@ -178,7 +181,6 @@ export default async function PartnerSeriesPage({
     posterUrl: seasonPosters.get(s.season) ?? null,
   }));
 
-  const activeEpisode = Number.parseInt(sp.ep ?? "", 10) || 1;
   const seasonToShow = allSeasons.find((s) => s.season === activeSeason) ?? null;
 
   // Détails de la saison active depuis TMDB (nom, synopsis, image par épisode),

@@ -2,12 +2,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolvePlaybackByTmdbId } from "@/lib/vidzy";
-import { providerSources, vidzySources, type PlayerSource } from "@/lib/player-sources";
+import { vidzySources, type PlayerSource } from "@/lib/player-sources";
 import {
   fetchMovieEmbeds as fetchPartnerMovieEmbeds,
   fetchSeriesDetail as fetchPartnerSeriesDetail,
 } from "@/modules/providers/partner/partner.client";
-import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
+import {
+  resolveAllPartnerPlaybackSources,
+  resolvePlayableProviderSources,
+} from "@/lib/partner-playback";
+import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { publicOrigin } from "@/lib/public-origin";
 import {
   isEpisodicContentType,
@@ -27,6 +31,18 @@ export async function GET(request: NextRequest) {
   const contentType = normalizeMediaContentType(searchParams.get("type"));
   const requestedProvider = (searchParams.get("provider") || "FRENCHSTREAM").toUpperCase();
   const provider = requestedProvider === "PARTNER" ? "FRENCHSTREAM" : requestedProvider;
+  const seasonValue = searchParams.get("season");
+  const parsedSeason = seasonValue?.trim() ? Number(seasonValue) : null;
+  const season =
+    parsedSeason !== null && Number.isSafeInteger(parsedSeason) && parsedSeason >= 0
+      ? parsedSeason
+      : 1;
+  const episodeValue = searchParams.get("ep");
+  const parsedEpisode = episodeValue?.trim() ? Number(episodeValue) : null;
+  const episode =
+    parsedEpisode !== null && Number.isSafeInteger(parsedEpisode) && parsedEpisode > 0
+      ? parsedEpisode
+      : 1;
 
   if (!id) {
     return NextResponse.json({ error: "Identifiant id requis." }, { status: 400 });
@@ -70,7 +86,8 @@ export async function GET(request: NextRequest) {
         const partnerSources = await resolveAllPartnerPlaybackSources(
           title,
           contentType,
-          releaseYear
+          releaseYear,
+          season,
         ).catch(() => []);
 
         sources.push(...partnerSources);
@@ -83,7 +100,7 @@ export async function GET(request: NextRequest) {
 
         if (embeds.length > 0) {
           sources.push(
-            ...providerSources(
+            ...(await resolvePlayableProviderSources(
               embeds.map(({ host, url }) => ({
                 lang: "vf",
                 episode: 1,
@@ -91,15 +108,17 @@ export async function GET(request: NextRequest) {
                 url,
               })),
               1,
-              "frenchstream"
-            )
+              "frenchstream",
+            )),
           );
         }
       } else {
         const detail = await fetchPartnerSeriesDetail(id).catch(() => null);
 
         if (detail?.streams && detail.streams.length > 0) {
-          sources.push(...providerSources(detail.streams, 1, "frenchstream"));
+          sources.push(
+            ...(await resolvePlayableProviderSources(detail.streams, season, "frenchstream")),
+          );
         }
       }
 
@@ -114,11 +133,17 @@ export async function GET(request: NextRequest) {
       seen.add(source.url);
       return true;
     });
+    const playableSources = await filterUnavailableVidzySelection(uniqueSources, {
+      lang: searchParams.get("lang"),
+      host: searchParams.get("host"),
+      season,
+      episode,
+    });
 
     return NextResponse.json({
       title,
       contentType,
-      sources: uniqueSources.map((source) => ({
+      sources: playableSources.map((source) => ({
         host: source.host,
         label: source.label,
         lang: source.lang.toUpperCase(),

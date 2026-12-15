@@ -43,6 +43,15 @@ export async function resolveAllPartnerPlaybackSources(
 type ProviderDetail = Awaited<ReturnType<typeof fetchSeriesDetail>>;
 type ProviderEmbeds = Awaited<ReturnType<typeof fetchMovieEmbeds>>;
 
+export async function resolvePlayableProviderSources(
+  streams: Parameters<typeof providerSources>[0],
+  season = 1,
+  provider?: "frenchstream" | "frenchmanga",
+  checkSource?: (url: string) => Promise<boolean>,
+): Promise<PlayerSource[]> {
+  return filterPlayableSources(providerSources(streams, season, provider), checkSource);
+}
+
 /**
  * Cœur commun de résolution : interroge l'index d'un fournisseur, apparie le
  * titre (strict puis souple), puis récupère en direct les flux lisibles de la
@@ -133,7 +142,7 @@ async function resolveProviderSources(
 
   const detail = await fetchers.fetchSeriesDetail(fiche.externalId);
   if (!detail) return [];
-  return filterPlayableSources(providerSources(detail.streams, season, providerKey));
+  return resolvePlayableProviderSources(detail.streams, season, providerKey);
 }
 
 /**
@@ -149,13 +158,12 @@ async function firstPlayableMovieSources(
   for (const asset of matches.slice(0, 5)) {
     const embeds = await fetchMovieEmbeds(asset.externalId);
     if (embeds.length === 0) continue;
-    const sources = providerSources(
+    const sources = await resolvePlayableProviderSources(
       embeds.map(({ host, url }) => ({ lang: "vf", episode: 1, host, url })),
       1,
       providerKey,
     );
-    const playable = await filterPlayableSources(sources);
-    if (playable.length > 0) return playable;
+    if (sources.length > 0) return sources;
   }
   return [];
 }

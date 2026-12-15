@@ -1,6 +1,7 @@
 import { vidzySources } from "@/lib/player-sources";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { resolvePartnerPlaybackSources } from "@/lib/partner-playback";
+import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { SourcePlayer } from "@/components/SourcePlayer";
 import { VideoObjectJsonLd } from "@/components/VideoObjectJsonLd";
 import type { VideoObjectData } from "@/lib/video-object";
@@ -42,10 +43,15 @@ export async function VidzyPlayer({
     activeSeason,
   ).catch(() => []);
 
-  const sources = [
-    ...(playback?.available ? vidzySources(playback) : []),
-    ...partnerSources,
-  ];
+  const sources = await filterUnavailableVidzySelection(
+    [...(playback?.available ? vidzySources(playback) : []), ...partnerSources],
+    {
+      lang: searchParams.lang,
+      host: searchParams.host,
+      season: activeSeason,
+      episode: Number.parseInt(searchParams.ep ?? "", 10) || 1,
+    },
+  );
 
   if (sources.length === 0) return null;
 

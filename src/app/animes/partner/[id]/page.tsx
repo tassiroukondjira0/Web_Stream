@@ -16,6 +16,7 @@ import { getAppUrl } from "@/lib/env";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { vidzySources } from "@/lib/player-sources";
 import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
+import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import {
   fetchTvDetails,
   fetchTvSeasonsPosters,
@@ -133,7 +134,10 @@ export default async function PartnerAnimePage({
   ).catch(() => []);
 
   const vidzySrcs = playback?.available ? vidzySources(playback) : [];
-  const sources = [...vidzySrcs, ...providerSrcs];
+  const sources = await filterUnavailableVidzySelection(
+    [...vidzySrcs, ...providerSrcs],
+    { lang: sp.lang, host: sp.host, season: activeSeason, episode: activeEpisode },
+  );
 
   let seasonCards: { season: number; episodes: number[]; posterUrl?: string | null }[] = [];
   let currentEpisodes: TmdbEpisode[] = [];

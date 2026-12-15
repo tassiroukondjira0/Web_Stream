@@ -6,8 +6,9 @@
  * et la lecture est assurée par notre lecteur Vidzy via l'identifiant TMDB.
  *
  * Synchro incrémentale bornée : `pages` listes par source, upserts idempotents
- * groupés, purge des assets disparus depuis N jours, journal d'exécution
- * (ProviderSyncRun). Les pages d'une même liste sont récupérées en parallèle.
+ * groupés et journal d'exécution (ProviderSyncRun). Les pages d'une même liste
+ * sont récupérées en parallèle. Aucune purge n'est faite : ces listes ne
+ * constituent pas un inventaire exhaustif du catalogue TMDB.
  *
  * Usage : npm run tmdb:sync [-- --pages=5] [-- --dry-run]
  */
@@ -35,7 +36,6 @@ const MAX_PAGES = 500; // TMDB plafonne ses listes à 500 pages
 const DEFAULT_ANIME_PAGES = 150;
 const MAX_ANIME_PAGES = 500;
 const ANIME_FETCH_CONCURRENCY = 6;
-const PRUNE_AFTER_DAYS = 30;
 /** Pages téléchargées simultanément (limite le débit vers TMDB). */
 const FETCH_CONCURRENCY = 6;
 
@@ -279,7 +279,7 @@ export async function syncTmdbCatalog(options: TmdbSyncOptions = {}): Promise<Tm
     upserted = fetched;
   }
 
-  let pruned = 0;
+  const pruned = 0;
   let duplicatesHidden = 0;
   let kdramaTagged = 0;
   let availabilityChecked = 0;
@@ -301,18 +301,6 @@ export async function syncTmdbCatalog(options: TmdbSyncOptions = {}): Promise<Tm
       } catch {
         availabilityCheckFailed = true;
       }
-    }
-
-    const cutoff = new Date(Date.now() - PRUNE_AFTER_DAYS * 24 * 60 * 60 * 1000);
-    const stale = await prisma.providerAsset.findMany({
-      where: { provider: TMDB_PROVIDER, lastSeenAt: { lt: cutoff } },
-      select: { id: true },
-    });
-    if (stale.length > 0) {
-      const res = await prisma.providerAsset.deleteMany({
-        where: { id: { in: stale.map((s) => s.id) } },
-      });
-      pruned = res.count;
     }
 
     // TMDB fait autorité : masque les doublons FRENCHSTREAM (flag isDuplicate).

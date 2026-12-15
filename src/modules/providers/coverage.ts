@@ -19,13 +19,21 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeTitleKey } from "@/lib/title-key";
 import { fetchVidzyAvailability } from "@/lib/vidzy";
-import { partitionVidzyCoverageChecks } from "./coverage-results";
+import { appendCoverageIds, partitionVidzyCoverageChecks } from "./coverage-results";
+import {
+  createCoverageProgress,
+  readCoverageProgress,
+  withCoverageProgressLock,
+  writeCoverageProgress,
+  type CoverageProgress,
+} from "./coverage-progress";
 
 /** Fournisseurs de streaming (leur fiche expose des flux). */
 const STREAM_PROVIDERS = ["FRENCHSTREAM", "FRENCHMANGA"] as const;
 
 const VIDZY_CONCURRENCY = 12;
 const UPDATE_CHUNK = 500;
+const DEFAULT_COVERAGE_BATCH_SIZE = 500;
 
 export interface CoverageReport {
   scanned: number;
@@ -81,7 +89,6 @@ export async function markProviderCoverage(
     select: { id: true, externalId: true, title: true, releaseYear: true, contentType: true },
   });
 
-  const available: string[] = [];
   const unavailable: string[] = [];
   let matchedByTitle = 0;
 
@@ -92,7 +99,7 @@ export async function markProviderCoverage(
       byTitle.push(a.id);
     }
   }
-  available.push(...byTitle);
+  const available = byTitle;
   const titleSet = new Set(byTitle);
 
   // 3. Vérification Vidzy (optionnelle) pour les titres sans correspondance.
@@ -109,13 +116,13 @@ export async function markProviderCoverage(
       }
     });
     const partition = partitionVidzyCoverageChecks(checks);
-    available.push(...partition.available);
-    unavailable.push(...partition.unavailable);
+    appendCoverageIds(available, partition.available);
+    appendCoverageIds(unavailable, partition.unavailable);
     availabilityUnknown = partition.unknown.length;
     matchedByVidzy = partition.available.length;
   } else {
     const rest = tmdbAssets.filter((a) => !titleSet.has(a.id));
-    unavailable.push(...rest.map((asset) => asset.id));
+    for (const asset of rest) unavailable.push(asset.id);
   }
 
   // 4. Écriture. Les fournisseurs de streaming restent toujours `true`.
@@ -148,4 +155,213 @@ export async function markProviderCoverage(
     dryRun,
     durationMs: Date.now() - startedAt,
   };
+}
+
+export interface ResumableCoverageReport extends CoverageReport {
+  totalAssets: number;
+  complete: boolean;
+  cursor: string | null;
+  runId: string;
+}
+
+export async function markProviderCoverageResumable(options: {
+  checkVidzy?: boolean;
+  dryRun?: boolean;
+  resume?: boolean;
+  checkpointPath?: string;
+  batchSize?: number;
+  concurrency?: number;
+  delayMs?: number;
+  maxRuntimeMs?: number;
+  onProgress?: (progress: { scanned: number; totalAssets: number; cursor: string | null }) => void;
+} = {}): Promise<ResumableCoverageReport> {
+  const startedAt = Date.now();
+  const checkVidzy = options.checkVidzy ?? false;
+  const dryRun = options.dryRun ?? false;
+  const batchSize = options.batchSize ?? DEFAULT_COVERAGE_BATCH_SIZE;
+  const concurrency = options.concurrency ?? VIDZY_CONCURRENCY;
+  const delayMs = options.delayMs ?? 100;
+  const checkpointPath = options.checkpointPath;
+
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 5_000) {
+    throw new Error("La taille d'un lot de couverture doit être comprise entre 1 et 5000.");
+  }
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > VIDZY_CONCURRENCY) {
+    throw new Error(`La concurrence Vidzy doit être comprise entre 1 et ${VIDZY_CONCURRENCY}.`);
+  }
+  if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 60_000) {
+    throw new Error("Le délai Vidzy doit être compris entre 0 et 60000 ms.");
+  }
+  if (options.maxRuntimeMs !== undefined && (!Number.isInteger(options.maxRuntimeMs) || options.maxRuntimeMs < 1_000)) {
+    throw new Error("La durée maximale d'une tranche doit être d'au moins 1000 ms.");
+  }
+  if (options.resume && (!checkpointPath || dryRun)) {
+    throw new Error("La reprise nécessite un scan avec écriture et un chemin de checkpoint.");
+  }
+
+  const execute = async (refreshLock?: () => Promise<void>): Promise<ResumableCoverageReport> => {
+    const streamAssets = await prisma.providerAsset.findMany({
+      where: { provider: { in: [...STREAM_PROVIDERS] } },
+      select: { title: true },
+    });
+    const streamTitles = new Set(streamAssets.map((asset) => normalizeTitleKey(asset.title)));
+    let progress: CoverageProgress | null = checkpointPath
+      ? await readCoverageProgress(checkpointPath)
+      : null;
+
+    if (options.resume) {
+      if (!progress) throw new Error("Aucun checkpoint de couverture à reprendre.");
+      if (progress.checkVidzy !== checkVidzy) {
+        throw new Error("Le mode Vidzy ne correspond pas au checkpoint; reprenez avec les mêmes options.");
+      }
+      if (progress.complete) {
+        return {
+          scanned: progress.scanned,
+          matchedByTitle: progress.matchedByTitle,
+          matchedByVidzy: progress.matchedByVidzy,
+          availabilityUnknown: progress.availabilityUnknown,
+          markedAvailable: progress.matchedByTitle + progress.matchedByVidzy,
+          markedUnavailable: progress.markedUnavailable,
+          dryRun,
+          durationMs: Date.now() - startedAt,
+          totalAssets: progress.totalAssets,
+          complete: true,
+          cursor: progress.cursor,
+          runId: progress.runId,
+        };
+      }
+    } else if (progress && !progress.complete) {
+      throw new Error("Un scan inachevé existe déjà; relancez avec --resume pour continuer sans doublons.");
+    }
+
+    if (!progress || progress.complete) {
+      const lastAsset = await prisma.providerAsset.findFirst({
+        where: { provider: "TMDB" },
+        orderBy: { id: "desc" },
+        select: { id: true },
+      });
+      const upperBoundId = lastAsset?.id ?? null;
+      const totalAssets = upperBoundId
+        ? await prisma.providerAsset.count({ where: { provider: "TMDB", id: { lte: upperBoundId } } })
+        : 0;
+      progress = createCoverageProgress({ checkVidzy, upperBoundId, totalAssets });
+      if (checkpointPath && !dryRun) await writeCoverageProgress(checkpointPath, progress);
+    }
+
+    let nextRequestAt = 0;
+    let complete = false;
+
+    while (true) {
+      if (options.maxRuntimeMs !== undefined && Date.now() - startedAt >= options.maxRuntimeMs) break;
+      await refreshLock?.();
+
+      if (!progress.upperBoundId) {
+        complete = true;
+        break;
+      }
+
+      const idFilter: { gt?: string; lte: string } = {
+        ...(progress.cursor ? { gt: progress.cursor } : {}),
+        lte: progress.upperBoundId,
+      };
+      const batch: { id: string; externalId: string; title: string }[] = await prisma.providerAsset.findMany({
+        where: { provider: "TMDB", id: idFilter },
+        orderBy: { id: "asc" },
+        take: batchSize,
+        select: { id: true, externalId: true, title: true },
+      });
+      if (batch.length === 0) {
+        complete = true;
+        break;
+      }
+
+      const matchedIds: string[] = [];
+      const unmatched: typeof batch = [];
+      for (const asset of batch) {
+        if (streamTitles.has(normalizeTitleKey(asset.title))) matchedIds.push(asset.id);
+        else unmatched.push(asset);
+      }
+
+      const availableIds = matchedIds;
+      const unavailableIds: string[] = [];
+      let matchedByVidzy = 0;
+      let availabilityUnknown = 0;
+      if (checkVidzy) {
+        const checks = await mapLimit(unmatched, concurrency, async (asset) => {
+          if (delayMs > 0) {
+            const requestAt = Math.max(Date.now(), nextRequestAt);
+            nextRequestAt = requestAt + delayMs;
+            const waitMs = requestAt - Date.now();
+            if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+          }
+          try {
+            const info = await fetchVidzyAvailability(asset.externalId);
+            return { id: asset.id, available: info?.available ?? null };
+          } catch {
+            return { id: asset.id, available: null };
+          }
+        });
+        const partition = partitionVidzyCoverageChecks(checks);
+        appendCoverageIds(availableIds, partition.available);
+        appendCoverageIds(unavailableIds, partition.unavailable);
+        matchedByVidzy = partition.available.length;
+        availabilityUnknown = partition.unknown.length;
+      } else {
+        for (const asset of unmatched) unavailableIds.push(asset.id);
+      }
+
+      if (!dryRun) {
+        for (const ids of chunk(availableIds, UPDATE_CHUNK)) {
+          await prisma.providerAsset.updateMany({ where: { id: { in: ids } }, data: { hasSources: true } });
+        }
+        for (const ids of chunk(unavailableIds, UPDATE_CHUNK)) {
+          await prisma.providerAsset.updateMany({ where: { id: { in: ids } }, data: { hasSources: false } });
+        }
+      }
+
+      progress = {
+        ...progress,
+        cursor: batch[batch.length - 1].id,
+        scanned: progress.scanned + batch.length,
+        matchedByTitle: progress.matchedByTitle + matchedIds.length,
+        matchedByVidzy: progress.matchedByVidzy + matchedByVidzy,
+        markedUnavailable: progress.markedUnavailable + unavailableIds.length,
+        availabilityUnknown: progress.availabilityUnknown + availabilityUnknown,
+        updatedAt: new Date().toISOString(),
+      };
+      if (checkpointPath && !dryRun) await writeCoverageProgress(checkpointPath, progress);
+      options.onProgress?.({ scanned: progress.scanned, totalAssets: progress.totalAssets, cursor: progress.cursor });
+    }
+
+    if (complete) {
+      if (!dryRun) {
+        await prisma.providerAsset.updateMany({
+          where: { provider: { in: [...STREAM_PROVIDERS] } },
+          data: { hasSources: true },
+        });
+      }
+      progress = { ...progress, complete: true, updatedAt: new Date().toISOString() };
+      if (checkpointPath && !dryRun) await writeCoverageProgress(checkpointPath, progress);
+    }
+
+    return {
+      scanned: progress.scanned,
+      matchedByTitle: progress.matchedByTitle,
+      matchedByVidzy: progress.matchedByVidzy,
+      availabilityUnknown: progress.availabilityUnknown,
+      markedAvailable: progress.matchedByTitle + progress.matchedByVidzy,
+      markedUnavailable: progress.markedUnavailable,
+      dryRun,
+      durationMs: Date.now() - startedAt,
+      totalAssets: progress.totalAssets,
+      complete,
+      cursor: progress.cursor,
+      runId: progress.runId,
+    };
+  };
+
+  if (checkpointPath && !dryRun) {
+    return withCoverageProgressLock(checkpointPath, execute);
+  }
+  return execute();
 }

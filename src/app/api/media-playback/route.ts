@@ -26,6 +26,7 @@ import {
 import { resolvePlaybackByTmdbId } from "@/lib/vidzy";
 import { vidzySources, type PlayerSource } from "@/lib/player-sources";
 import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
+import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import {
   episodeNumbersForSeason,
   pickActiveSeason,
@@ -62,9 +63,15 @@ export async function GET(request: NextRequest) {
   const year = searchParams.get("year") ? Number(searchParams.get("year")) : null;
   const requestedSeasonValue = searchParams.get("season");
   const parsedSeason = requestedSeasonValue?.trim() ? Number(requestedSeasonValue) : null;
+  const requestedEpisodeValue = searchParams.get("ep");
+  const parsedEpisode = requestedEpisodeValue?.trim() ? Number(requestedEpisodeValue) : null;
   const requestedSeason =
     parsedSeason !== null && Number.isSafeInteger(parsedSeason) && parsedSeason >= 0
       ? parsedSeason
+      : null;
+  const requestedEpisode =
+    parsedEpisode !== null && Number.isSafeInteger(parsedEpisode) && parsedEpisode > 0
+      ? parsedEpisode
       : null;
 
   if (!tmdbId || !/^\d{1,10}$/.test(tmdbId)) {
@@ -143,10 +150,15 @@ export async function GET(request: NextRequest) {
       ).catch(() => [])
     : [];
 
-  const sources: PlayerSource[] = [
-    ...(playback?.available ? vidzySources(playback) : []),
-    ...partnerSources,
-  ];
+  const sources: PlayerSource[] = await filterUnavailableVidzySelection(
+    [...(playback?.available ? vidzySources(playback) : []), ...partnerSources],
+    {
+      lang: searchParams.get("lang"),
+      host: searchParams.get("host"),
+      season: activeSeason,
+      episode: requestedEpisode,
+    },
+  );
 
   // 7. Langues disponibles
   const languages = playback?.languages ?? [];

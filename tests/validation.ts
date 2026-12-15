@@ -15,12 +15,17 @@ import { readFileSync } from "node:fs";
 import {
   EXT_DOC_PREFIX,
   isAllowedProxyUrl,
+  isDeadEmbedDocument,
   isExternalEmbedHost,
   isRuntimeHost,
   isRuntimeHostAllowedForContext,
   originalEmbedUrl,
   rememberRuntimeHost,
 } from "../src/lib/embed-ext";
+import {
+  filterPlayableSources,
+  filterUnavailableVidzySelection,
+} from "../src/lib/embed-health";
 import { isAllowedVidzyUrl, resolveAllowedVidzyRedirect } from "../src/lib/vidzy-security";
 import { buildExternalEmbedCsp } from "../src/lib/embed-ext-csp";
 import nextConfig from "../next.config";
@@ -51,12 +56,30 @@ import {
   toPlaybackMediaType,
 } from "../src/lib/media-content-type";
 import { shouldResolveTmdbSources } from "../src/lib/media-sources-routing";
-import { parseMovieEmbeds } from "../src/modules/providers/partner/partner.client";
+import {
+  mapAutoRepair,
+  parseMovieEmbeds,
+  parseVideoIframes,
+} from "../src/modules/providers/partner/partner.client";
 import { scanCatalogPages } from "../src/modules/providers/partner/catalog-pagination";
+import {
+  scanTmdbDiscoverRange,
+  splitTmdbDateRange,
+  validateTmdbDateRange,
+} from "../src/modules/providers/tmdb/tmdb.discover-scan";
+import type { TmdbMovie, TmdbPopularResponse } from "../src/lib/tmdb";
 import { createPartnerCatalogTitleGuard } from "../src/modules/providers/partner/catalog-title-dedupe";
 import { assertPartnerSyncCatalogData } from "../src/modules/providers/partner/partner-sync-validation";
 import { refreshTargetedPartnerAsset } from "../src/modules/providers/partner/partner-targeted-sync";
-import { partitionVidzyCoverageChecks } from "../src/modules/providers/coverage-results";
+import { appendCoverageIds, partitionVidzyCoverageChecks } from "../src/modules/providers/coverage-results";
+import { createCoverageProgress, parseCoverageProgress } from "../src/modules/providers/coverage-progress";
+import { resolvePlayableProviderSources } from "../src/lib/partner-playback";
+import {
+  completePendingTmdbRange,
+  createTmdbImportProgress,
+  parseTmdbImportProgress,
+  replacePendingTmdbRange,
+} from "../src/modules/providers/tmdb/tmdb-import-progress";
 import { rethrowPartnerCatalogImportFailure } from "../src/modules/providers/partner/catalog-import-errors";
 import { buildNotificationRecipientWhere } from "../src/lib/notification-target";
 import { buildNewsletterDigest, getNewsletterPeriodKey } from "../src/lib/newsletter-digest";
@@ -769,6 +792,173 @@ async function runValidationTests() {
     "Sources : les IDs numériques de fournisseurs restent routés vers leur fournisseur",
   );
 
+  const dateSlices = splitTmdbDateRange({ startDate: "2020-01-01", endDate: "2020-01-04" });
+  assert(
+    dateSlices[0].startDate === "2020-01-01" &&
+      dateSlices[0].endDate === "2020-01-02" &&
+      dateSlices[1].startDate === "2020-01-03" &&
+      dateSlices[1].endDate === "2020-01-04",
+    "Import TMDB : une plage saturée se divise en sous-plages adjacentes sans chevauchement",
+  );
+  let invalidTmdbDateRejected = false;
+  try {
+    validateTmdbDateRange({ startDate: "2020-02-30", endDate: "2020-03-01" });
+  } catch {
+    invalidTmdbDateRejected = true;
+  }
+  assert(invalidTmdbDateRejected, "Import TMDB : les dates de calendrier invalides sont rejetées avant le crawl");
+  const tmdbFixture = (id: number, date: string): TmdbMovie => ({
+    id,
+    title: `Film ${id}`,
+    overview: "",
+    poster_path: null,
+    backdrop_path: null,
+    release_date: date,
+    genre_ids: [],
+    vote_average: 0,
+    vote_count: 0,
+  });
+  const tmdbPage = (
+    page: number,
+    totalPages: number,
+    results: TmdbMovie[] = [],
+  ): TmdbPopularResponse => ({ page, results, total_pages: totalPages, total_results: results.length });
+  try {
+    const requestedPages: string[] = [];
+    const importedItems: TmdbMovie[] = [];
+    const scan = await scanTmdbDiscoverRange(
+      "movie",
+      { startDate: "2020-01-01", endDate: "2020-01-02" },
+      {
+        delayMs: 0,
+        fetchPage: async (_kind, range, page) => {
+          requestedPages.push(`${range.startDate}:${range.endDate}:${page}`);
+          if (range.startDate !== range.endDate) return tmdbPage(page, 500);
+          return tmdbPage(page, 1, [tmdbFixture(page, range.startDate)]);
+        },
+        onRange: (_range, items) => {
+          importedItems.push(...items);
+        },
+      },
+    );
+    assert(
+      scan.pagesFetched === 3 &&
+        scan.rangesScanned === 2 &&
+        scan.itemsFetched === 2 &&
+        importedItems.length === 2 &&
+        !requestedPages.includes("2020-01-01:2020-01-02:2"),
+      "Import TMDB : une plage plafonnée est découpée et toutes les pages terminales sont récupérées",
+    );
+  } catch (error) {
+    assert(false, `Import TMDB : le découpage des pages plafonnées échoue (${String(error)})`);
+  }
+  let denseSingleDayRejected = false;
+  try {
+    await scanTmdbDiscoverRange(
+      "tv",
+      { startDate: "2020-01-01", endDate: "2020-01-01" },
+      { delayMs: 0, fetchPage: async (_kind, _range, page) => tmdbPage(page, 500) },
+    );
+  } catch (error) {
+    denseSingleDayRejected = error instanceof Error && error.message.includes("exhaustivité ne peut pas être garantie");
+  }
+  assert(
+    denseSingleDayRejected,
+    "Import TMDB : une journée encore plafonnée échoue explicitement au lieu de déclarer un import complet",
+  );
+
+  try {
+    let tmdbProgress = createTmdbImportProgress(
+      {
+        startDate: "2020-01-01",
+        endDate: "2020-01-02",
+        delayMs: 250,
+        concurrency: 4,
+      },
+      "tmdb-run-test",
+    );
+    const checkpointEvents: string[] = [];
+    let firstRangeCompleted = false;
+    const firstSlice = await scanTmdbDiscoverRange(
+      "movie",
+      tmdbProgress.pendingRanges[0].range,
+      {
+        delayMs: 0,
+        fetchPage: async (_kind, range, page) => {
+          if (range.startDate !== range.endDate) return tmdbPage(page, 500);
+          return tmdbPage(page, 1, [tmdbFixture(page, range.startDate)]);
+        },
+        onSplit: (parent, children) => {
+          checkpointEvents.push("split");
+          const childRanges: [
+            { kind: "movie"; range: typeof children[number] },
+            { kind: "movie"; range: typeof children[number] },
+          ] = [
+            { kind: "movie", range: children[0] },
+            { kind: "movie", range: children[1] },
+          ];
+          tmdbProgress = replacePendingTmdbRange(
+            tmdbProgress,
+            { kind: "movie", range: parent },
+            childRanges,
+          );
+        },
+        onRange: (_range, items) => {
+          checkpointEvents.push(`upsert-${items[0]?.id}`);
+          tmdbProgress = completePendingTmdbRange(tmdbProgress, {
+            kind: "movie",
+            range: _range,
+          });
+          firstRangeCompleted = true;
+        },
+        shouldStop: () => firstRangeCompleted,
+      },
+    );
+    const remaining = tmdbProgress.pendingRanges[0];
+    await scanTmdbDiscoverRange(remaining.kind, remaining.range, {
+      delayMs: 0,
+      fetchPage: async (_kind, range, page) => tmdbPage(page, 1, [tmdbFixture(2, range.startDate)]),
+      onRange: (range) => {
+        checkpointEvents.push("upsert-resumed");
+        tmdbProgress = completePendingTmdbRange(tmdbProgress, { kind: "movie", range });
+      },
+    });
+    const remainingTv = tmdbProgress.pendingRanges[0];
+    await scanTmdbDiscoverRange(remainingTv.kind, remainingTv.range, {
+      delayMs: 0,
+      fetchPage: async (_kind, range, page) => tmdbPage(page, 1, [tmdbFixture(3, range.startDate)]),
+      onRange: (range) => {
+        checkpointEvents.push("upsert-tv");
+        tmdbProgress = completePendingTmdbRange(tmdbProgress, { kind: "tv", range });
+      },
+    });
+
+    let incompatibleTmdbOptionsRejected = false;
+    try {
+      parseTmdbImportProgress(tmdbProgress, { startDate: "2020-01-02" });
+    } catch {
+      incompatibleTmdbOptionsRejected = true;
+    }
+    assert(
+      firstSlice.rangesScanned === 1 &&
+        checkpointEvents[0] === "split" &&
+        checkpointEvents.includes("upsert-resumed") &&
+        tmdbProgress.complete &&
+        tmdbProgress.pendingRanges.length === 0 &&
+        incompatibleTmdbOptionsRejected,
+      "Import TMDB : le checkpoint remplace les plages plafonnées, reprend après la plage validée et refuse les options incompatibles",
+    );
+  } catch (error) {
+    assert(false, `Import TMDB : le checkpoint de reprise a échoué (${String(error)})`);
+  }
+
+  const tmdbIncrementalSync = readFileSync("src/modules/providers/tmdb/tmdb.sync.ts", "utf8");
+  assert(
+    !tmdbIncrementalSync.includes("providerAsset.deleteMany") &&
+      tmdbIncrementalSync.includes("Aucune purge n'est faite"),
+    "Import TMDB : la synchro incrémentale partielle ne supprime pas les fiches du catalogue complet",
+  );
+
   const uqloadCsp = buildExternalEmbedCsp("uqload.vc");
   const premiumCsp = buildExternalEmbedCsp("fsvid.lol");
   const otherEmbedCsp = buildExternalEmbedCsp("voe.sx");
@@ -1006,6 +1196,15 @@ async function runValidationTests() {
       frenchstreamVidzySource?.url === "https://vidzy.org/embed-player.html",
     "Playback : les embeds Vidzy du fournisseur actif gardent leur origine officielle",
   );
+  assert(
+    isDeadEmbedDocument(
+      "<div>Vidéo momentanément indisponible, veuillez utiliser un autre lecteur en attendant.</div>",
+    ) &&
+      isDeadEmbedDocument(
+        "<div>Vid&eacute;o momentan&eacute;ment indisponible, veuillez utiliser un autre lecteur en attendant.</div>",
+      ),
+    "Playback : les messages Vidzy d'indisponibilité sont détectés avec ou sans entités HTML",
+  );
 
   const vidzySource = {
     host: VIDZY_HOST,
@@ -1046,7 +1245,72 @@ async function runValidationTests() {
   const providerVidzySource = { ...vidzySource, host: "ext:frenchstream:vidzy", label: "vidzy.org" };
   const kokoflixSource = { ...partnerSource, host: "ext:frenchstream:kokoflix", label: "Kokoflix" };
   const uqloadSource = { ...partnerSource, host: "ext:frenchstream:uqload", label: "Uqload" };
-  const premiumSource = { ...partnerSource, host: "ext:frenchstream:premium", label: "Premium" };
+  const [premiumSource] = providerSources(
+    [{ lang: "vf", episode: 1, host: "premium", url: "https://fsvid.lol/embed/premium" }],
+    1,
+    "frenchstream",
+  );
+  const repairedProvider = mapAutoRepair("123", {
+    results: [
+      {
+        lang: "vf",
+        ep: 1,
+        vidzy_url: "https://vidzy.org/embed-title.html",
+        uqload_url: "https://uqload.to/embed-title.html",
+        fsvid_url: "https://fsvid.lol/embed-title.html",
+      },
+    ],
+  });
+  const repairedSources = providerSources(repairedProvider.streams, 1, "frenchstream");
+  assert(
+    repairedSources.some((source) => source.label === "Uqload") &&
+      repairedSources.some((source) => source.label === "Premium") &&
+      repairedSources.some((source) => source.label === "vidzy.org") &&
+      parseVideoIframes('<iframe src="https://fsvid.lol/embed-title.html"></iframe>').length === 1,
+    "Playback : les flux Uqload et Premium du fournisseur sont normalisés parmi les alternatives Vidzy",
+  );
+  const fallbackCandidates = [vidzySource, uqloadSource, premiumSource];
+  const sourcesAfterDeadVidzy = await filterUnavailableVidzySelection(
+    fallbackCandidates,
+    { lang: "vf", season: 1, episode: 1 },
+    async (url) => url !== vidzySource.url,
+  );
+  const episodeOneFallbacks = sourcesAfterDeadVidzy.filter((source) => source.episode === 1);
+  assert(
+    !episodeOneFallbacks.some((source) => source.host === VIDZY_HOST) &&
+      selectPlayerSource(episodeOneFallbacks, null, "vf")?.host === uqloadSource.host &&
+      selectPlayerFallbackSources(episodeOneFallbacks, uqloadSource.host, "vf").some(
+        (source) => source.label === "Premium",
+      ),
+    "Playback : après détection d'un embed Vidzy mort, Uqload devient le lecteur actif et Premium reste disponible en repli",
+  );
+  const probedPartnerUrls: string[] = [];
+  const playableAfterVidzyProbe = await filterPlayableSources(
+    [providerVidzySource, uqloadSource],
+    async (url) => {
+      probedPartnerUrls.push(url);
+      return url !== providerVidzySource.url;
+    },
+  );
+  assert(
+    probedPartnerUrls.includes(providerVidzySource.url) &&
+      playableAfterVidzyProbe.length === 1 &&
+      playableAfterVidzyProbe[0].host === uqloadSource.host,
+    "Playback : un embed Vidzy direct indisponible est écarté au profit d'une source partenaire valide",
+  );
+  const providerPageSources = await resolvePlayableProviderSources(
+    [
+      { lang: "vf", episode: 8, host: "vidzy", url: "https://vidzy.org/embed-dead.html" },
+      { lang: "vf", episode: 8, host: "uqload", url: "https://uqload.to/embed-live.html" },
+    ],
+    1,
+    "frenchstream",
+    async (url) => url !== "https://vidzy.org/embed-dead.html",
+  );
+  assert(
+    providerPageSources.length === 1 && providerPageSources[0].label === "Uqload",
+    "Playback : les fiches partenaires ne proposent plus un embed Vidzy connu comme indisponible",
+  );
   assert(
     selectPlayerSource([providerVidzySource, kokoflixSource], null, "vf")?.host === providerVidzySource.host &&
       selectPlayerSource([kokoflixSource, providerVidzySource], null, "vf")?.host === providerVidzySource.host,
@@ -1241,6 +1505,38 @@ async function runValidationTests() {
       vidzyCoveragePartition.unavailable.join() === "unavailable" &&
       vidzyCoveragePartition.unknown.join() === "network-error",
     "Couverture Vidzy : distingue les indisponibilités confirmées des erreurs de vérification",
+  );
+
+  const largeCoverageIds = Array.from({ length: 200_000 }, (_, index) => `asset-${index}`);
+  const appendedCoverageIds: string[] = [];
+  appendCoverageIds(appendedCoverageIds, largeCoverageIds);
+  assert(
+    appendedCoverageIds.length === largeCoverageIds.length &&
+      appendedCoverageIds[0] === "asset-0" &&
+      appendedCoverageIds.at(-1) === "asset-199999",
+    "Couverture Vidzy : accumule des centaines de milliers d'identifiants sans expansion d'arguments",
+  );
+
+  const initialCoverageProgress = createCoverageProgress({
+    checkVidzy: true,
+    upperBoundId: "asset-500",
+    totalAssets: 500,
+  });
+  const resumedCoverageProgress = parseCoverageProgress(
+    { ...initialCoverageProgress, cursor: "asset-250", scanned: 250 },
+    true,
+  );
+  let mismatchedCoverageProgressRejected = false;
+  try {
+    parseCoverageProgress(initialCoverageProgress, false);
+  } catch {
+    mismatchedCoverageProgressRejected = true;
+  }
+  assert(
+    resumedCoverageProgress.cursor === "asset-250" &&
+      resumedCoverageProgress.scanned === 250 &&
+      mismatchedCoverageProgressRejected,
+    "Couverture Vidzy : valide et reprend un checkpoint sans changer le mode de vérification",
   );
 
   assert(

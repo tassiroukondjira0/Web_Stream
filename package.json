@@ -20,6 +20,7 @@
     "catalog:import-all": "tsx scripts/import-frenchstream-catalog.ts",
     "mangas:sync": "tsx scripts/sync-frenchmanga.ts",
     "tmdb:sync": "tsx scripts/sync-tmdb.ts",
+    "tmdb:import-all": "tsx scripts/import-tmdb-catalog.ts",
     "platform:sync": "tsx scripts/sync-platforms.ts",
     "realtime:start": "tsx src/realtime/start.ts",
     "tmdb:dedupe": "tsx scripts/dedupe-tmdb.ts",

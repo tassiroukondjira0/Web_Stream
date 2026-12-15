@@ -9,6 +9,10 @@ export interface VidzyCoveragePartition {
   unknown: string[];
 }
 
+export function appendCoverageIds(target: string[], ids: readonly string[]): void {
+  for (const id of ids) target.push(id);
+}
+
 /** Une indisponibilité inconnue ne doit pas écraser l'état déjà stocké. */
 export function partitionVidzyCoverageChecks(
   checks: readonly VidzyCoverageCheck[],

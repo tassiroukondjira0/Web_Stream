@@ -20,14 +20,18 @@ import {
   type TmdbSeason,
 } from "@/lib/tmdb";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
-import { providerSources, vidzySources } from "@/lib/player-sources";
+import { vidzySources } from "@/lib/player-sources";
 import {
   episodeNumbersForSeason,
   pickActiveSeason,
   resolveDisplayedEpisodes,
   seasonNumberFromTitle,
 } from "@/lib/episode-list";
-import { resolvePartnerPlaybackSources } from "@/lib/partner-playback";
+import {
+  resolvePartnerPlaybackSources,
+  resolvePlayableProviderSources,
+} from "@/lib/partner-playback";
+import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { isProviderAssetEligible } from "@/lib/video-object";
 import {
   fetchMangaDetail,
@@ -112,6 +116,7 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
     allSeasons.map((season) => season.season),
     titleSeason,
   );
+  const activeEpisode = Number.parseInt(sp.ep ?? "", 10) || 1;
   const ficheSeason = titleSeason ?? activeSeason;
 
   // Repli : le manga n'est pas toujours servi par son site partenaire. On
@@ -119,11 +124,9 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
   // reclassement en animés) pour que le titre reste lisible. La fiche manga ne
   // contient que les épisodes de SA saison.
   const [mangaSources, partnerSources] = await Promise.all([
-    Promise.resolve(
-      detail && ficheSeason === activeSeason
-        ? providerSources(detail.streams, ficheSeason)
-        : [],
-    ),
+    detail && ficheSeason === activeSeason
+      ? resolvePlayableProviderSources(detail.streams, ficheSeason, "frenchmanga")
+      : Promise.resolve([]),
     resolvePartnerPlaybackSources(
       fullTitle,
       "ANIME",
@@ -132,11 +135,14 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
     ).catch(() => []),
   ]);
 
-  const sources = [
-    ...(playback?.available ? vidzySources(playback) : []),
-    ...mangaSources,
-    ...partnerSources,
-  ];
+  const sources = await filterUnavailableVidzySelection(
+    [
+      ...(playback?.available ? vidzySources(playback) : []),
+      ...mangaSources,
+      ...partnerSources,
+    ],
+    { lang: sp.lang, host: sp.host, season: activeSeason, episode: activeEpisode },
+  );
 
   if (sources.length === 0) {
     return (
@@ -165,8 +171,6 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
   );
 
   const seasons = allSeasons;
-  const activeEpisode = Number.parseInt(sp.ep ?? "", 10) || 1;
-
   const tmdbId = playback?.tmdbId ?? tmdbMatch?.id ?? null;
   let seasonDetail: TmdbSeason | null = null;
   let posterMap = new Map<number, string | null>();

@@ -31,6 +31,7 @@ import {
 import {
   resolveAllPartnerPlaybackSources,
 } from "@/lib/partner-playback";
+import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { isProviderAssetEligible } from "@/lib/video-object";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
@@ -143,10 +144,10 @@ export default async function TmdbSeriesPage({ params, searchParams }: TmdbSerie
     activeSeason,
   ).catch(() => []);
 
-  const sources = [
-    ...(playback?.available ? vidzySources(playback) : []),
-    ...partnerSources,
-  ];
+  const sources = await filterUnavailableVidzySelection(
+    [...(playback?.available ? vidzySources(playback) : []), ...partnerSources],
+    { lang: sp.lang, host: sp.host, season: activeSeason, episode: activeEpisode },
+  );
 
   if (sources.length === 0) {
     return (

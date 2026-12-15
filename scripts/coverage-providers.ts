@@ -9,7 +9,11 @@
  */
 
 import { readFileSync } from "node:fs";
-import { markProviderCoverage } from "../src/modules/providers/coverage";
+import {
+  markProviderCoverageResumable,
+  type ResumableCoverageReport,
+} from "../src/modules/providers/coverage";
+import { resolveCoverageProgressPath } from "../src/modules/providers/coverage-progress";
 
 function loadEnv(): void {
   try {
@@ -25,31 +29,137 @@ function loadEnv(): void {
   }
 }
 
-function parseArgs(argv: string[]): { checkVidzy: boolean; dryRun: boolean } {
-  let checkVidzy = false;
-  let dryRun = false;
+interface CliOptions {
+  checkVidzy: boolean;
+  dryRun: boolean;
+  resume: boolean;
+  batchSize: number;
+  concurrency: number;
+  delayMs: number;
+  maxRuntimeMs?: number;
+  checkpointPath?: string;
+  help: boolean;
+}
+
+function parseArgs(argv: string[]): CliOptions {
+  const options: CliOptions = {
+    checkVidzy: false,
+    dryRun: false,
+    resume: false,
+    batchSize: 500,
+    concurrency: 12,
+    delayMs: 100,
+    help: false,
+  };
+
   for (const arg of argv) {
-    if (arg === "--check-vidzy") checkVidzy = true;
-    if (arg === "--dry-run") dryRun = true;
+    if (arg === "--help" || arg === "-h") options.help = true;
+    else if (arg === "--check-vidzy") options.checkVidzy = true;
+    else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--resume") options.resume = true;
+    else if (/^--batch-size=\d+$/.test(arg)) options.batchSize = Number.parseInt(arg.slice(13), 10);
+    else if (/^--concurrency=\d+$/.test(arg)) {
+      options.concurrency = Number.parseInt(arg.slice("--concurrency=".length), 10);
+    }
+    else if (/^--delay-ms=\d+$/.test(arg)) options.delayMs = Number.parseInt(arg.slice(11), 10);
+    else if (/^--max-runtime-ms=\d+$/.test(arg)) options.maxRuntimeMs = Number.parseInt(arg.slice(17), 10);
+    else if (arg.startsWith("--checkpoint=")) {
+      options.checkpointPath = arg.slice("--checkpoint=".length);
+      if (!options.checkpointPath) throw new Error("Le chemin --checkpoint ne peut pas être vide.");
+    }
+    else throw new Error(`Option inconnue ou invalide : ${arg}`);
   }
-  return { checkVidzy, dryRun };
+
+  if (options.batchSize < 1 || options.batchSize > 5_000) {
+    throw new Error("La taille d'un lot doit être comprise entre 1 et 5000.");
+  }
+  if (options.concurrency < 1 || options.concurrency > 12) {
+    throw new Error("La concurrence doit être comprise entre 1 et 12.");
+  }
+  if (options.delayMs < 100 || options.delayMs > 60_000) {
+    throw new Error("Le délai entre les requêtes Vidzy doit être compris entre 100 et 60000 ms.");
+  }
+  if (options.maxRuntimeMs !== undefined && options.maxRuntimeMs < 1_000) {
+    throw new Error("La durée maximale d'une tranche doit être d'au moins 1000 ms.");
+  }
+  if (options.resume && options.dryRun) {
+    throw new Error("--resume ne peut pas être utilisé avec --dry-run.");
+  }
+
+  return options;
+}
+
+function printHelp(): void {
+  console.log(
+    [
+      "Passe de couverture TMDB : vérifie les sources Vidzy et met à jour hasSources par lots.",
+      "",
+      "  npm run coverage:mark -- --check-vidzy [options]",
+      "  npm run coverage:mark -- --check-vidzy --resume",
+      "",
+      "  --check-vidzy               Interroger l'API Vidzy pour les titres sans correspondance fournisseur",
+      "  --dry-run                   Simuler sans écrire en base ni checkpoint",
+      "  --resume                    Reprendre le dernier checkpoint incomplet",
+      "  --batch-size=N              Titres par lot (défaut : 500)",
+      "  --concurrency=N             Requêtes simultanées, 1 à 12 (défaut : 12)",
+      "  --delay-ms=MS               Intervalle minimal entre départs (défaut : 100)",
+      "  --max-runtime-ms=MS         Finir proprement après une tranche puis reprendre",
+      "  --checkpoint=PATH           Fichier local (défaut : .coverage-progress.json)",
+    ].join("\n"),
+  );
+}
+
+function printReport(report: ResumableCoverageReport, checkVidzy: boolean): void {
+  const status = report.complete
+    ? "✅ Couverture terminée"
+    : report.dryRun
+      ? "🧪 Simulation partielle"
+      : "⏸️ Tranche terminée; checkpoint conservé";
+  console.log(`\n${status}`);
+  console.log(`  Titres TMDB scannés   : ${report.scanned} / ${report.totalAssets}`);
+  console.log(`  Appariés par titre    : ${report.matchedByTitle}`);
+  console.log(`  Appariés par Vidzy    : ${report.matchedByVidzy}`);
+  console.log(`  Marqués disponibles   : ${report.markedAvailable}`);
+  console.log(`  Marqués indisponibles : ${report.markedUnavailable}`);
+  console.log(`  Résultat indéterminé  : ${report.availabilityUnknown} (état conservé)`);
+  console.log(`  Durée                 : ${(report.durationMs / 1000).toFixed(1)} s`);
+  console.log(`  Exécution             : ${report.runId}`);
+  if (!report.complete && !report.dryRun) {
+    const checkVidzyArgument = checkVidzy ? "--check-vidzy " : "";
+    console.log(`  Reprise               : npm run coverage:mark -- ${checkVidzyArgument}--resume`);
+  }
 }
 
 async function main(): Promise<void> {
   loadEnv();
   const options = parseArgs(process.argv.slice(2));
+  if (options.help) {
+    printHelp();
+    return;
+  }
 
   console.log("🔄 Passe de couverture (marquage hasSources)…");
   if (options.checkVidzy) console.log("   (vérification Vidzy activée — plus lent)");
-  const report = await markProviderCoverage(options);
+  if (options.resume) console.log("   (reprise du checkpoint local)");
+  const checkpointPath = options.dryRun ? undefined : resolveCoverageProgressPath(options.checkpointPath);
+  const report = await markProviderCoverageResumable({
+    checkVidzy: options.checkVidzy,
+    dryRun: options.dryRun,
+    resume: options.resume,
+    batchSize: options.batchSize,
+    concurrency: options.concurrency,
+    delayMs: options.delayMs,
+    maxRuntimeMs: options.maxRuntimeMs,
+    checkpointPath,
+    onProgress: ({ scanned, totalAssets }) => {
+      if (scanned % 10_000 === 0 || scanned === totalAssets) {
+        console.log(`  Progression : ${scanned} / ${totalAssets} titres TMDB`);
+      }
+    },
+  });
 
-  console.log(`\n${report.dryRun ? "🧪 Simulation (aucune écriture)" : "✅ Couverture calculée"}`);
-  console.log(`  Titres TMDB scannés   : ${report.scanned}`);
-  console.log(`  Appariés par titre    : ${report.matchedByTitle}`);
-  console.log(`  Appariés par Vidzy    : ${report.matchedByVidzy}`);
-  console.log(`  Marqués disponibles   : ${report.markedAvailable}`);
-  console.log(`  Marqués indisponibles : ${report.markedUnavailable}`);
-  console.log(`  Durée                 : ${(report.durationMs / 1000).toFixed(1)} s`);
+  if (options.dryRun) console.log("🧪 Simulation (aucune écriture en base)");
+  printReport(report, options.checkVidzy);
 }
 
 main().catch((e) => {

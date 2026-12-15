@@ -1,10 +1,15 @@
-import type { PlayerSource } from "@/lib/player-sources";
+import {
+  selectPlayerSource,
+  VIDZY_HOST,
+  type PlayerSource,
+} from "@/lib/player-sources";
 import {
   EMBED_USER_AGENT,
   embedReferer,
   isDeadEmbedDocument,
   originalEmbedUrl,
 } from "@/lib/embed-ext";
+import { isAllowedVidzyUrl, requestVidzy } from "@/lib/vidzy-security";
 
 /**
  * Vérification des embeds externes du fournisseur.
@@ -22,6 +27,8 @@ const MAX_CACHE_ENTRIES = 500;
 
 /** Statuts considérés comme définitifs (le fichier n'existe plus). */
 const DEAD_STATUSES = new Set([403, 404, 410, 451]);
+const DEFINITIVELY_DEAD_VIDZY_STATUSES = new Set([404, 410, 451]);
+const MAX_VIDZY_PROBE_BYTES = 512 * 1024;
 
 const cache = new Map<string, { alive: boolean; ts: number }>();
 
@@ -36,6 +43,27 @@ export async function isExternalEmbedAlive(url: string): Promise<boolean> {
 }
 
 async function probe(url: string): Promise<boolean> {
+  if (isAllowedVidzyUrl(url)) {
+    try {
+      const response = await requestVidzy(url, {
+        headers: {
+          "User-Agent": EMBED_USER_AGENT,
+          Accept: "text/html,application/xhtml+xml,*/*",
+          "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+          Referer: embedReferer(url),
+        },
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        maxBytes: MAX_VIDZY_PROBE_BYTES,
+      });
+      if (!response) return true;
+      if (DEFINITIVELY_DEAD_VIDZY_STATUSES.has(response.status)) return false;
+      if (response.status < 200 || response.status >= 300) return true;
+      return !isDeadEmbedDocument(response.body.toString("utf8"));
+    } catch {
+      return true;
+    }
+  }
+
   try {
     const res = await fetch(url, {
       headers: {
@@ -56,19 +84,78 @@ async function probe(url: string): Promise<boolean> {
   }
 }
 
-/**
- * Retire les sources externes mortes. Les sources Vidzy et les URLs non
- * proxifiées sont conservées telles quelles.
- */
+function healthCheckUrl(url: string): string | null {
+  const original = originalEmbedUrl(url);
+  if (original) return original;
+  return isAllowedVidzyUrl(url) ? url : null;
+}
+
+/** Retire les sources externes mortes, y compris les pages Vidzy directes. */
 export async function filterPlayableSources(
   sources: PlayerSource[],
+  checkSource: (url: string) => Promise<boolean> = isExternalEmbedAlive,
 ): Promise<PlayerSource[]> {
   const checked = await Promise.all(
     sources.map(async (source) => {
-      const original = originalEmbedUrl(source.url);
-      if (!original) return source;
-      return (await isExternalEmbedAlive(original)) ? source : null;
+      const url = healthCheckUrl(source.url);
+      if (!url) return source;
+      return (await checkSource(url)) ? source : null;
     }),
   );
   return checked.filter((source): source is PlayerSource => source !== null);
+}
+
+/**
+ * Vérifie uniquement Vidzy pour l'épisode que le lecteur va ouvrir. Le HTML
+ * Vidzy peut annoncer une indisponibilité malgré une réponse HTTP 200; sans
+ * ce contrôle, une iframe cross-origin chargée est traitée comme démarrée.
+ */
+export async function filterUnavailableVidzySelection(
+  sources: PlayerSource[],
+  selection: {
+    lang?: string | null;
+    host?: string | null;
+    season?: number | null;
+    episode?: number | null;
+  },
+  checkSource: (url: string) => Promise<boolean> = isExternalEmbedAlive,
+): Promise<PlayerSource[]> {
+  const seasons = [...new Set(sources.map((source) => source.season))].sort((a, b) => a - b);
+  const season =
+    selection.season !== null && selection.season !== undefined && seasons.includes(selection.season)
+      ? selection.season
+      : (seasons[0] ?? 1);
+  const seasonSources = sources.filter(
+    (source) => source.season === season || source.host.startsWith("ext:"),
+  );
+  const episodes = [...new Set(seasonSources.map((source) => source.episode))].sort(
+    (a, b) => a - b,
+  );
+  const episode =
+    selection.episode !== null &&
+    selection.episode !== undefined &&
+    episodes.includes(selection.episode)
+      ? selection.episode
+      : (episodes[0] ?? 1);
+  const episodeSources = seasonSources.filter((source) => source.episode === episode);
+  const languages = [...new Set(sources.map((source) => source.lang.toLowerCase()))];
+  const requestedLang = selection.lang?.toLowerCase();
+  const language =
+    requestedLang && languages.includes(requestedLang)
+      ? requestedLang
+      : (languages.find((candidate) => candidate === "vf") ?? languages[0] ?? "vf");
+  const langSources = episodeSources.filter((source) => source.lang.toLowerCase() === language);
+  const selected = selectPlayerSource(
+    langSources.length > 0 ? langSources : episodeSources,
+    selection.host,
+    language,
+  );
+
+  if (!selected || selected.host !== VIDZY_HOST || !isAllowedVidzyUrl(selected.url)) {
+    return sources;
+  }
+
+  return (await checkSource(selected.url))
+    ? sources
+    : sources.filter((source) => source.url !== selected.url);
 }

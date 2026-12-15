@@ -42,6 +42,10 @@ yarn-error.log*
 
 # scripts de diagnostic jetables
 /scripts/diag-*
+/.coverage-progress.json
+/.coverage-progress.json.*
+/.tmdb-import-progress.json
+/.tmdb-import-progress.json.*
 
 # typescript
 *.tsbuildinfo
