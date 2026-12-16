@@ -107,21 +107,21 @@ export default function LoginPage() {
       }
 
       const data = await res.json();
+      // Le défi 2FA est une réponse réussie; traiter son marqueur avant les erreurs HTTP.
+      if (data.twoFactorRequired === true) {
+        setTwoFactorPending(true);
+        setTwoFactorEmail(data.email || email);
+        setLoading(false);
+        setPassword("");
+        return;
+      }
+
       if (!res.ok) {
         // Email non vérifié — afficher le formulaire de vérification
         if (res.status === 403 && data.emailVerified === false) {
           setEmailUnverified(true);
           setLoading(false);
           // Effacer le mot de passe de la mémoire
-          setPassword("");
-          return;
-        }
-
-        // 2FA requise — afficher le formulaire de vérification à deux facteurs
-        if (data.twoFactorRequired === true) {
-          setTwoFactorPending(true);
-          setTwoFactorEmail(data.email || email);
-          setLoading(false);
           setPassword("");
           return;
         }
