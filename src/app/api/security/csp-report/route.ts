@@ -1,15 +1,8 @@
 import { NextResponse } from "next/server";
 import { readRequestBodyLimited } from "@/lib/request-body";
+import { normalizeCspReport } from "@/lib/csp-report";
 import { logSecurityEvent } from "@/lib/security-events";
 import { rateLimit } from "@/lib/rate-limit";
-
-type CspReport = {
-  "document-uri"?: unknown;
-  "blocked-uri"?: unknown;
-  "violated-directive"?: unknown;
-  "effective-directive"?: unknown;
-  body?: CspReport;
-};
 
 function safeHost(value: unknown): string {
   if (typeof value !== "string") return "unknown";
@@ -32,16 +25,12 @@ export async function POST(request: Request) {
     const parsed: unknown = JSON.parse(new TextDecoder().decode(body));
     const reports = Array.isArray(parsed) ? parsed.slice(0, 10) : [parsed];
     for (const entry of reports) {
-      if (!entry || typeof entry !== "object") continue;
-      const report = entry as CspReport;
-      const details = report.body && typeof report.body === "object" ? report.body : report;
-      const directive = typeof details["effective-directive"] === "string"
-        ? details["effective-directive"]
-        : details["violated-directive"];
+      const report = normalizeCspReport(entry);
+      if (!report) continue;
       logSecurityEvent("csp_violation_report", "anonymous", {
-        documentHost: safeHost(details["document-uri"]),
-        blockedHost: safeHost(details["blocked-uri"]),
-        directive: typeof directive === "string" ? directive.slice(0, 120) : "unknown",
+        documentHost: safeHost(report.documentUri),
+        blockedHost: safeHost(report.blockedUri),
+        directive: report.directive?.slice(0, 120) ?? "unknown",
       });
     }
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });

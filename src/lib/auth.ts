@@ -27,6 +27,10 @@ function getJwtSecret(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
+export function isSessionSigningConfigured(): boolean {
+  return Boolean(process.env.NEXTAUTH_SECRET);
+}
+
 export const COOKIE_NAME = "stream_session";
 
 /**

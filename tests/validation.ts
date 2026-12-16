@@ -9,6 +9,7 @@ import {
   verifyPassword,
   signSessionToken,
   verifySessionToken,
+  isSessionSigningConfigured,
 } from "../src/lib/auth";
 import { getAllMedias } from "../src/lib/catalog";
 import { readFileSync } from "node:fs";
@@ -126,6 +127,8 @@ import type { Prisma } from "../src/generated/client";
 import { isPasswordReused, PASSWORD_HISTORY_LIMIT } from "../src/lib/password-reset-policy";
 import { getProfileImageExtension, parseProfileImageFilename } from "../src/lib/profile-image";
 import { shouldOptimizeImage } from "../src/lib/image";
+import { normalizeCspReport } from "../src/lib/csp-report";
+import { classifyAuthLoginFailure } from "../src/lib/auth-login-error";
 import { buildEmailVerificationUpdateData, serializeAccountSecurity } from "../src/lib/account-security";
 import {
   createNotificationSocketTicket,
@@ -271,8 +274,49 @@ async function runValidationTests() {
     shouldOptimizeImage("/images/logo.png") &&
       !shouldOptimizeImage("/uploads/avatars/avatar-user.png?v=123") &&
       !shouldOptimizeImage("https://image.tmdb.org/t/p/w500/poster.jpg") &&
-      !shouldOptimizeImage("https://cdn.example.test/poster.jpg"),
+      !shouldOptimizeImage("https://cdn.example.test/poster.jpg") &&
+      !shouldOptimizeImage("//image.tmdb.org/t/p/w500/poster.jpg"),
     "Images : les ressources locales restent optimisées, les avatars et affiches distantes sont servies directement",
+  );
+  const legacyCspReport = normalizeCspReport({
+    "csp-report": {
+      "document-uri": "https://cinemax-stream.site/films",
+      "blocked-uri": "https://bad.example/script.js",
+      "effective-directive": "script-src-elem",
+    },
+  });
+  const reportingApiCspReport = normalizeCspReport({
+    type: "csp-violation",
+    body: {
+      documentURL: "https://cinemax-stream.site/series",
+      blockedURL: "https://bad.example/image.png",
+      effectiveDirective: "img-src",
+    },
+  });
+  assert(
+    legacyCspReport?.documentUri === "https://cinemax-stream.site/films" &&
+      legacyCspReport.blockedUri === "https://bad.example/script.js" &&
+      legacyCspReport.directive === "script-src-elem" &&
+      reportingApiCspReport?.documentUri === "https://cinemax-stream.site/series" &&
+      reportingApiCspReport.blockedUri === "https://bad.example/image.png" &&
+      reportingApiCspReport.directive === "img-src",
+    "CSP : normalise les rapports report-uri legacy et Reporting API",
+  );
+  const previousSessionSecret = process.env.NEXTAUTH_SECRET;
+  delete process.env.NEXTAUTH_SECRET;
+  const signingSecretMissing = !isSessionSigningConfigured();
+  process.env.NEXTAUTH_SECRET = "validation-only-session-secret";
+  const signingSecretConfigured = isSessionSigningConfigured();
+  if (previousSessionSecret === undefined) delete process.env.NEXTAUTH_SECRET;
+  else process.env.NEXTAUTH_SECRET = previousSessionSecret;
+  const databaseTimeout = Object.assign(new Error("connect ETIMEDOUT"), { code: "ETIMEDOUT" });
+  assert(
+    signingSecretMissing &&
+      signingSecretConfigured &&
+      classifyAuthLoginFailure(new AggregateError([databaseTimeout])) === "DATABASE_UNAVAILABLE" &&
+      classifyAuthLoginFailure(Object.assign(new Error("Column missing"), { code: "P2022" })) === "DATABASE_ERROR" &&
+      classifyAuthLoginFailure(new Error("Unexpected failure")) === "INTERNAL_ERROR",
+    "Connexion : vérifie la configuration du secret de session et classe sans détail sensible les erreurs DB",
   );
 
   const verifiedAt = new Date("2026-12-09T12:00:00.000Z");

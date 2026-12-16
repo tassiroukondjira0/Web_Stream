@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyPassword, signSessionToken, COOKIE_NAME, sessionCookieOptions } from "@/lib/auth";
+import {
+  verifyPassword,
+  signSessionToken,
+  COOKIE_NAME,
+  sessionCookieOptions,
+  isSessionSigningConfigured,
+} from "@/lib/auth";
+import { classifyAuthLoginFailure } from "@/lib/auth-login-error";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { generateVerificationCode, sendVerificationEmail } from "@/lib/emailjs";
@@ -72,6 +79,14 @@ export async function POST(request: Request) {
         }, { status: 403 });
       }
 
+      if (!isSessionSigningConfigured()) {
+        console.error("Erreur connexion : configuration NEXTAUTH_SECRET absente.");
+        return NextResponse.json(
+          { error: "Le service de connexion est temporairement indisponible." },
+          { status: 503 },
+        );
+      }
+
       // Si la 2FA est activée, on ne se connecte pas directement :
       // on génère et envoie un code 2FA, puis on demande sa validation.
       if (dbUser.twoFactorEnabled) {
@@ -107,7 +122,15 @@ export async function POST(request: Request) {
       { status: 503 }
     );
   } catch (error) {
-    console.error("Erreur connexion :", error instanceof Error ? error.name : "UnknownError");
+    const failure = classifyAuthLoginFailure(error);
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    console.error("Erreur connexion :", { failure, errorName });
+    if (failure === "DATABASE_UNAVAILABLE") {
+      return NextResponse.json(
+        { error: "La base de données est temporairement indisponible. Réessayez plus tard." },
+        { status: 503 },
+      );
+    }
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }
