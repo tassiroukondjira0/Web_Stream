@@ -133,12 +133,12 @@ export async function runCoverageDashboardSlice(): Promise<CoverageDashboardJobV
   };
 
   const store: CoverageProgressStore = {
-    async read(checkVidzy) {
+    async read(checkVidzy, checkAllVidzy) {
       const current = await prisma.providerCoverageJob.findUnique({
         where: { id: DASHBOARD_JOB_ID },
         select: { progress: true },
       });
-      return current?.progress ? parseCoverageProgress(current.progress, checkVidzy) : null;
+      return current?.progress ? parseCoverageProgress(current.progress, checkVidzy, checkAllVidzy) : null;
     },
     async write(progress) {
       const saved = await prisma.providerCoverageJob.updateMany({

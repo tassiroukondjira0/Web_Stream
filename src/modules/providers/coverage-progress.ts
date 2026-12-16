@@ -11,10 +11,11 @@ export type { CoverageProgress } from "./coverage-progress-state";
 export async function readCoverageProgress(
   checkpointPath: string,
   checkVidzy?: boolean,
+  checkAllVidzy?: boolean,
 ): Promise<CoverageProgress | null> {
   try {
     const raw = await readFile(checkpointPath, "utf8");
-    return parseCoverageProgress(JSON.parse(raw), checkVidzy);
+    return parseCoverageProgress(JSON.parse(raw), checkVidzy, checkAllVidzy);
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return null;
     if (error instanceof SyntaxError) throw new Error("Le fichier de checkpoint de couverture est corrompu.");

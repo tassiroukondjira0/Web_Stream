@@ -4,7 +4,8 @@
  * Vidzy annonce la disponibilité).
  *
  *   npm run coverage:mark                  # appariement par titre (base)
- *   npm run coverage:mark -- --check-vidzy # + vérification Vidzy (plus lent)
+ *   npm run coverage:mark -- --check-vidzy # Vidzy pour les titres sans correspondance partenaire
+ *   npm run coverage:vidzy:all            # Vidzy pour toutes les fiches TMDB
  *   npm run coverage:mark -- --dry-run
  */
 
@@ -37,6 +38,7 @@ function loadEnv(): void {
 
 interface CliOptions {
   checkVidzy: boolean;
+  checkAllVidzy: boolean;
   dryRun: boolean;
   resume: boolean;
   batchSize: number;
@@ -50,6 +52,7 @@ interface CliOptions {
 function parseArgs(argv: string[]): CliOptions {
   const options: CliOptions = {
     checkVidzy: false,
+    checkAllVidzy: false,
     dryRun: false,
     resume: false,
     batchSize: 500,
@@ -61,6 +64,10 @@ function parseArgs(argv: string[]): CliOptions {
   for (const arg of argv) {
     if (arg === "--help" || arg === "-h") options.help = true;
     else if (arg === "--check-vidzy") options.checkVidzy = true;
+    else if (arg === "--all-vidzy") {
+      options.checkVidzy = true;
+      options.checkAllVidzy = true;
+    }
     else if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--resume") options.resume = true;
     else if (/^--batch-size=\d+$/.test(arg)) options.batchSize = Number.parseInt(arg.slice(13), 10);
@@ -102,20 +109,22 @@ function printHelp(): void {
       "",
       "  npm run coverage:mark -- --check-vidzy [options]",
       "  npm run coverage:mark -- --check-vidzy --resume",
+      "  npm run coverage:vidzy:all [-- --resume]",
       "",
       "  --check-vidzy               Interroger l'API Vidzy pour les titres sans correspondance fournisseur",
+      "  --all-vidzy                 Vérifier chaque fiche TMDB avec Vidzy, y compris les correspondances partenaires",
       "  --dry-run                   Simuler sans écrire en base ni checkpoint",
       "  --resume                    Reprendre le dernier checkpoint incomplet",
       "  --batch-size=N              Titres par lot (défaut : 500)",
       "  --concurrency=N             Requêtes simultanées, 1 à 12 (défaut : 12)",
       "  --delay-ms=MS               Intervalle minimal entre départs (défaut : 100)",
       "  --max-runtime-ms=MS         Finir proprement après une tranche puis reprendre",
-      "  --checkpoint=PATH           Fichier local (défaut : .coverage-progress.json)",
+      "  --checkpoint=PATH           Fichier local (défaut : .coverage-progress.json; checkpoint distinct pour --all-vidzy)",
     ].join("\n"),
   );
 }
 
-function printReport(report: ResumableCoverageReport, checkVidzy: boolean): void {
+function printReport(report: ResumableCoverageReport, checkVidzy: boolean, checkAllVidzy: boolean): void {
   const status = report.complete
     ? "✅ Couverture terminée"
     : report.dryRun
@@ -131,8 +140,10 @@ function printReport(report: ResumableCoverageReport, checkVidzy: boolean): void
   console.log(`  Durée                 : ${(report.durationMs / 1000).toFixed(1)} s`);
   console.log(`  Exécution             : ${report.runId}`);
   if (!report.complete && !report.dryRun) {
-    const checkVidzyArgument = checkVidzy ? "--check-vidzy " : "";
-    console.log(`  Reprise               : npm run coverage:mark -- ${checkVidzyArgument}--resume`);
+    const resumeCommand = checkAllVidzy
+      ? "npm run coverage:vidzy:all -- --resume"
+      : `npm run coverage:mark -- ${checkVidzy ? "--check-vidzy " : ""}--resume`;
+    console.log(`  Reprise               : ${resumeCommand}`);
   }
 }
 
@@ -145,12 +156,17 @@ async function main(): Promise<void> {
   }
 
   console.log("🔄 Passe de couverture (marquage hasSources)…");
-  if (options.checkVidzy) console.log("   (vérification Vidzy activée — plus lent)");
+  if (options.checkAllVidzy) console.log("   (vérification Vidzy exhaustive pour toutes les fiches TMDB — très lente)");
+  else if (options.checkVidzy) console.log("   (vérification Vidzy activée pour les titres sans correspondance partenaire)");
   if (options.resume) console.log("   (reprise du checkpoint local)");
-  const checkpointPath = options.dryRun ? undefined : resolveCoverageProgressPath(options.checkpointPath);
+  const defaultCheckpoint = options.checkAllVidzy ? ".coverage-vidzy-all-progress.json" : undefined;
+  const checkpointPath = options.dryRun
+    ? undefined
+    : resolveCoverageProgressPath(options.checkpointPath ?? defaultCheckpoint);
   const run = (progressStore?: CoverageProgressStore) =>
     markProviderCoverageResumable({
       checkVidzy: options.checkVidzy,
+      checkAllVidzy: options.checkAllVidzy,
       dryRun: options.dryRun,
       resume: options.resume,
       batchSize: options.batchSize,
@@ -167,7 +183,8 @@ async function main(): Promise<void> {
   const report = checkpointPath
     ? await withCoverageProgressLock(checkpointPath, (refreshLock) =>
         run({
-          read: (checkVidzy) => readCoverageProgress(checkpointPath, checkVidzy),
+          read: (checkVidzy, checkAllVidzy) =>
+            readCoverageProgress(checkpointPath, checkVidzy, checkAllVidzy),
           write: (progress) => writeCoverageProgress(checkpointPath, progress),
           refreshLock,
         }),
@@ -175,7 +192,7 @@ async function main(): Promise<void> {
     : await run();
 
   if (options.dryRun) console.log("🧪 Simulation (aucune écriture en base)");
-  printReport(report, options.checkVidzy);
+  printReport(report, options.checkVidzy, options.checkAllVidzy);
 }
 
 main().catch((e) => {

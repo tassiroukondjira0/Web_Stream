@@ -72,7 +72,11 @@ import type { TmdbMovie, TmdbPopularResponse } from "../src/lib/tmdb";
 import { createPartnerCatalogTitleGuard } from "../src/modules/providers/partner/catalog-title-dedupe";
 import { assertPartnerSyncCatalogData } from "../src/modules/providers/partner/partner-sync-validation";
 import { refreshTargetedPartnerAsset } from "../src/modules/providers/partner/partner-targeted-sync";
-import { appendCoverageIds, partitionVidzyCoverageChecks } from "../src/modules/providers/coverage-results";
+import {
+  appendCoverageIds,
+  partitionVidzyCoverageChecks,
+  selectVidzyCoverageChecks,
+} from "../src/modules/providers/coverage-results";
 import { createCoverageProgress, parseCoverageProgress } from "../src/modules/providers/coverage-progress";
 import { toCoverageDashboardJobView } from "../src/modules/providers/coverage-dashboard";
 import { resolvePlayableProviderSources } from "../src/lib/partner-playback";
@@ -1574,6 +1578,28 @@ async function runValidationTests() {
     "Couverture Vidzy : distingue les indisponibilités confirmées des erreurs de vérification",
   );
 
+  const coverageAssets = [
+    { id: "partner-match", externalId: "101" },
+    { id: "vidzy-only", externalId: "102" },
+  ];
+  const partnerMatchedCoverageIds = new Set(["partner-match"]);
+  const allVidzyChecks = selectVidzyCoverageChecks(coverageAssets, partnerMatchedCoverageIds, true);
+  const fallbackVidzyChecks = selectVidzyCoverageChecks(coverageAssets, partnerMatchedCoverageIds, false);
+  const allVidzyPartition = partitionVidzyCoverageChecks(
+    [
+      { id: "partner-match", available: false },
+      { id: "vidzy-only", available: false },
+    ],
+    partnerMatchedCoverageIds,
+  );
+  assert(
+    allVidzyChecks.length === 2 &&
+      fallbackVidzyChecks.map((asset) => asset.id).join() === "vidzy-only" &&
+      allVidzyPartition.unavailable.join() === "vidzy-only" &&
+      allVidzyPartition.unknown.length === 0,
+    "Couverture Vidzy complète : vérifie aussi les titres appariés et conserve leurs sources partenaires",
+  );
+
   const largeCoverageIds = Array.from({ length: 200_000 }, (_, index) => `asset-${index}`);
   const appendedCoverageIds: string[] = [];
   appendCoverageIds(appendedCoverageIds, largeCoverageIds);
@@ -1589,20 +1615,39 @@ async function runValidationTests() {
     upperBoundId: "asset-500",
     totalAssets: 500,
   });
+  const fullVidzyCoverageProgress = createCoverageProgress({
+    checkVidzy: true,
+    checkAllVidzy: true,
+    upperBoundId: "asset-500",
+    totalAssets: 500,
+  });
   const resumedCoverageProgress = parseCoverageProgress(
     { ...initialCoverageProgress, cursor: "asset-250", scanned: 250 },
     true,
   );
+  const resumedFullVidzyCoverageProgress = parseCoverageProgress(fullVidzyCoverageProgress, true, true);
+  const legacyCoverageProgress = { ...initialCoverageProgress } as Record<string, unknown>;
+  delete legacyCoverageProgress.checkAllVidzy;
+  const parsedLegacyCoverageProgress = parseCoverageProgress(legacyCoverageProgress, true, false);
   let mismatchedCoverageProgressRejected = false;
   try {
     parseCoverageProgress(initialCoverageProgress, false);
   } catch {
     mismatchedCoverageProgressRejected = true;
   }
+  let mismatchedFullVidzyCoverageProgressRejected = false;
+  try {
+    parseCoverageProgress(fullVidzyCoverageProgress, true, false);
+  } catch {
+    mismatchedFullVidzyCoverageProgressRejected = true;
+  }
   assert(
     resumedCoverageProgress.cursor === "asset-250" &&
       resumedCoverageProgress.scanned === 250 &&
-      mismatchedCoverageProgressRejected,
+      mismatchedCoverageProgressRejected &&
+      resumedFullVidzyCoverageProgress.checkAllVidzy &&
+      !parsedLegacyCoverageProgress.checkAllVidzy &&
+      mismatchedFullVidzyCoverageProgressRejected,
     "Couverture Vidzy : valide et reprend un checkpoint sans changer le mode de vérification",
   );
 

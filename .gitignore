@@ -44,6 +44,8 @@ yarn-error.log*
 /scripts/diag-*
 /.coverage-progress.json
 /.coverage-progress.json.*
+/.coverage-vidzy-all-progress.json
+/.coverage-vidzy-all-progress.json.*
 /.tmdb-import-progress.json
 /.tmdb-import-progress.json.*
 

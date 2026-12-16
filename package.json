@@ -27,6 +27,7 @@
     "animes:reclass": "tsx scripts/reclass-animes.ts",
     "partner:sync": "tsx scripts/sync-partner.ts",
     "coverage:mark": "tsx scripts/coverage-providers.ts",
+    "coverage:vidzy:all": "tsx scripts/coverage-providers.ts --all-vidzy",
     "posters:enrich": "tsx scripts/enrich-posters.ts",
     "posters:fix-relative": "tsx scripts/fix-relative-posters.ts",
     "vercel:env": "powershell -ExecutionPolicy Bypass -File ./scripts/vercel-env.ps1",

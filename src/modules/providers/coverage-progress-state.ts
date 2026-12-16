@@ -6,6 +6,7 @@ export interface CoverageProgress {
   version: 1;
   runId: string;
   checkVidzy: boolean;
+  checkAllVidzy: boolean;
   upperBoundId: string | null;
   cursor: string | null;
   totalAssets: number;
@@ -25,6 +26,7 @@ function isNonNegativeInteger(value: unknown): value is number {
 
 export function createCoverageProgress(options: {
   checkVidzy: boolean;
+  checkAllVidzy?: boolean;
   upperBoundId: string | null;
   totalAssets: number;
 }): CoverageProgress {
@@ -33,6 +35,7 @@ export function createCoverageProgress(options: {
     version: COVERAGE_PROGRESS_VERSION,
     runId: randomUUID(),
     checkVidzy: options.checkVidzy,
+    checkAllVidzy: options.checkAllVidzy ?? false,
     upperBoundId: options.upperBoundId,
     cursor: null,
     totalAssets: options.totalAssets,
@@ -47,13 +50,20 @@ export function createCoverageProgress(options: {
   };
 }
 
-export function parseCoverageProgress(value: unknown, checkVidzy?: boolean): CoverageProgress {
+export function parseCoverageProgress(
+  value: unknown,
+  checkVidzy?: boolean,
+  checkAllVidzy?: boolean,
+): CoverageProgress {
   if (!value || typeof value !== "object") throw new Error("Le checkpoint de couverture est invalide.");
   const progress = value as Partial<CoverageProgress>;
+  const savedCheckAllVidzy = progress.checkAllVidzy === undefined ? false : progress.checkAllVidzy;
   if (
     progress.version !== COVERAGE_PROGRESS_VERSION ||
     typeof progress.runId !== "string" ||
     (checkVidzy !== undefined && progress.checkVidzy !== checkVidzy) ||
+    typeof savedCheckAllVidzy !== "boolean" ||
+    (checkAllVidzy !== undefined && savedCheckAllVidzy !== checkAllVidzy) ||
     !(progress.upperBoundId === null || typeof progress.upperBoundId === "string") ||
     !(progress.cursor === null || typeof progress.cursor === "string") ||
     !isNonNegativeInteger(progress.totalAssets) ||
@@ -68,5 +78,5 @@ export function parseCoverageProgress(value: unknown, checkVidzy?: boolean): Cov
   ) {
     throw new Error("Le checkpoint est invalide ou incompatible avec les options du scan.");
   }
-  return progress as CoverageProgress;
+  return { ...progress, checkAllVidzy: savedCheckAllVidzy } as CoverageProgress;
 }

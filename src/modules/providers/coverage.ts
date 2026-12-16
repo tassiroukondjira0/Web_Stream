@@ -19,7 +19,11 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeTitleKey } from "@/lib/title-key";
 import { fetchVidzyAvailability } from "@/lib/vidzy";
-import { appendCoverageIds, partitionVidzyCoverageChecks } from "./coverage-results";
+import {
+  appendCoverageIds,
+  partitionVidzyCoverageChecks,
+  selectVidzyCoverageChecks,
+} from "./coverage-results";
 import { createCoverageProgress, type CoverageProgress } from "./coverage-progress-state";
 
 /** Fournisseurs de streaming (leur fiche expose des flux). */
@@ -41,7 +45,7 @@ export interface CoverageReport {
 }
 
 export interface CoverageProgressStore {
-  read(checkVidzy: boolean): Promise<CoverageProgress | null>;
+  read(checkVidzy: boolean, checkAllVidzy?: boolean): Promise<CoverageProgress | null>;
   write(progress: CoverageProgress): Promise<void>;
   refreshLock(): Promise<void>;
 }
@@ -166,6 +170,7 @@ export interface ResumableCoverageReport extends CoverageReport {
 
 export async function markProviderCoverageResumable(options: {
   checkVidzy?: boolean;
+  checkAllVidzy?: boolean;
   dryRun?: boolean;
   resume?: boolean;
   batchSize?: number;
@@ -176,7 +181,8 @@ export async function markProviderCoverageResumable(options: {
   onProgress?: (progress: { scanned: number; totalAssets: number; cursor: string | null }) => void;
 } = {}): Promise<ResumableCoverageReport> {
   const startedAt = Date.now();
-  const checkVidzy = options.checkVidzy ?? false;
+  const checkAllVidzy = options.checkAllVidzy ?? false;
+  const checkVidzy = options.checkVidzy === true || checkAllVidzy;
   const dryRun = options.dryRun ?? false;
   const batchSize = options.batchSize ?? DEFAULT_COVERAGE_BATCH_SIZE;
   const concurrency = options.concurrency ?? VIDZY_CONCURRENCY;
@@ -197,7 +203,7 @@ export async function markProviderCoverageResumable(options: {
     throw new Error("La reprise nécessite un scan avec écriture et un checkpoint.");
   }
 
-  const readProgress = () => options.progressStore?.read(checkVidzy) ?? Promise.resolve(null);
+  const readProgress = () => options.progressStore?.read(checkVidzy, checkAllVidzy) ?? Promise.resolve(null);
   const persistProgress = (progress: CoverageProgress) => {
     if (dryRun) return Promise.resolve();
     return options.progressStore?.write(progress) ?? Promise.resolve();
@@ -213,8 +219,8 @@ export async function markProviderCoverageResumable(options: {
 
     if (options.resume) {
       if (!progress && !options.progressStore) throw new Error("Aucun checkpoint de couverture à reprendre.");
-      if (progress && progress.checkVidzy !== checkVidzy) {
-        throw new Error("Le mode Vidzy ne correspond pas au checkpoint; reprenez avec les mêmes options.");
+      if (progress && (progress.checkVidzy !== checkVidzy || progress.checkAllVidzy !== checkAllVidzy)) {
+        throw new Error("Le mode de couverture Vidzy ne correspond pas au checkpoint; reprenez avec les mêmes options.");
       }
       if (progress?.complete) {
         return {
@@ -246,7 +252,7 @@ export async function markProviderCoverageResumable(options: {
       const totalAssets = upperBoundId
         ? await prisma.providerAsset.count({ where: { provider: "TMDB", id: { lte: upperBoundId } } })
         : 0;
-      progress = createCoverageProgress({ checkVidzy, upperBoundId, totalAssets });
+      progress = createCoverageProgress({ checkVidzy, checkAllVidzy, upperBoundId, totalAssets });
       await persistProgress(progress);
     }
 
@@ -284,12 +290,14 @@ export async function markProviderCoverageResumable(options: {
         else unmatched.push(asset);
       }
 
+      const titleMatchedIds = new Set(matchedIds);
       const availableIds = matchedIds;
       const unavailableIds: string[] = [];
       let matchedByVidzy = 0;
       let availabilityUnknown = 0;
       if (checkVidzy) {
-        const checks = await mapLimit(unmatched, concurrency, async (asset) => {
+        const vidzyAssets = selectVidzyCoverageChecks(batch, titleMatchedIds, checkAllVidzy);
+        const checks = await mapLimit(vidzyAssets, concurrency, async (asset) => {
           if (delayMs > 0) {
             const requestAt = Math.max(Date.now(), nextRequestAt);
             nextRequestAt = requestAt + delayMs;
@@ -303,10 +311,10 @@ export async function markProviderCoverageResumable(options: {
             return { id: asset.id, available: null };
           }
         });
-        const partition = partitionVidzyCoverageChecks(checks);
-        appendCoverageIds(availableIds, partition.available);
+        const partition = partitionVidzyCoverageChecks(checks, titleMatchedIds);
+        appendCoverageIds(availableIds, partition.available.filter((id) => !titleMatchedIds.has(id)));
         appendCoverageIds(unavailableIds, partition.unavailable);
-        matchedByVidzy = partition.available.length;
+        matchedByVidzy = partition.available.filter((id) => !titleMatchedIds.has(id)).length;
         availabilityUnknown = partition.unknown.length;
       } else {
         for (const asset of unmatched) unavailableIds.push(asset.id);
