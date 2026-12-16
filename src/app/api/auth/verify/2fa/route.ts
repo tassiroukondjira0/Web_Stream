@@ -87,7 +87,7 @@ export async function POST(request: Request) {
 }
 
 /**
- * POST /api/auth/verify/2fa/resend
+ * PUT /api/auth/verify/2fa
  * Renvoyer un nouveau code 2FA par email.
  * Body: { email }
  */

@@ -172,7 +172,7 @@ export default function LoginPage() {
     setTwoFactorError("");
     setTwoFactorResending(true);
     try {
-      const res = await fetch("/api/auth/verify/2fa/resend", {
+      const res = await fetch("/api/auth/verify/2fa", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: twoFactorEmail }),
@@ -182,6 +182,7 @@ export default function LoginPage() {
         setTwoFactorError(data.error || "Impossible d'envoyer le code 2FA.");
       } else {
         setTwoFactorError("");
+        setTwoFactorCode("");
       }
     } catch {
       setTwoFactorError("Une erreur réseau est survenue.");
@@ -191,7 +192,7 @@ export default function LoginPage() {
   };
 
   // Vérifier le code 2FA et ouvrir la session
-  const handleVerifyTwoFactorCode = async () => {
+  const handleVerifyTwoFactorCode = async (completedCode = twoFactorCode) => {
     setTwoFactorError("");
     setTwoFactorLoading(true);
 
@@ -199,11 +200,12 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/verify/2fa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: twoFactorEmail, code: twoFactorCode }),
+        body: JSON.stringify({ email: twoFactorEmail, code: completedCode }),
       });
       const data = await res.json();
       if (!res.ok) {
         setTwoFactorError(data.error || "Code 2FA incorrect.");
+        setTwoFactorCode("");
         setTwoFactorLoading(false);
         return;
       }
@@ -219,7 +221,7 @@ export default function LoginPage() {
   };
 
   // Vérifier le code email saisi (auto-déclenché quand les 6 cases sont remplies)
-  const handleVerifyCode = async () => {
+  const handleVerifyCode = async (completedCode = verifyCode) => {
     setVerifyError("");
     setVerifyLoading(true);
 
@@ -227,7 +229,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code: verifyCode }),
+        body: JSON.stringify({ email, code: completedCode }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -406,7 +408,7 @@ export default function LoginPage() {
                     length={6}
                     value={verifyCode}
                     onChange={(value) => setVerifyCode(value)}
-                    onComplete={() => handleVerifyCode()}
+                    onComplete={handleVerifyCode}
                     disabled={verifyLoading || verifySuccess}
                     status={verifyError ? "error" : (verifySuccess ? "verified" : "idle")}
                     errorMessage={verifyError}
