@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       }
 
       if (!isSessionSigningConfigured()) {
-        console.error("Erreur connexion : configuration NEXTAUTH_SECRET absente.");
+        console.error("Erreur connexion : NEXTAUTH_SECRET absent ou trop court.");
         return NextResponse.json(
           { error: "Le service de connexion est temporairement indisponible." },
           { status: 503 },

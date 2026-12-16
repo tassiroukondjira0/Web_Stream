@@ -24,11 +24,17 @@ function getJwtSecret(): Uint8Array {
     );
   }
 
-  return new TextEncoder().encode(secret);
+  const encodedSecret = new TextEncoder().encode(secret);
+  if (encodedSecret.byteLength < 32) {
+    throw new Error("NEXTAUTH_SECRET doit contenir au moins 32 octets.");
+  }
+
+  return encodedSecret;
 }
 
 export function isSessionSigningConfigured(): boolean {
-  return Boolean(process.env.NEXTAUTH_SECRET);
+  const secret = process.env.NEXTAUTH_SECRET;
+  return Boolean(secret && new TextEncoder().encode(secret).byteLength >= 32);
 }
 
 export const COOKIE_NAME = "stream_session";

@@ -305,13 +305,16 @@ async function runValidationTests() {
   const previousSessionSecret = process.env.NEXTAUTH_SECRET;
   delete process.env.NEXTAUTH_SECRET;
   const signingSecretMissing = !isSessionSigningConfigured();
-  process.env.NEXTAUTH_SECRET = "validation-only-session-secret";
+  process.env.NEXTAUTH_SECRET = "short-secret";
+  const signingSecretTooShort = !isSessionSigningConfigured();
+  process.env.NEXTAUTH_SECRET = "validation-only-session-secret-2026";
   const signingSecretConfigured = isSessionSigningConfigured();
   if (previousSessionSecret === undefined) delete process.env.NEXTAUTH_SECRET;
   else process.env.NEXTAUTH_SECRET = previousSessionSecret;
   const databaseTimeout = Object.assign(new Error("connect ETIMEDOUT"), { code: "ETIMEDOUT" });
   assert(
     signingSecretMissing &&
+      signingSecretTooShort &&
       signingSecretConfigured &&
       classifyAuthLoginFailure(new AggregateError([databaseTimeout])) === "DATABASE_UNAVAILABLE" &&
       classifyAuthLoginFailure(Object.assign(new Error("Column missing"), { code: "P2022" })) === "DATABASE_ERROR" &&
