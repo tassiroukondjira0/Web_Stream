@@ -120,7 +120,7 @@ import {
 } from "../src/lib/premium-promotion";
 import { isHoneypotTriggered } from "../src/lib/anti-spam";
 import { parseCookieConsent } from "../src/lib/cookie-consent";
-import { checkOtpWithClient, consumeOtpWithClient, hashOtp } from "../src/lib/otp";
+import { checkOtpWithClient, consumeOtpWithClient, hashOtp, isOtpSecretConfigured } from "../src/lib/otp";
 import { isPublicIp } from "../src/lib/outbound-network";
 import { publicOrigin } from "../src/lib/public-origin";
 import type { Prisma } from "../src/generated/client";
@@ -128,7 +128,7 @@ import { isPasswordReused, PASSWORD_HISTORY_LIMIT } from "../src/lib/password-re
 import { getProfileImageExtension, parseProfileImageFilename } from "../src/lib/profile-image";
 import { shouldOptimizeImage } from "../src/lib/image";
 import { normalizeCspReport } from "../src/lib/csp-report";
-import { classifyAuthLoginFailure } from "../src/lib/auth-login-error";
+import { authLoginFailureStatus, classifyAuthLoginFailure } from "../src/lib/auth-login-error";
 import { buildEmailVerificationUpdateData, serializeAccountSecurity } from "../src/lib/account-security";
 import {
   createNotificationSocketTicket,
@@ -318,8 +318,27 @@ async function runValidationTests() {
       signingSecretConfigured &&
       classifyAuthLoginFailure(new AggregateError([databaseTimeout])) === "DATABASE_UNAVAILABLE" &&
       classifyAuthLoginFailure(Object.assign(new Error("Column missing"), { code: "P2022" })) === "DATABASE_ERROR" &&
+      classifyAuthLoginFailure(new Error("OTP_SECRET doit être configuré avec au moins 32 octets aléatoires.")) === "AUTH_CONFIGURATION_ERROR" &&
+      classifyAuthLoginFailure(new Error("EmailJS provider unavailable"), { emailDelivery: true }) === "EMAIL_UNAVAILABLE" &&
+      authLoginFailureStatus("AUTH_CONFIGURATION_ERROR") === 503 &&
+      authLoginFailureStatus("EMAIL_UNAVAILABLE") === 503 &&
+      authLoginFailureStatus("INTERNAL_ERROR") === 500 &&
       classifyAuthLoginFailure(new Error("Unexpected failure")) === "INTERNAL_ERROR",
     "Connexion : vérifie la configuration du secret de session et classe sans détail sensible les erreurs DB",
+  );
+
+  const previousOtpConfigSecret = process.env.OTP_SECRET;
+  delete process.env.OTP_SECRET;
+  const otpSecretMissing = !isOtpSecretConfigured();
+  process.env.OTP_SECRET = "short-secret";
+  const otpSecretTooShort = !isOtpSecretConfigured();
+  process.env.OTP_SECRET = "validation-only-otp-secret-with-at-least-32-bytes";
+  const otpSecretConfigured = isOtpSecretConfigured();
+  if (previousOtpConfigSecret === undefined) delete process.env.OTP_SECRET;
+  else process.env.OTP_SECRET = previousOtpConfigSecret;
+  assert(
+    otpSecretMissing && otpSecretTooShort && otpSecretConfigured,
+    "Inscription : valide OTP_SECRET avant de créer un compte",
   );
 
   const verifiedAt = new Date("2026-12-09T12:00:00.000Z");

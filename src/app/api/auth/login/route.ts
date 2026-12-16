@@ -7,7 +7,7 @@ import {
   sessionCookieOptions,
   isSessionSigningConfigured,
 } from "@/lib/auth";
-import { classifyAuthLoginFailure } from "@/lib/auth-login-error";
+import { authLoginFailureStatus, classifyAuthLoginFailure } from "@/lib/auth-login-error";
 import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { generateVerificationCode, sendVerificationEmail } from "@/lib/emailjs";
@@ -97,8 +97,15 @@ export async function POST(request: Request) {
         try {
           await sendVerificationEmail(normalizedEmail, verificationCode);
         } catch (emailErr) {
-          console.error("Échec de l'envoi du code 2FA.", emailErr instanceof Error ? emailErr.name : "UnknownError");
-          return NextResponse.json({ error: "Impossible d'envoyer le code 2FA." }, { status: 500 });
+          const failure = classifyAuthLoginFailure(emailErr, { emailDelivery: true });
+          console.error("Échec de l'envoi du code 2FA.", {
+            failure,
+            errorName: emailErr instanceof Error ? emailErr.name : "UnknownError",
+          });
+          return NextResponse.json(
+            { error: "Le service d'envoi du code 2FA est temporairement indisponible. Réessayez plus tard." },
+            { status: authLoginFailureStatus(failure) },
+          );
         }
 
         return NextResponse.json({
@@ -129,6 +136,12 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "La base de données est temporairement indisponible. Réessayez plus tard." },
         { status: 503 },
+      );
+    }
+    if (failure === "AUTH_CONFIGURATION_ERROR") {
+      return NextResponse.json(
+        { error: "Le service de connexion est temporairement indisponible. Réessayez plus tard." },
+        { status: authLoginFailureStatus(failure) },
       );
     }
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });

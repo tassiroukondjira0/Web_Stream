@@ -17,6 +17,11 @@ function getOtpSecret(): string {
   return secret;
 }
 
+export function isOtpSecretConfigured(): boolean {
+  const secret = process.env.OTP_SECRET;
+  return Boolean(secret && Buffer.byteLength(secret) >= 32);
+}
+
 export function hashOtp(userId: string, purpose: OtpPurpose, code: string): string {
   return createHmac("sha256", getOtpSecret())
     .update(`${purpose}\0${userId}\0${code}`)

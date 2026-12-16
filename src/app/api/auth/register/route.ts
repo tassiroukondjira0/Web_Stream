@@ -5,7 +5,8 @@ import { readRequestBodyLimited } from "@/lib/request-body";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { sendVerificationEmail, generateVerificationCode } from "@/lib/emailjs";
 import { isHoneypotTriggered } from "@/lib/anti-spam";
-import { storeOtpWithClient } from "@/lib/otp";
+import { isOtpSecretConfigured, storeOtpWithClient } from "@/lib/otp";
+import { authLoginFailureStatus, classifyAuthLoginFailure } from "@/lib/auth-login-error";
 
 export async function POST(request: Request) {
   try {
@@ -89,6 +90,13 @@ export async function POST(request: Request) {
     if (process.env.DATABASE_READY !== "true") {
       return NextResponse.json({ error: "Inscription indisponible." }, { status: 503 });
     }
+    if (!isOtpSecretConfigured()) {
+      console.error("Inscription indisponible : OTP_SECRET absent ou trop court.");
+      return NextResponse.json(
+        { error: "Le service de vérification est temporairement indisponible. Réessayez plus tard." },
+        { status: 503 },
+      );
+    }
 
     const hashedPassword = await hashPassword(password);
 
@@ -151,7 +159,17 @@ export async function POST(request: Request) {
       message: "Compte créé. Vérifiez votre adresse e-mail pour activer l'accès.",
     });
   } catch (error) {
-    console.error("Erreur inscription :", error instanceof Error ? error.name : "UnknownError");
+    const failure = classifyAuthLoginFailure(error);
+    console.error("Erreur inscription :", {
+      failure,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    if (failure === "DATABASE_UNAVAILABLE" || failure === "AUTH_CONFIGURATION_ERROR") {
+      return NextResponse.json(
+        { error: "Le service d'inscription est temporairement indisponible. Réessayez plus tard." },
+        { status: authLoginFailureStatus(failure) },
+      );
+    }
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
   }
 }
