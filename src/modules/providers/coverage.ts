@@ -20,13 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeTitleKey } from "@/lib/title-key";
 import { fetchVidzyAvailability } from "@/lib/vidzy";
 import { appendCoverageIds, partitionVidzyCoverageChecks } from "./coverage-results";
-import {
-  createCoverageProgress,
-  readCoverageProgress,
-  withCoverageProgressLock,
-  writeCoverageProgress,
-  type CoverageProgress,
-} from "./coverage-progress";
+import { createCoverageProgress, type CoverageProgress } from "./coverage-progress-state";
 
 /** Fournisseurs de streaming (leur fiche expose des flux). */
 const STREAM_PROVIDERS = ["FRENCHSTREAM", "FRENCHMANGA"] as const;
@@ -44,6 +38,12 @@ export interface CoverageReport {
   markedUnavailable: number;
   dryRun: boolean;
   durationMs: number;
+}
+
+export interface CoverageProgressStore {
+  read(checkVidzy: boolean): Promise<CoverageProgress | null>;
+  write(progress: CoverageProgress): Promise<void>;
+  refreshLock(): Promise<void>;
 }
 
 function chunk<T>(arr: T[], size: number): T[][] {
@@ -168,11 +168,11 @@ export async function markProviderCoverageResumable(options: {
   checkVidzy?: boolean;
   dryRun?: boolean;
   resume?: boolean;
-  checkpointPath?: string;
   batchSize?: number;
   concurrency?: number;
   delayMs?: number;
   maxRuntimeMs?: number;
+  progressStore?: CoverageProgressStore;
   onProgress?: (progress: { scanned: number; totalAssets: number; cursor: string | null }) => void;
 } = {}): Promise<ResumableCoverageReport> {
   const startedAt = Date.now();
@@ -181,8 +181,6 @@ export async function markProviderCoverageResumable(options: {
   const batchSize = options.batchSize ?? DEFAULT_COVERAGE_BATCH_SIZE;
   const concurrency = options.concurrency ?? VIDZY_CONCURRENCY;
   const delayMs = options.delayMs ?? 100;
-  const checkpointPath = options.checkpointPath;
-
   if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 5_000) {
     throw new Error("La taille d'un lot de couverture doit être comprise entre 1 et 5000.");
   }
@@ -195,26 +193,30 @@ export async function markProviderCoverageResumable(options: {
   if (options.maxRuntimeMs !== undefined && (!Number.isInteger(options.maxRuntimeMs) || options.maxRuntimeMs < 1_000)) {
     throw new Error("La durée maximale d'une tranche doit être d'au moins 1000 ms.");
   }
-  if (options.resume && (!checkpointPath || dryRun)) {
-    throw new Error("La reprise nécessite un scan avec écriture et un chemin de checkpoint.");
+  if (options.resume && (!options.progressStore || dryRun)) {
+    throw new Error("La reprise nécessite un scan avec écriture et un checkpoint.");
   }
 
-  const execute = async (refreshLock?: () => Promise<void>): Promise<ResumableCoverageReport> => {
+  const readProgress = () => options.progressStore?.read(checkVidzy) ?? Promise.resolve(null);
+  const persistProgress = (progress: CoverageProgress) => {
+    if (dryRun) return Promise.resolve();
+    return options.progressStore?.write(progress) ?? Promise.resolve();
+  };
+
+  const execute = async (): Promise<ResumableCoverageReport> => {
     const streamAssets = await prisma.providerAsset.findMany({
       where: { provider: { in: [...STREAM_PROVIDERS] } },
       select: { title: true },
     });
     const streamTitles = new Set(streamAssets.map((asset) => normalizeTitleKey(asset.title)));
-    let progress: CoverageProgress | null = checkpointPath
-      ? await readCoverageProgress(checkpointPath)
-      : null;
+    let progress = await readProgress();
 
     if (options.resume) {
-      if (!progress) throw new Error("Aucun checkpoint de couverture à reprendre.");
-      if (progress.checkVidzy !== checkVidzy) {
+      if (!progress && !options.progressStore) throw new Error("Aucun checkpoint de couverture à reprendre.");
+      if (progress && progress.checkVidzy !== checkVidzy) {
         throw new Error("Le mode Vidzy ne correspond pas au checkpoint; reprenez avec les mêmes options.");
       }
-      if (progress.complete) {
+      if (progress?.complete) {
         return {
           scanned: progress.scanned,
           matchedByTitle: progress.matchedByTitle,
@@ -245,7 +247,7 @@ export async function markProviderCoverageResumable(options: {
         ? await prisma.providerAsset.count({ where: { provider: "TMDB", id: { lte: upperBoundId } } })
         : 0;
       progress = createCoverageProgress({ checkVidzy, upperBoundId, totalAssets });
-      if (checkpointPath && !dryRun) await writeCoverageProgress(checkpointPath, progress);
+      await persistProgress(progress);
     }
 
     let nextRequestAt = 0;
@@ -253,7 +255,7 @@ export async function markProviderCoverageResumable(options: {
 
     while (true) {
       if (options.maxRuntimeMs !== undefined && Date.now() - startedAt >= options.maxRuntimeMs) break;
-      await refreshLock?.();
+      await options.progressStore?.refreshLock();
 
       if (!progress.upperBoundId) {
         complete = true;
@@ -329,7 +331,7 @@ export async function markProviderCoverageResumable(options: {
         availabilityUnknown: progress.availabilityUnknown + availabilityUnknown,
         updatedAt: new Date().toISOString(),
       };
-      if (checkpointPath && !dryRun) await writeCoverageProgress(checkpointPath, progress);
+      await persistProgress(progress);
       options.onProgress?.({ scanned: progress.scanned, totalAssets: progress.totalAssets, cursor: progress.cursor });
     }
 
@@ -341,7 +343,7 @@ export async function markProviderCoverageResumable(options: {
         });
       }
       progress = { ...progress, complete: true, updatedAt: new Date().toISOString() };
-      if (checkpointPath && !dryRun) await writeCoverageProgress(checkpointPath, progress);
+      await persistProgress(progress);
     }
 
     return {
@@ -360,8 +362,5 @@ export async function markProviderCoverageResumable(options: {
     };
   };
 
-  if (checkpointPath && !dryRun) {
-    return withCoverageProgressLock(checkpointPath, execute);
-  }
   return execute();
 }

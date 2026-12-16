@@ -419,6 +419,7 @@ export const ModelName = {
   PageView: 'PageView',
   ProviderAsset: 'ProviderAsset',
   ProviderSyncRun: 'ProviderSyncRun',
+  ProviderCoverageJob: 'ProviderCoverageJob',
   NewsletterSubscriber: 'NewsletterSubscriber',
   ContactMessage: 'ContactMessage',
   NotificationBroadcast: 'NotificationBroadcast',
@@ -439,7 +440,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "buildInfo" | "user" | "passwordHistory" | "temporaryCode" | "rateLimitBucket" | "profileImage" | "notification" | "subscription" | "payment" | "paymentEvent" | "category" | "media" | "mediaCategory" | "season" | "episode" | "watchHistory" | "playbackProgress" | "bookmark" | "wishlistItem" | "pageView" | "providerAsset" | "providerSyncRun" | "newsletterSubscriber" | "contactMessage" | "notificationBroadcast" | "newsletterCampaign" | "review"
+    modelProps: "buildInfo" | "user" | "passwordHistory" | "temporaryCode" | "rateLimitBucket" | "profileImage" | "notification" | "subscription" | "payment" | "paymentEvent" | "category" | "media" | "mediaCategory" | "season" | "episode" | "watchHistory" | "playbackProgress" | "bookmark" | "wishlistItem" | "pageView" | "providerAsset" | "providerSyncRun" | "providerCoverageJob" | "newsletterSubscriber" | "contactMessage" | "notificationBroadcast" | "newsletterCampaign" | "review"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2071,6 +2072,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ProviderCoverageJob: {
+      payload: Prisma.$ProviderCoverageJobPayload<ExtArgs>
+      fields: Prisma.ProviderCoverageJobFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ProviderCoverageJobFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ProviderCoverageJobFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload>
+        }
+        findFirst: {
+          args: Prisma.ProviderCoverageJobFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ProviderCoverageJobFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload>
+        }
+        findMany: {
+          args: Prisma.ProviderCoverageJobFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload>[]
+        }
+        create: {
+          args: Prisma.ProviderCoverageJobCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload>
+        }
+        createMany: {
+          args: Prisma.ProviderCoverageJobCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ProviderCoverageJobCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload>[]
+        }
+        delete: {
+          args: Prisma.ProviderCoverageJobDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload>
+        }
+        update: {
+          args: Prisma.ProviderCoverageJobUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload>
+        }
+        deleteMany: {
+          args: Prisma.ProviderCoverageJobDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ProviderCoverageJobUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ProviderCoverageJobUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload>[]
+        }
+        upsert: {
+          args: Prisma.ProviderCoverageJobUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProviderCoverageJobPayload>
+        }
+        aggregate: {
+          args: Prisma.ProviderCoverageJobAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateProviderCoverageJob>
+        }
+        groupBy: {
+          args: Prisma.ProviderCoverageJobGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProviderCoverageJobGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ProviderCoverageJobCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProviderCoverageJobCountAggregateOutputType> | number
+        }
+      }
+    }
     NewsletterSubscriber: {
       payload: Prisma.$NewsletterSubscriberPayload<ExtArgs>
       fields: Prisma.NewsletterSubscriberFieldRefs
@@ -2782,6 +2857,21 @@ export const ProviderSyncRunScalarFieldEnum = {
 export type ProviderSyncRunScalarFieldEnum = (typeof ProviderSyncRunScalarFieldEnum)[keyof typeof ProviderSyncRunScalarFieldEnum]
 
 
+export const ProviderCoverageJobScalarFieldEnum = {
+  id: 'id',
+  status: 'status',
+  progress: 'progress',
+  error: 'error',
+  lockToken: 'lockToken',
+  lockExpiresAt: 'lockExpiresAt',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ProviderCoverageJobScalarFieldEnum = (typeof ProviderCoverageJobScalarFieldEnum)[keyof typeof ProviderCoverageJobScalarFieldEnum]
+
+
 export const NewsletterSubscriberScalarFieldEnum = {
   id: 'id',
   email: 'email',
@@ -3288,6 +3378,7 @@ export type GlobalOmitConfig = {
   pageView?: Prisma.PageViewOmit
   providerAsset?: Prisma.ProviderAssetOmit
   providerSyncRun?: Prisma.ProviderSyncRunOmit
+  providerCoverageJob?: Prisma.ProviderCoverageJobOmit
   newsletterSubscriber?: Prisma.NewsletterSubscriberOmit
   contactMessage?: Prisma.ContactMessageOmit
   notificationBroadcast?: Prisma.NotificationBroadcastOmit

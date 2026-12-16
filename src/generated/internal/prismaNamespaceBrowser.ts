@@ -73,6 +73,7 @@ export const ModelName = {
   PageView: 'PageView',
   ProviderAsset: 'ProviderAsset',
   ProviderSyncRun: 'ProviderSyncRun',
+  ProviderCoverageJob: 'ProviderCoverageJob',
   NewsletterSubscriber: 'NewsletterSubscriber',
   ContactMessage: 'ContactMessage',
   NotificationBroadcast: 'NotificationBroadcast',
@@ -396,6 +397,21 @@ export const ProviderSyncRunScalarFieldEnum = {
 } as const
 
 export type ProviderSyncRunScalarFieldEnum = (typeof ProviderSyncRunScalarFieldEnum)[keyof typeof ProviderSyncRunScalarFieldEnum]
+
+
+export const ProviderCoverageJobScalarFieldEnum = {
+  id: 'id',
+  status: 'status',
+  progress: 'progress',
+  error: 'error',
+  lockToken: 'lockToken',
+  lockExpiresAt: 'lockExpiresAt',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ProviderCoverageJobScalarFieldEnum = (typeof ProviderCoverageJobScalarFieldEnum)[keyof typeof ProviderCoverageJobScalarFieldEnum]
 
 
 export const NewsletterSubscriberScalarFieldEnum = {

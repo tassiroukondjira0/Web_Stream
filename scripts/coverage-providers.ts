@@ -11,9 +11,15 @@
 import { readFileSync } from "node:fs";
 import {
   markProviderCoverageResumable,
+  type CoverageProgressStore,
   type ResumableCoverageReport,
 } from "../src/modules/providers/coverage";
-import { resolveCoverageProgressPath } from "../src/modules/providers/coverage-progress";
+import {
+  readCoverageProgress,
+  resolveCoverageProgressPath,
+  withCoverageProgressLock,
+  writeCoverageProgress,
+} from "../src/modules/providers/coverage-progress";
 
 function loadEnv(): void {
   try {
@@ -142,21 +148,31 @@ async function main(): Promise<void> {
   if (options.checkVidzy) console.log("   (vérification Vidzy activée — plus lent)");
   if (options.resume) console.log("   (reprise du checkpoint local)");
   const checkpointPath = options.dryRun ? undefined : resolveCoverageProgressPath(options.checkpointPath);
-  const report = await markProviderCoverageResumable({
-    checkVidzy: options.checkVidzy,
-    dryRun: options.dryRun,
-    resume: options.resume,
-    batchSize: options.batchSize,
-    concurrency: options.concurrency,
-    delayMs: options.delayMs,
-    maxRuntimeMs: options.maxRuntimeMs,
-    checkpointPath,
-    onProgress: ({ scanned, totalAssets }) => {
-      if (scanned % 10_000 === 0 || scanned === totalAssets) {
-        console.log(`  Progression : ${scanned} / ${totalAssets} titres TMDB`);
-      }
-    },
-  });
+  const run = (progressStore?: CoverageProgressStore) =>
+    markProviderCoverageResumable({
+      checkVidzy: options.checkVidzy,
+      dryRun: options.dryRun,
+      resume: options.resume,
+      batchSize: options.batchSize,
+      concurrency: options.concurrency,
+      delayMs: options.delayMs,
+      maxRuntimeMs: options.maxRuntimeMs,
+      progressStore,
+      onProgress: ({ scanned, totalAssets }) => {
+        if (scanned % 10_000 === 0 || scanned === totalAssets) {
+          console.log(`  Progression : ${scanned} / ${totalAssets} titres TMDB`);
+        }
+      },
+    });
+  const report = checkpointPath
+    ? await withCoverageProgressLock(checkpointPath, (refreshLock) =>
+        run({
+          read: (checkVidzy) => readCoverageProgress(checkpointPath, checkVidzy),
+          write: (progress) => writeCoverageProgress(checkpointPath, progress),
+          refreshLock,
+        }),
+      )
+    : await run();
 
   if (options.dryRun) console.log("🧪 Simulation (aucune écriture en base)");
   printReport(report, options.checkVidzy);

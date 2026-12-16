@@ -47,6 +47,34 @@ interface SyncStatus {
   runs: SyncRunRecord[];
 }
 
+interface CoverageDashboardJob {
+  status: "IDLE" | "RUNNING" | "PAUSED" | "COMPLETED" | "FAILED";
+  runId: string | null;
+  scanned: number;
+  totalAssets: number;
+  matchedByTitle: number;
+  matchedByVidzy: number;
+  markedUnavailable: number;
+  availabilityUnknown: number;
+  percent: number;
+  error: string | null;
+  updatedAt: string | null;
+}
+
+const coverageProgressWidthClasses = [
+  "w-0",
+  "w-[10%]",
+  "w-[20%]",
+  "w-[30%]",
+  "w-[40%]",
+  "w-1/2",
+  "w-[60%]",
+  "w-[70%]",
+  "w-[80%]",
+  "w-[90%]",
+  "w-full",
+];
+
 interface MediaRecord {
   id: string;
   title: string;
@@ -131,6 +159,7 @@ export default function AdminDashboardPage() {
   const [syncing, setSyncing] = useState(false);
   const [tmdbSyncing, setTmdbSyncing] = useState(false);
   const [coverageRunning, setCoverageRunning] = useState(false);
+  const [coverageJob, setCoverageJob] = useState<CoverageDashboardJob | null>(null);
   const [syncMessage, setSyncMessage] = useState("");
 
   // Synchro ciblée
@@ -196,6 +225,13 @@ export default function AdminDashboardPage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.success) setSyncStatus({ assets: data.assets, runs: data.runs });
+      })
+      .catch(() => {});
+
+    fetch("/api/admin/coverage", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && data.job) setCoverageJob(data.job as CoverageDashboardJob);
       })
       .catch(() => {});
   };
@@ -548,24 +584,54 @@ export default function AdminDashboardPage() {
 
   const handleCoverage = async () => {
     setCoverageRunning(true);
-    setSyncMessage("Vérification de la couverture Vidzy en cours...");
+    setSyncMessage("Lancement ou reprise de la couverture Vidzy...");
 
     try {
-      const res = await fetch("/api/admin/coverage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ checkVidzy: true }),
-      });
+      let job = coverageJob;
+      for (;;) {
+        const res = await fetch("/api/admin/coverage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ checkVidzy: true }),
+        });
+        const data = await res.json();
+        if (data?.job) {
+          job = data.job as CoverageDashboardJob;
+          setCoverageJob(job);
+        }
+        if (!res.ok && job?.status !== "FAILED") {
+          setSyncMessage(data.message || "Erreur lors de la passe de couverture.");
+          break;
+        }
 
-      const data = await res.json();
-      if (res.ok) {
-        setSyncMessage(data.message || "Couverture mise à jour.");
-        loadData();
-      } else {
-        setSyncMessage(data.message || "Erreur lors de la passe de couverture.");
+        while (job?.status === "RUNNING") {
+          setSyncMessage(
+            `Couverture Vidzy en cours : ${job.scanned.toLocaleString("fr-FR")} / ${job.totalAssets.toLocaleString("fr-FR")} titres.`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          const statusResponse = await fetch("/api/admin/coverage", { cache: "no-store" });
+          const statusData = await statusResponse.json();
+          if (!statusResponse.ok || !statusData?.job) throw new Error("État du scan inaccessible.");
+          job = statusData.job as CoverageDashboardJob;
+          setCoverageJob(job);
+        }
+
+        if (job?.status === "COMPLETED") {
+          setSyncMessage("Couverture Vidzy terminée.");
+          loadData();
+          break;
+        }
+        if (job?.status === "FAILED") {
+          setSyncMessage(job.error || "La tranche a échoué; relancez pour reprendre.");
+          break;
+        }
+        if (job?.status !== "PAUSED") {
+          setSyncMessage(data.message || "Le scan n'a pas démarré.");
+          break;
+        }
       }
     } catch {
-      setSyncMessage("Erreur réseau lors de la passe de couverture.");
+      setSyncMessage("Connexion interrompue; le checkpoint est conservé. Relancez pour reprendre.");
     } finally {
       setCoverageRunning(false);
     }
@@ -1090,7 +1156,13 @@ export default function AdminDashboardPage() {
                       className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 font-semibold text-amber-400 hover:bg-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Radio className={`h-4 w-4 ${coverageRunning ? "animate-spin" : ""}`} />
-                      {coverageRunning ? "Vérif..." : "Vidzy"}
+                      {coverageRunning
+                        ? "Vérif..."
+                        : coverageJob?.status === "COMPLETED"
+                          ? "Relancer Vidzy"
+                          : coverageJob?.scanned
+                            ? "Reprendre Vidzy"
+                            : "Vidzy"}
                     </button>
                     <button
                       type="button"
@@ -1106,6 +1178,23 @@ export default function AdminDashboardPage() {
                 {syncMessage && (
                   <div className="mx-5 mt-4 rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-zinc-300">
                     {syncMessage}
+                  </div>
+                )}
+                {coverageJob && coverageJob.totalAssets > 0 && (
+                  <div className="mx-5 mt-3 rounded-xl border border-amber-500/15 bg-amber-500/[0.04] p-3 text-xs text-zinc-300">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Couverture Vidzy : {coverageJob.scanned.toLocaleString("fr-FR")} / {coverageJob.totalAssets.toLocaleString("fr-FR")} ({coverageJob.percent} %)
+                      </span>
+                      <span className="text-zinc-500">
+                        {coverageJob.matchedByVidzy.toLocaleString("fr-FR")} trouvés · {coverageJob.availabilityUnknown.toLocaleString("fr-FR")} à vérifier
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className={`h-full rounded-full bg-amber-400 transition-[width] ${coverageProgressWidthClasses[Math.min(10, Math.floor(coverageJob.percent / 10))]}`}
+                      />
+                    </div>
                   </div>
                 )}
               </div>

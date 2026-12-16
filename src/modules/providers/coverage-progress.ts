@@ -1,78 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { open, readFile, rename, stat, unlink, utimes } from "node:fs/promises";
 import path from "node:path";
+import { parseCoverageProgress, type CoverageProgress } from "./coverage-progress-state";
 
-const COVERAGE_PROGRESS_VERSION = 1;
 const STALE_LOCK_MS = 15 * 60 * 1000;
 
-export interface CoverageProgress {
-  version: 1;
-  runId: string;
-  checkVidzy: boolean;
-  upperBoundId: string | null;
-  cursor: string | null;
-  totalAssets: number;
-  scanned: number;
-  matchedByTitle: number;
-  matchedByVidzy: number;
-  markedUnavailable: number;
-  availabilityUnknown: number;
-  startedAt: string;
-  updatedAt: string;
-  complete: boolean;
-}
-
-function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0;
-}
-
-export function createCoverageProgress(options: {
-  checkVidzy: boolean;
-  upperBoundId: string | null;
-  totalAssets: number;
-}): CoverageProgress {
-  const now = new Date().toISOString();
-  return {
-    version: COVERAGE_PROGRESS_VERSION,
-    runId: randomUUID(),
-    checkVidzy: options.checkVidzy,
-    upperBoundId: options.upperBoundId,
-    cursor: null,
-    totalAssets: options.totalAssets,
-    scanned: 0,
-    matchedByTitle: 0,
-    matchedByVidzy: 0,
-    markedUnavailable: 0,
-    availabilityUnknown: 0,
-    startedAt: now,
-    updatedAt: now,
-    complete: false,
-  };
-}
-
-export function parseCoverageProgress(value: unknown, checkVidzy?: boolean): CoverageProgress {
-  if (!value || typeof value !== "object") throw new Error("Le checkpoint de couverture est invalide.");
-  const progress = value as Partial<CoverageProgress>;
-  if (
-    progress.version !== COVERAGE_PROGRESS_VERSION ||
-    typeof progress.runId !== "string" ||
-    (checkVidzy !== undefined && progress.checkVidzy !== checkVidzy) ||
-    !(progress.upperBoundId === null || typeof progress.upperBoundId === "string") ||
-    !(progress.cursor === null || typeof progress.cursor === "string") ||
-    !isNonNegativeInteger(progress.totalAssets) ||
-    !isNonNegativeInteger(progress.scanned) ||
-    !isNonNegativeInteger(progress.matchedByTitle) ||
-    !isNonNegativeInteger(progress.matchedByVidzy) ||
-    !isNonNegativeInteger(progress.markedUnavailable) ||
-    !isNonNegativeInteger(progress.availabilityUnknown) ||
-    typeof progress.startedAt !== "string" ||
-    typeof progress.updatedAt !== "string" ||
-    typeof progress.complete !== "boolean"
-  ) {
-    throw new Error("Le checkpoint est invalide ou incompatible avec les options du scan.");
-  }
-  return progress as CoverageProgress;
-}
+export { createCoverageProgress, parseCoverageProgress } from "./coverage-progress-state";
+export type { CoverageProgress } from "./coverage-progress-state";
 
 export async function readCoverageProgress(
   checkpointPath: string,

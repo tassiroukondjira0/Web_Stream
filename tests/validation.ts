@@ -73,6 +73,7 @@ import { assertPartnerSyncCatalogData } from "../src/modules/providers/partner/p
 import { refreshTargetedPartnerAsset } from "../src/modules/providers/partner/partner-targeted-sync";
 import { appendCoverageIds, partitionVidzyCoverageChecks } from "../src/modules/providers/coverage-results";
 import { createCoverageProgress, parseCoverageProgress } from "../src/modules/providers/coverage-progress";
+import { toCoverageDashboardJobView } from "../src/modules/providers/coverage-dashboard";
 import { resolvePlayableProviderSources } from "../src/lib/partner-playback";
 import {
   completePendingTmdbRange,
@@ -1537,6 +1538,40 @@ async function runValidationTests() {
       resumedCoverageProgress.scanned === 250 &&
       mismatchedCoverageProgressRejected,
     "Couverture Vidzy : valide et reprend un checkpoint sans changer le mode de vérification",
+  );
+
+  const progressSnapshot = {
+    ...initialCoverageProgress,
+    cursor: "asset-250",
+    scanned: 250,
+    updatedAt: "2026-12-16T00:00:00.000Z",
+  };
+  const expiredCoverageJob = toCoverageDashboardJobView(
+    {
+      status: "RUNNING",
+      progress: progressSnapshot,
+      error: null,
+      lockExpiresAt: new Date("2026-12-15T23:59:00.000Z"),
+      updatedAt: new Date("2026-12-16T00:00:00.000Z"),
+    },
+    new Date("2026-12-16T00:00:01.000Z").getTime(),
+  );
+  const activeCoverageJob = toCoverageDashboardJobView(
+    {
+      status: "RUNNING",
+      progress: progressSnapshot,
+      error: null,
+      lockExpiresAt: new Date("2026-12-16T00:01:00.000Z"),
+      updatedAt: new Date("2026-12-16T00:00:00.000Z"),
+    },
+    new Date("2026-12-16T00:00:01.000Z").getTime(),
+  );
+  assert(
+    expiredCoverageJob.status === "PAUSED" &&
+      expiredCoverageJob.percent === 50 &&
+      expiredCoverageJob.scanned === 250 &&
+      activeCoverageJob.status === "RUNNING",
+    "Dashboard couverture : expose la progression et rend un verrou expiré reprenable",
   );
 
   assert(

@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, hasSuperAdminAccess } from "@/lib/auth";
-import { markProviderCoverage } from "@/modules/providers/coverage";
+import {
+  getCoverageDashboardJob,
+  runCoverageDashboardSlice,
+} from "@/modules/providers/coverage-dashboard";
+
+export const maxDuration = 60;
 
 /**
  * Passe de couverture — met à jour `hasSources` sur les assets TMDB.
  *
- * - POST : lance la passe (option `checkVidzy` pour vérifier la disponibilité
- *          sur Vidzy, ce qui est plus lent mais plus précis).
+ * - GET : retourne l'état durable et la progression du scan.
+ * - POST : exécute une tranche, puis conserve le checkpoint pour la reprise.
  *
  * Seuls les administrateurs peuvent déclencher cette opération.
  */
@@ -17,7 +22,7 @@ async function requireSuperAdmin() {
   return user;
 }
 
-export async function POST(request: Request) {
+export async function GET() {
   if (!(await requireSuperAdmin())) {
     return NextResponse.json(
       { error: "FORBIDDEN", message: "Action réservée au super administrateur." },
@@ -25,34 +30,50 @@ export async function POST(request: Request) {
     );
   }
 
-  let checkVidzy = true;
   try {
-    const body = await request.json();
-    if (typeof body?.checkVidzy === "boolean") {
-      checkVidzy = body.checkVidzy;
-    }
+    return NextResponse.json(
+      { success: true, job: await getCoverageDashboardJob() },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch {
-    // corps vide → on garde checkVidzy par défaut
+    return NextResponse.json(
+      { success: false, message: "Impossible de lire l'état de la couverture." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST() {
+  if (!(await requireSuperAdmin())) {
+    return NextResponse.json(
+      { error: "FORBIDDEN", message: "Action réservée au super administrateur." },
+      { status: 403 },
+    );
   }
 
   try {
-    const report = await markProviderCoverage({ checkVidzy });
-    return NextResponse.json({
-      success: true,
-      message: `${report.markedAvailable} titres marqués disponibles (${report.matchedByTitle} par titre, ${report.matchedByVidzy} par Vidzy), ${report.markedUnavailable} indisponibles et ${report.availabilityUnknown} non vérifiés (état conservé en cas d'erreur Vidzy).`,
-      report: {
-        scanned: report.scanned,
-        matchedByTitle: report.matchedByTitle,
-        matchedByVidzy: report.matchedByVidzy,
-        availabilityUnknown: report.availabilityUnknown,
-        markedAvailable: report.markedAvailable,
-        markedUnavailable: report.markedUnavailable,
-        durationMs: report.durationMs,
-      },
-    });
-  } catch (error) {
+    const job = await runCoverageDashboardSlice();
     return NextResponse.json(
-      { success: false, message: `Erreur lors de la passe de couverture : ${String(error)}` },
+      {
+        success: job.status !== "FAILED",
+        message:
+          job.status === "COMPLETED"
+            ? "La couverture Vidzy est terminée."
+            : job.status === "RUNNING"
+              ? "Une tranche de couverture est déjà en cours."
+              : job.status === "FAILED"
+                ? job.error
+                : "Tranche terminée; le checkpoint est conservé pour la reprise.",
+        job,
+      },
+      {
+        status: job.status === "RUNNING" ? 202 : job.status === "FAILED" ? 500 : 200,
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
+  } catch {
+    return NextResponse.json(
+      { success: false, message: "Erreur lors de la passe de couverture; le checkpoint est conservé." },
       { status: 500 },
     );
   }

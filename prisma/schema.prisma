@@ -402,6 +402,21 @@ model ProviderSyncRun {
   @@map("provider_sync_runs")
 }
 
+/// Checkpoint partagé pour la couverture Vidzy déclenchée depuis le dashboard.
+model ProviderCoverageJob {
+  id            String   @id
+  status        String   @default("IDLE")
+  progress      Json?
+  error         String?
+  lockToken     String?
+  lockExpiresAt DateTime?
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  updatedAt     DateTime @updatedAt
+
+  @@map("provider_coverage_jobs")
+}
+
 /// Abonnés à la newsletter (consentement RGPD explicite).
 model NewsletterSubscriber {
   id               String    @id @default(cuid())

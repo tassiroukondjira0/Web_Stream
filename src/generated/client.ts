@@ -161,6 +161,11 @@ export type ProviderAsset = Prisma.ProviderAssetModel
  */
 export type ProviderSyncRun = Prisma.ProviderSyncRunModel
 /**
+ * Model ProviderCoverageJob
+ * Checkpoint partagé pour la couverture Vidzy déclenchée depuis le dashboard.
+ */
+export type ProviderCoverageJob = Prisma.ProviderCoverageJobModel
+/**
  * Model NewsletterSubscriber
  * Abonnés à la newsletter (consentement RGPD explicite).
  */
