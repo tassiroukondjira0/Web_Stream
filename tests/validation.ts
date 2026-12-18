@@ -1340,6 +1340,22 @@ async function runValidationTests() {
       parseVideoIframes('<iframe src="https://fsvid.lol/embed-title.html"></iframe>').length === 1,
     "Playback : les flux Uqload et Premium du fournisseur sont normalisés parmi les alternatives Vidzy",
   );
+  const legacyVidzySources = providerSources(
+    [
+      { lang: "vf", episode: 1, host: "vidzy", url: "https://vidzy.live/embed-live.html?token=one" },
+      { lang: "vf", episode: 1, host: "vidzy", url: "https://www.vidzy.lol/embed-lol.html?token=two" },
+      { lang: "vf", episode: 1, host: "vidzy", url: "https://vidzy.lol.example/embed-invalid.html" },
+    ],
+    1,
+    "frenchstream",
+  );
+  assert(
+    legacyVidzySources.length === 2 &&
+      legacyVidzySources.every((source) => new URL(source.url).hostname === "vidzy.org") &&
+      legacyVidzySources[0].url.endsWith("?token=one") &&
+      legacyVidzySources[1].url.endsWith("?token=two"),
+    "Playback : applique la normalisation FrenchStream des domaines Vidzy historiques sans autoriser les domaines ressemblants",
+  );
   const fallbackCandidates = [vidzySource, uqloadSource, premiumSource];
   const sourcesAfterDeadVidzy = await filterUnavailableVidzySelection(
     fallbackCandidates,
@@ -1441,6 +1457,18 @@ async function runValidationTests() {
       movieEmbeds.map((embed) => embed.host).join(",") === "uqload.to,voe.sx,luluvid.com" &&
       movieEmbeds[0].url === "https://uqload.to/embed/movie?a=1&b=2",
     "Lecture : Les embeds Uqload, Voe et Luluvido déclarés par la fiche sont disponibles",
+  );
+  const iframeMovieEmbeds = parseMovieEmbeds(
+    [
+      '<iframe src="https://uqload.vc/embed/movie?token=a&amp;v=1"></iframe>',
+      '<iframe src="https://fsvid.lol/embed/premium.html"></iframe>',
+    ].join(""),
+  );
+  assert(
+    iframeMovieEmbeds.length === 2 &&
+      iframeMovieEmbeds.map((embed) => embed.host).join(",") === "uqload.vc,fsvid.lol" &&
+      iframeMovieEmbeds[0].url === "https://uqload.vc/embed/movie?token=a&v=1",
+    "Lecture film : récupère aussi les embeds Uqload et Premium exposés en iframe statique",
   );
 
   let scannedPageCalls = 0;

@@ -10,6 +10,7 @@
 
 import { vidzyMovieUrl, vidzySeriesUrl, type CatalogPlayback } from "./vidzy";
 import { externalEmbedUrl, isExternalEmbedHost } from "./embed-ext";
+import { isVidzyEmbedUrl, normalizeFrenchStreamVidzyUrl } from "./vidzy-domains";
 
 /** Identifiant d'hébergeur de notre lecteur TMDB (distinct des slugs fournisseur). */
 export const VIDZY_HOST = "vidzy-org";
@@ -188,7 +189,7 @@ export function vidzySources(playback: CatalogPlayback): PlayerSource[] {
 
 function providerEmbedUrl(url: string): string {
   if (isVidaraUrl(url)) return url;
-  if (isVidzyUrl(url)) return url;
+  if (isVidzyEmbedUrl(url)) return url;
   return isExternalEmbedHost(url) ? externalEmbedUrl(url) : url;
 }
 
@@ -204,37 +205,24 @@ export function providerSources(
   season = 1,
   provider?: "frenchstream" | "frenchmanga",
 ): PlayerSource[] {
-  return streams
-    .filter((s) =>
-      Number.isSafeInteger(s.episode) &&
-      s.episode > 0 &&
-      (isVidaraUrl(s.url) || isVidzyUrl(s.url) || isExternalEmbedHost(s.url)),
-    )
-    .map((s) => ({
-      host: `ext:${provider ? `${provider}:` : ""}${s.host}`,
-      label: hostLabel(s.host, s.url),
-      lang: s.lang,
-      season,
-      episode: s.episode,
-      // Vidara redirige vers son origine de lecture; garder son URL directe.
-      url: providerEmbedUrl(s.url),
-    }));
-}
+  return streams.flatMap((stream) => {
+    if (!Number.isSafeInteger(stream.episode) || stream.episode <= 0) return [];
 
-/** Vrai si l'URL pointe vers un domaine Vidzy (vidzy.org, vidzy.cc…). */
-function isVidzyUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return (
-      parsed.protocol === "https:" &&
-      !parsed.username &&
-      !parsed.password &&
-      (parsed.port === "" || parsed.port === "443") &&
-      ["vidzy.org", "vidzy.cc"].some((domain) => parsed.hostname === domain || parsed.hostname.endsWith(`.${domain}`))
-    );
-  } catch {
-    return false;
-  }
+    const url =
+      (provider === "frenchstream" ? normalizeFrenchStreamVidzyUrl(stream.url) : null) ??
+      stream.url;
+    if (!(isVidaraUrl(url) || isVidzyEmbedUrl(url) || isExternalEmbedHost(url))) return [];
+
+    return [{
+      host: `ext:${provider ? `${provider}:` : ""}${stream.host}`,
+      label: hostLabel(stream.host, url),
+      lang: stream.lang,
+      season,
+      episode: stream.episode,
+      // Vidara redirige vers son origine de lecture; garder son URL directe.
+      url: providerEmbedUrl(url),
+    }];
+  });
 }
 
 function isVidaraUrl(url: string): boolean {

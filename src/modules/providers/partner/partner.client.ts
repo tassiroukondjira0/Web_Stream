@@ -15,6 +15,8 @@ import type {
   PartnerStream,
 } from "./partner.types";
 import { FRENCHSTREAM_DOMAINS } from "@/lib/provider-domains";
+import { isExternalEmbedHost } from "@/lib/embed-ext";
+import { isVidzyEmbedUrl, normalizeFrenchStreamVidzyUrl } from "@/lib/vidzy-domains";
 
 export const PARTNER_PROVIDER = "FRENCHSTREAM";
 
@@ -360,25 +362,11 @@ export function parseVideoIframes(html: string): { host: string; url: string }[]
   const pattern = /<iframe[^>]+src\s*=\s*(["'])(.*?)\1[^>]*>/gi;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(html)) !== null) {
-    const url = decodeHtml(match[2]).trim();
+    const rawUrl = decodeHtml(match[2]).trim();
+    const url = normalizeFrenchStreamVidzyUrl(rawUrl) ?? rawUrl;
     try {
       const parsed = new URL(url);
-      if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || seen.has(url)) continue;
-      const videoHosts = [
-        "vidzy",
-        "voe",
-        "uqload",
-        "fsvid",
-        "premium",
-        "luluvido",
-        "netu",
-        "kokoflix",
-        "vidara",
-        "stream",
-        "embed",
-        "player",
-      ];
-      if (!videoHosts.some((h) => parsed.hostname.includes(h))) continue;
+      if ((!isVidzyEmbedUrl(url) && !isExternalEmbedHost(url)) || seen.has(url)) continue;
       seen.add(url);
       iframes.push({ host: parsed.hostname, url });
     } catch {}
@@ -386,7 +374,7 @@ export function parseVideoIframes(html: string): { host: string; url: string }[]
   return iframes;
 }
 
-/** Parse tous les embeds HTTP(S) explicitement exposés dans les attributs data-url. */
+/** Parse les embeds de films exposés par des attributs data-url ou des iframes statiques. */
 export function parseMovieEmbeds(html: string): PartnerMovieEmbed[] {
   const embeds: PartnerMovieEmbed[] = [];
   const seen = new Set<string>();
@@ -394,10 +382,11 @@ export function parseMovieEmbeds(html: string): PartnerMovieEmbed[] {
   let match: RegExpExecArray | null;
 
   while ((match = attributePattern.exec(html)) !== null) {
-    const url = decodeHtml(match[2]).trim();
+    const rawUrl = decodeHtml(match[2]).trim();
+    const url = normalizeFrenchStreamVidzyUrl(rawUrl) ?? rawUrl;
     try {
       const parsed = new URL(url);
-      if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || seen.has(url)) continue;
+      if ((!isVidzyEmbedUrl(url) && !isExternalEmbedHost(url)) || seen.has(url)) continue;
       seen.add(url);
       embeds.push({ host: parsed.hostname, url });
     } catch {
@@ -405,13 +394,18 @@ export function parseMovieEmbeds(html: string): PartnerMovieEmbed[] {
     }
   }
 
+  for (const iframe of parseVideoIframes(html)) {
+    if (seen.has(iframe.url)) continue;
+    seen.add(iframe.url);
+    embeds.push(iframe);
+  }
+
   return embeds;
 }
 
 /**
- * Récupère les embeds de film : d'abord le HTML (`data-url` explicites),
- * puis l'endpoint serveur `auto_repair.php` qui expose les flux du lecteur
- * dynamique (les fiches récentes n'embarquent plus d'embed statique).
+ * Récupère les embeds de film : HTML statique (`data-url` et iframe), puis
+ * `auto_repair.php` qui expose les flux du lecteur dynamique.
  */
 export async function fetchMovieEmbeds(externalId: string): Promise<PartnerMovieEmbed[]> {
   if (!/^\d{1,10}$/.test(externalId)) return [];
