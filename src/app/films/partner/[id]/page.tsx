@@ -14,7 +14,10 @@ import { prisma } from "@/lib/prisma";
 import { fetchTmdbOverviewByTitle } from "@/lib/tmdb";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { vidzySources } from "@/lib/player-sources";
-import { resolvePlayableProviderSources } from "@/lib/partner-playback";
+import {
+  resolvePlayableProviderSources,
+  resolveSourcesWithFstreamTvFallback,
+} from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { isProviderAssetEligible } from "@/lib/video-object";
 import {
@@ -102,10 +105,15 @@ export default async function PartnerMoviePage({
     1,
     "frenchstream",
   );
-  const sources = await filterUnavailableVidzySelection(
+  const primarySources = await filterUnavailableVidzySelection(
     [...(playback?.available ? vidzySources(playback) : []), ...providerSrcs],
     { lang: sp.lang, host: sp.host, season: 1, episode: 1 },
   );
+  const sources = await resolveSourcesWithFstreamTvFallback(primarySources, {
+    title,
+    contentType: "MOVIE",
+    year: asset?.releaseYear ?? null,
+  });
 
   const poster = asset?.posterUrl ?? playback?.poster ?? null;
   const year = asset?.releaseYear ?? playback?.year ?? null;

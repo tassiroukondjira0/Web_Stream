@@ -3,6 +3,10 @@ import { normalizeTitleKey } from "@/lib/title-key";
 import { providerSources, type PlayerSource } from "@/lib/player-sources";
 import { filterPlayableSources } from "@/lib/embed-health";
 import {
+  resolveFstreamTvFallbackSources,
+  type FstreamTvFallbackInput,
+} from "@/modules/providers/fstreamtv/fallback";
+import {
   PARTNER_PROVIDER,
   fetchMovieEmbeds,
   fetchSeriesDetail,
@@ -50,6 +54,21 @@ export async function resolvePlayableProviderSources(
   checkSource?: (url: string) => Promise<boolean>,
 ): Promise<PlayerSource[]> {
   return filterPlayableSources(providerSources(streams, season, provider), checkSource);
+}
+
+/** N'interroge FSTREAMTV qu'en l'absence de toute source primaire utilisable. */
+export async function resolveSourcesWithFstreamTvFallback(
+  primarySources: PlayerSource[],
+  input: FstreamTvFallbackInput,
+  resolveFallback: (input: FstreamTvFallbackInput) => Promise<PlayerSource[]> =
+    resolveFstreamTvFallbackSources,
+): Promise<PlayerSource[]> {
+  if (primarySources.length > 0) return primarySources;
+  try {
+    return await resolveFallback(input);
+  } catch {
+    return [];
+  }
 }
 
 /**

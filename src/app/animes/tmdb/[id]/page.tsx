@@ -27,7 +27,10 @@ import {
   pickActiveSeason,
   resolveDisplayedEpisodes,
 } from "@/lib/episode-list";
-import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
+import {
+  resolveAllPartnerPlaybackSources,
+  resolveSourcesWithFstreamTvFallback,
+} from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { isProviderAssetEligible } from "@/lib/video-object";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
@@ -116,10 +119,16 @@ export default async function TmdbAnimePage({ params, searchParams }: TmdbAnimeP
     activeSeason,
   ).catch(() => []);
 
-  const sources = await filterUnavailableVidzySelection(
+  const primarySources = await filterUnavailableVidzySelection(
     [...(playback?.available ? vidzySources(playback) : []), ...partnerSources],
     { lang: sp.lang, host: sp.host, season: activeSeason, episode: activeEpisode },
   );
+  const sources = await resolveSourcesWithFstreamTvFallback(primarySources, {
+    title,
+    contentType: "ANIME",
+    year: asset?.releaseYear ?? null,
+    season: activeSeason,
+  });
 
   if (sources.length === 0) {
     return (

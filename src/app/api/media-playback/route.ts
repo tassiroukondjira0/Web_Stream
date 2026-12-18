@@ -25,7 +25,10 @@ import {
 } from "@/lib/tmdb";
 import { resolvePlaybackByTmdbId } from "@/lib/vidzy";
 import { vidzySources, type PlayerSource } from "@/lib/player-sources";
-import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
+import {
+  resolveAllPartnerPlaybackSources,
+  resolveSourcesWithFstreamTvFallback,
+} from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import {
   episodeNumbersForSeason,
@@ -150,7 +153,7 @@ export async function GET(request: NextRequest) {
       ).catch(() => [])
     : [];
 
-  const sources: PlayerSource[] = await filterUnavailableVidzySelection(
+  const primarySources: PlayerSource[] = await filterUnavailableVidzySelection(
     [...(playback?.available ? vidzySources(playback) : []), ...partnerSources],
     {
       lang: searchParams.get("lang"),
@@ -159,6 +162,12 @@ export async function GET(request: NextRequest) {
       episode: requestedEpisode,
     },
   );
+  const sources = await resolveSourcesWithFstreamTvFallback(primarySources, {
+    title: mediaTitle,
+    contentType,
+    year: mediaYear,
+    season: activeSeason ?? undefined,
+  });
 
   // 7. Langues disponibles
   const languages = playback?.languages ?? [];

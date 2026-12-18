@@ -10,6 +10,7 @@ import {
 import {
   resolveAllPartnerPlaybackSources,
   resolvePlayableProviderSources,
+  resolveSourcesWithFstreamTvFallback,
 } from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { publicOrigin } from "@/lib/public-origin";
@@ -133,11 +134,17 @@ export async function GET(request: NextRequest) {
       seen.add(source.url);
       return true;
     });
-    const playableSources = await filterUnavailableVidzySelection(uniqueSources, {
+    const primarySources = await filterUnavailableVidzySelection(uniqueSources, {
       lang: searchParams.get("lang"),
       host: searchParams.get("host"),
       season,
       episode,
+    });
+    const playableSources = await resolveSourcesWithFstreamTvFallback(primarySources, {
+      title,
+      contentType,
+      year: releaseYear,
+      season,
     });
 
     return NextResponse.json({

@@ -30,6 +30,7 @@ import {
 import {
   resolvePartnerPlaybackSources,
   resolvePlayableProviderSources,
+  resolveSourcesWithFstreamTvFallback,
 } from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { isProviderAssetEligible } from "@/lib/video-object";
@@ -135,7 +136,7 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
     ).catch(() => []),
   ]);
 
-  const sources = await filterUnavailableVidzySelection(
+  const primarySources = await filterUnavailableVidzySelection(
     [
       ...(playback?.available ? vidzySources(playback) : []),
       ...mangaSources,
@@ -143,6 +144,12 @@ export default async function FrenchMangaAnimePage({ params, searchParams }: Fre
     ],
     { lang: sp.lang, host: sp.host, season: activeSeason, episode: activeEpisode },
   );
+  const sources = await resolveSourcesWithFstreamTvFallback(primarySources, {
+    title: fullTitle,
+    contentType: "ANIME",
+    year: asset?.releaseYear ?? null,
+    season: activeSeason,
+  });
 
   if (sources.length === 0) {
     return (

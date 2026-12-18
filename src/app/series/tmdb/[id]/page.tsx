@@ -30,6 +30,7 @@ import {
 } from "@/lib/episode-list";
 import {
   resolveAllPartnerPlaybackSources,
+  resolveSourcesWithFstreamTvFallback,
 } from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { isProviderAssetEligible } from "@/lib/video-object";
@@ -144,10 +145,16 @@ export default async function TmdbSeriesPage({ params, searchParams }: TmdbSerie
     activeSeason,
   ).catch(() => []);
 
-  const sources = await filterUnavailableVidzySelection(
+  const primarySources = await filterUnavailableVidzySelection(
     [...(playback?.available ? vidzySources(playback) : []), ...partnerSources],
     { lang: sp.lang, host: sp.host, season: activeSeason, episode: activeEpisode },
   );
+  const sources = await resolveSourcesWithFstreamTvFallback(primarySources, {
+    title,
+    contentType: "SERIES",
+    year: asset?.releaseYear ?? null,
+    season: activeSeason,
+  });
 
   if (sources.length === 0) {
     return (

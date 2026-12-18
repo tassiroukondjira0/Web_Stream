@@ -186,6 +186,9 @@ export async function GET(request: NextRequest) {
   if (retryAfter) return tooManyRequests(retryAfter);
 
   const raw = request.nextUrl.searchParams.get("u");
+  const refererProvider = request.nextUrl.searchParams.get("ref") === "fstreamtv"
+    ? "fstreamtv"
+    : undefined;
   if (!raw) {
     return new Response("Paramètre manquant : u", { status: 400 });
   }
@@ -206,7 +209,7 @@ export async function GET(request: NextRequest) {
     return new Response("Domaine non autorisé", { status: 403 });
   }
 
-  const fetched = await fetchExternalDocumentSafe(target, UA);
+  const fetched = await fetchExternalDocumentSafe(target, UA, refererProvider);
   if (!fetched) {
     return unavailablePage(
       "L'hébergeur ne répond pas. Choisissez une autre source dans le menu.",
@@ -263,6 +266,7 @@ return new Response(body, {
 async function fetchExternalDocumentSafe(
   initialUrl: URL,
   ua: string,
+  refererProvider?: "fstreamtv",
 ): Promise<{
   html: string;
   host: string;
@@ -298,7 +302,7 @@ async function fetchExternalDocumentSafe(
           "User-Agent": ua,
           Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
-          Referer: embedReferer(current.href),
+          Referer: embedReferer(current.href, refererProvider),
         },
         lookup: ((_hostname: string, options: { all?: boolean } | unknown, callback: (error: NodeJS.ErrnoException | null, address: string | Array<{ address: string; family: number }>, family?: number) => void) => {
           const address = pinnedAddress;

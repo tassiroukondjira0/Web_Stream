@@ -79,7 +79,16 @@ import {
 } from "../src/modules/providers/coverage-results";
 import { createCoverageProgress, parseCoverageProgress } from "../src/modules/providers/coverage-progress";
 import { toCoverageDashboardJobView } from "../src/modules/providers/coverage-dashboard";
-import { resolvePlayableProviderSources } from "../src/lib/partner-playback";
+import {
+  resolvePlayableProviderSources,
+  resolveSourcesWithFstreamTvFallback,
+} from "../src/lib/partner-playback";
+import {
+  parseFstreamTvMovieStreams,
+  parseFstreamTvSearchResults,
+  parseFstreamTvSeriesStreams,
+  resolveFstreamTvFallbackSources,
+} from "../src/modules/providers/fstreamtv/fallback";
 import {
   completePendingTmdbRange,
   createTmdbImportProgress,
@@ -1398,6 +1407,88 @@ async function runValidationTests() {
     providerPageSources.length === 1 && providerPageSources[0].label === "Uqload",
     "Playback : les fiches partenaires ne proposent plus un embed Vidzy connu comme indisponible",
   );
+  const fstreamTvSearchResults = parseFstreamTvSearchResults(
+    [
+      '<div class="short"><div class="short-title">Exemple Film 2020</div><a href="/film/123-exemple-film.html">voir</a></div>',
+      '<div class="short"><div class="short-title">Exemple Film 2019</div><a href="https://attacker.example/film/124-exemple-film.html">voir</a></div>',
+      '<div class="short"><div class="short-title">Autre Film</div><a href="/serie/125-autre.html">voir</a></div>',
+    ].join(""),
+    "film",
+  );
+  assert(
+    fstreamTvSearchResults.length === 1 &&
+      fstreamTvSearchResults[0].externalId === "123" &&
+      fstreamTvSearchResults[0].title === "Exemple Film 2020",
+    "FSTREAMTV : ne conserve que les résultats film sur le domaine officiel",
+  );
+
+  const fstreamTvMovieStreams = parseFstreamTvMovieStreams(
+    '<div class="player-option" data-url-default="https://uqload.to/embed/123.html" data-version-default="vf">' +
+      '<a class="version-option" data-version="vostfr" data-url="https://vidzy.live/embed/123.html"></a>' +
+      '<a data-url="https://attacker.example/embed/123.html"></a></div>',
+  );
+  assert(
+    fstreamTvMovieStreams.length === 2 &&
+      fstreamTvMovieStreams[0].lang === "vf" &&
+      fstreamTvMovieStreams[1].lang === "vostfr" &&
+      fstreamTvMovieStreams[1].url.startsWith("https://vidzy.org/"),
+    "FSTREAMTV : extrait uniquement les embeds autorisés et normalise les anciens hôtes Vidzy",
+  );
+
+  const fstreamTvSeriesStreams = parseFstreamTvSeriesStreams(
+    '<div id="episode1"><b>En VF</b><a data-href="https://uqload.to/embed/ep1.html">Uqload</a></div>' +
+      '<div id="episode2"><b>En VOSTFR</b><a data-href="https://fsvid.lol/embed/ep2.html">Premium</a></div>',
+  );
+  assert(
+    fstreamTvSeriesStreams.length === 2 &&
+      fstreamTvSeriesStreams[0].episode === 1 &&
+      fstreamTvSeriesStreams[0].lang === "vf" &&
+      fstreamTvSeriesStreams[1].episode === 2 &&
+      fstreamTvSeriesStreams[1].lang === "vostfr",
+    "FSTREAMTV : récupère les embeds par épisode et distingue VF/VOSTFR",
+  );
+
+  const fstreamFallbackCalls: string[] = [];
+  const fstreamFallbackSources = await resolveFstreamTvFallbackSources(
+    { title: "Exemple Film", contentType: "MOVIE", year: 2020 },
+    {
+      async search(title, kind) {
+        fstreamFallbackCalls.push(`search:${title}:${kind}`);
+        return [
+          { externalId: "123", title: "Exemple Film 2020", path: "/film/123-exemple-film.html", kind },
+          { externalId: "124", title: "Exemple Film 2019", path: "/film/124-exemple-film.html", kind },
+        ];
+      },
+      async fetchPage(path) {
+        fstreamFallbackCalls.push(`page:${path}`);
+        return '<div class="player-option" data-url-default="https://uqload.to/embed/123.html" data-version-default="vf"></div>';
+      },
+      async checkSource(_url, source) {
+        return source.label === "Uqload";
+      },
+    },
+  );
+  assert(
+    fstreamFallbackSources.length === 1 &&
+      fstreamFallbackSources[0].host === "ext:fstreamtv:uqload" &&
+      fstreamFallbackSources[0].url.includes("&ref=fstreamtv") &&
+      fstreamFallbackCalls.join("|") === "search:Exemple Film:film|page:/film/123-exemple-film.html",
+    "FSTREAMTV : secours seulement sur correspondance exacte de titre/année, avec référent dédié",
+  );
+
+  let fstreamTvFallbackCalled = false;
+  const retainedPrimarySources = await resolveSourcesWithFstreamTvFallback(
+    [uqloadSource],
+    { title: "Exemple Film", contentType: "MOVIE", year: 2020 },
+    async () => {
+      fstreamTvFallbackCalled = true;
+      return [];
+    },
+  );
+  assert(
+    !fstreamTvFallbackCalled && retainedPrimarySources[0] === uqloadSource,
+    "FSTREAMTV : n'est jamais consulté si une source primaire existe déjà",
+  );
   assert(
     selectPlayerSource([providerVidzySource, kokoflixSource], null, "vf")?.host === providerVidzySource.host &&
       selectPlayerSource([kokoflixSource, providerVidzySource], null, "vf")?.host === providerVidzySource.host,
@@ -1914,6 +2005,11 @@ async function runValidationTests() {
     assert(
       originalEmbedUrl(proxied) === source,
       "Proxy : L'URL d'origine est restituée malgré la signature",
+    );
+    const fstreamTvProxied = `${EXT_DOC_PREFIX}${encodeURIComponent(source)}&ref=fstreamtv`;
+    assert(
+      originalEmbedUrl(fstreamTvProxied) === source,
+      "Proxy : le référent FSTREAMTV n'est pas ajouté à l'URL externe d'origine",
     );
   } catch (e) {
     assert(false, `Test Proxy hébergeurs en erreur : ${e}`);

@@ -187,10 +187,15 @@ export function vidzySources(playback: CatalogPlayback): PlayerSource[] {
   return sources;
 }
 
-function providerEmbedUrl(url: string): string {
+function providerEmbedUrl(
+  url: string,
+  provider?: "frenchstream" | "frenchmanga" | "fstreamtv",
+): string {
   if (isVidaraUrl(url)) return url;
   if (isVidzyEmbedUrl(url)) return url;
-  return isExternalEmbedHost(url) ? externalEmbedUrl(url) : url;
+  return isExternalEmbedHost(url)
+    ? externalEmbedUrl(url, provider === "fstreamtv" ? "fstreamtv" : undefined)
+    : url;
 }
 
 /** Sources du fournisseur (iframes bruts) → une entrée par flux.
@@ -203,7 +208,7 @@ function providerEmbedUrl(url: string): string {
 export function providerSources(
   streams: { lang: string; episode: number; host: string; url: string }[],
   season = 1,
-  provider?: "frenchstream" | "frenchmanga",
+  provider?: "frenchstream" | "frenchmanga" | "fstreamtv",
 ): PlayerSource[] {
   return streams.flatMap((stream) => {
     if (!Number.isSafeInteger(stream.episode) || stream.episode <= 0) return [];
@@ -220,7 +225,7 @@ export function providerSources(
       season,
       episode: stream.episode,
       // Vidara redirige vers son origine de lecture; garder son URL directe.
-      url: providerEmbedUrl(url),
+      url: providerEmbedUrl(url, provider),
     }];
   });
 }

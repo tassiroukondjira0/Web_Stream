@@ -15,7 +15,10 @@ import { prisma } from "@/lib/prisma";
 import { getAppUrl } from "@/lib/env";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { vidzySources } from "@/lib/player-sources";
-import { resolveAllPartnerPlaybackSources } from "@/lib/partner-playback";
+import {
+  resolveAllPartnerPlaybackSources,
+  resolveSourcesWithFstreamTvFallback,
+} from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import {
   fetchTvDetails,
@@ -134,10 +137,16 @@ export default async function PartnerAnimePage({
   ).catch(() => []);
 
   const vidzySrcs = playback?.available ? vidzySources(playback) : [];
-  const sources = await filterUnavailableVidzySelection(
+  const primarySources = await filterUnavailableVidzySelection(
     [...vidzySrcs, ...providerSrcs],
     { lang: sp.lang, host: sp.host, season: activeSeason, episode: activeEpisode },
   );
+  const sources = await resolveSourcesWithFstreamTvFallback(primarySources, {
+    title,
+    contentType: "ANIME",
+    year,
+    season: activeSeason,
+  });
 
   let seasonCards: { season: number; episodes: number[]; posterUrl?: string | null }[] = [];
   let currentEpisodes: TmdbEpisode[] = [];

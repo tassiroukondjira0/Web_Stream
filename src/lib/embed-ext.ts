@@ -164,9 +164,10 @@ export function isAllowedProxyUrl(url: string, contextHost?: string | null): boo
 }
 
 /** Enveloppe une URL d'embed autorisée dans notre proxy document. */
-export function externalEmbedUrl(url: string): string {
+export function externalEmbedUrl(url: string, refererProvider?: "fstreamtv"): string {
   if (!isExternalEmbedHost(url)) return url;
-  return `${EXT_DOC_PREFIX}${encodeURIComponent(url)}`;
+  const referrer = refererProvider === "fstreamtv" ? "&ref=fstreamtv" : "";
+  return `${EXT_DOC_PREFIX}${encodeURIComponent(url)}${referrer}`;
 }
 
 /** Vrai si l'URL est déjà une URL proxifiée par nos soins. */
@@ -181,17 +182,17 @@ export function isProxiedEmbedUrl(url: string): boolean {
 export function originalEmbedUrl(url: string): string | null {
   if (!url.startsWith(EXT_DOC_PREFIX) && !url.startsWith(EXT_PROXY_PREFIX)) return null;
   const prefix = url.startsWith(EXT_DOC_PREFIX) ? EXT_DOC_PREFIX : EXT_PROXY_PREFIX;
-  const encoded = url.slice(prefix.length).split("&s=")[0];
+  const query = url.slice(prefix.length);
   try {
-    return decodeURIComponent(encoded);
+    const fromParams = new URLSearchParams(`u=${query}`).get("u");
+    if (fromParams !== null) return fromParams;
+    return decodeURIComponent(query.split("&s=")[0]);
   } catch {
     return null;
   }
 }
 
-/**
- * Référent envoyé aux hébergeurs du seul partenaire actif.
- */
+/** Référent envoyé aux hébergeurs en fonction du fournisseur de la fiche. */
 export function partnerReferer(): string {
   return `${FRENCHSTREAM_BASE_URL}/`;
 }
@@ -204,7 +205,8 @@ export function partnerReferer(): string {
  * verrouillé » au lieu du player. Pour tous les autres hébergeurs, on conserve
  * le referer partenaire configuré.
  */
-export function embedReferer(targetUrl: string): string {
+export function embedReferer(targetUrl: string, refererProvider?: "fstreamtv"): string {
+  if (refererProvider === "fstreamtv") return "https://www.french-streaming.tv/";
   try {
     const u = new URL(targetUrl);
     if (/uqload/i.test(u.hostname)) return `${u.protocol}//${u.host}/`;

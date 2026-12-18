@@ -32,17 +32,22 @@ const MAX_VIDZY_PROBE_BYTES = 512 * 1024;
 
 const cache = new Map<string, { alive: boolean; ts: number }>();
 
-export async function isExternalEmbedAlive(url: string): Promise<boolean> {
-  const cached = cache.get(url);
+export async function isExternalEmbedAlive(
+  url: string,
+  source?: Pick<PlayerSource, "host">,
+): Promise<boolean> {
+  const cacheKey = `${url}|${source?.host.startsWith("ext:fstreamtv:") ? "fstreamtv" : "partner"}`;
+  const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) return cached.alive;
 
-  const alive = await probe(url);
+  const alive = await probe(url, source);
   if (cache.size >= MAX_CACHE_ENTRIES) cache.clear();
-  cache.set(url, { alive, ts: Date.now() });
+  cache.set(cacheKey, { alive, ts: Date.now() });
   return alive;
 }
 
-async function probe(url: string): Promise<boolean> {
+async function probe(url: string, source?: Pick<PlayerSource, "host">): Promise<boolean> {
+  const refererProvider = source?.host.startsWith("ext:fstreamtv:") ? "fstreamtv" : undefined;
   if (isAllowedVidzyUrl(url)) {
     try {
       const response = await requestVidzy(url, {
@@ -50,7 +55,7 @@ async function probe(url: string): Promise<boolean> {
           "User-Agent": EMBED_USER_AGENT,
           Accept: "text/html,application/xhtml+xml,*/*",
           "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
-          Referer: embedReferer(url),
+          Referer: embedReferer(url, refererProvider),
         },
         timeoutMs: REQUEST_TIMEOUT_MS,
         maxBytes: MAX_VIDZY_PROBE_BYTES,
@@ -70,7 +75,7 @@ async function probe(url: string): Promise<boolean> {
         "User-Agent": EMBED_USER_AGENT,
         Accept: "text/html,application/xhtml+xml,*/*",
         "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
-        Referer: embedReferer(url),
+        Referer: embedReferer(url, refererProvider),
       },
       redirect: "follow",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -93,13 +98,13 @@ function healthCheckUrl(url: string): string | null {
 /** Retire les sources externes mortes, y compris les pages Vidzy directes. */
 export async function filterPlayableSources(
   sources: PlayerSource[],
-  checkSource: (url: string) => Promise<boolean> = isExternalEmbedAlive,
+  checkSource: (url: string, source: PlayerSource) => Promise<boolean> = isExternalEmbedAlive,
 ): Promise<PlayerSource[]> {
   const checked = await Promise.all(
     sources.map(async (source) => {
       const url = healthCheckUrl(source.url);
       if (!url) return source;
-      return (await checkSource(url)) ? source : null;
+      return (await checkSource(url, source)) ? source : null;
     }),
   );
   return checked.filter((source): source is PlayerSource => source !== null);

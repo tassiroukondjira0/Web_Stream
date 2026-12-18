@@ -23,7 +23,10 @@ import {
 } from "@/lib/tmdb";
 import { resolveCatalogPlayback } from "@/lib/vidzy";
 import { vidzySources } from "@/lib/player-sources";
-import { resolvePlayableProviderSources } from "@/lib/partner-playback";
+import {
+  resolvePlayableProviderSources,
+  resolveSourcesWithFstreamTvFallback,
+} from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import {
   episodeNumbersForSeason,
@@ -143,10 +146,16 @@ export default async function PartnerSeriesPage({
     detail && ficheSeason === activeSeason
       ? await resolvePlayableProviderSources(detail.streams, ficheSeason, "frenchstream")
       : [];
-  const sources = await filterUnavailableVidzySelection(
+  const primarySources = await filterUnavailableVidzySelection(
     [...(playback?.available ? vidzySources(playback) : []), ...providerSrcs],
     { lang: sp.lang, host: sp.host, season: activeSeason, episode: activeEpisode },
   );
+  const sources = await resolveSourcesWithFstreamTvFallback(primarySources, {
+    title,
+    contentType: "SERIES",
+    year: asset?.releaseYear ?? null,
+    season: activeSeason,
+  });
 
   if (sources.length === 0) {
     return (
