@@ -51,6 +51,7 @@ import {
   VIDZY_HOST,
 } from "../src/lib/player-sources";
 import { providerSlugHref } from "../src/lib/provider-catalog";
+import { providerItemHref } from "../src/lib/provider-catalog.types";
 import {
   isEpisodicContentType,
   normalizeMediaContentType,
@@ -87,14 +88,21 @@ import {
   parseFstreamTvMovieStreams,
   parseFstreamTvSearchResults,
   parseFstreamTvSeriesStreams,
+  probeFstreamTvAvailability,
   resolveFstreamTvFallbackSources,
 } from "../src/modules/providers/fstreamtv/fallback";
+import {
+  createFstreamTvCoverageProgress,
+  parseFstreamTvCoverageProgress,
+  runFstreamTvCoverage,
+} from "../src/modules/providers/fstreamtv/fstreamtv-coverage";
 import {
   FSTREAMTV_PROVIDER,
   parseFstreamTvCatalogPage,
 } from "../src/modules/providers/fstreamtv/fstreamtv.client";
 import { syncFStreamTvCatalog } from "../src/modules/providers/fstreamtv/fstreamtv.sync";
 import { buildTmdbPrunePlan } from "../src/modules/providers/tmdb/prune-unavailable";
+import { shouldRetainTmdbCatalogAsset } from "../src/modules/providers/tmdb/catalog-purge";
 import {
   findSeriesEntriesMislistedAsMovies,
   inferPartnerContentTypeFromFiche,
@@ -1471,6 +1479,14 @@ async function runValidationTests() {
       tmdbPrunePlan.toDelete.map((asset) => asset.id).join(",") === "tmdb-c,tmdb-e",
     "TMDB : le plan conserve les titres disponibles chez les partenaires et ne rapproche pas une année différente",
   );
+  assert(
+    shouldRetainTmdbCatalogAsset({ contentType: "ANIME", isPublished: true, isDuplicate: false, hasSources: true }) &&
+      !shouldRetainTmdbCatalogAsset({ contentType: "ANIME", isPublished: true, isDuplicate: false, hasSources: false }) &&
+      !shouldRetainTmdbCatalogAsset({ contentType: "MOVIE", isPublished: true, isDuplicate: false, hasSources: true }) &&
+      !shouldRetainTmdbCatalogAsset({ contentType: "SERIES", isPublished: true, isDuplicate: false, hasSources: true }) &&
+      !shouldRetainTmdbCatalogAsset({ contentType: "ANIME", isPublished: true, isDuplicate: true, hasSources: true }),
+    "Purge TMDB : seuls les animes publiés, non dupliqués et marqués avec source sont conservés",
+  );
 
   let fstreamTvDryRunCreates = 0;
   let fstreamTvDryRunWrites = 0;
@@ -2087,11 +2103,125 @@ async function runValidationTests() {
     "Dashboard couverture : expose la progression et rend un verrou expiré reprenable",
   );
 
+  const fstreamTvProgress = createFstreamTvCoverageProgress({
+    runId: "fstreamtv-test",
+    upperBoundId: "asset-3",
+    totalAssets: 3,
+    now: new Date("2026-12-19T00:00:00.000Z"),
+  });
+  const parsedFstreamTvProgress = parseFstreamTvCoverageProgress({
+    ...fstreamTvProgress,
+    cursor: "asset-1",
+    scanned: 1,
+    unconfirmed: 1,
+  });
+  const parsedFstreamTvCursor = parsedFstreamTvProgress?.cursor;
+  const fstreamTvPersistedProgress = parsedFstreamTvProgress;
+  const fstreamTvAvailableUpdates: string[][] = [];
+  const fstreamTvUnavailableUpdates: string[][] = [];
+  const fstreamTvResume = await runFstreamTvCoverage(
+    {
+      countAssets: async () => 3,
+      getUpperBoundId: async () => "asset-3",
+      loadBatch: async (cursor, _upperBoundId, take) =>
+        [
+          { id: "asset-1", externalId: "1514", title: "Film vérifié", contentType: "MOVIE" as const, releaseYear: 2026 },
+          { id: "asset-2", externalId: "1515", title: "Film sans flux", contentType: "MOVIE" as const, releaseYear: 2026 },
+          { id: "asset-3", externalId: "1516", title: "Film réseau KO", contentType: "MOVIE" as const, releaseYear: 2026 },
+        ]
+          .filter((asset) => asset.id > (cursor ?? ""))
+          .slice(0, take),
+      checkAsset: async (asset) => asset.externalId === "1515" ? false : null,
+      markAvailable: async (ids) => { fstreamTvAvailableUpdates.push([...ids]); },
+      markUnavailable: async (ids) => { fstreamTvUnavailableUpdates.push([...ids]); },
+      readProgress: async () => fstreamTvPersistedProgress,
+      writeProgress: async (progress) => { Object.assign(fstreamTvPersistedProgress!, progress); },
+      sleep: async () => undefined,
+    },
+    { dryRun: false, resume: true, batchSize: 1, concurrency: 1, delayMs: 100, maxRuntimeMs: 1_000 },
+  );
+  const resumedAvailableWrites = fstreamTvAvailableUpdates.length;
+  const resumedUnavailableWrites = [...fstreamTvUnavailableUpdates];
+  const fstreamTvAvailableRun = await runFstreamTvCoverage(
+    {
+      countAssets: async () => 1,
+      getUpperBoundId: async () => "asset-1",
+      loadBatch: async (cursor) => cursor ? [] : [
+        { id: "asset-1", externalId: "1514", title: "Film vérifié", contentType: "MOVIE" as const, releaseYear: 2026 },
+      ],
+      checkAsset: async () => true,
+      markAvailable: async (ids) => { fstreamTvAvailableUpdates.push([...ids]); },
+      markUnavailable: async (ids) => { fstreamTvUnavailableUpdates.push([...ids]); },
+      readProgress: async () => null,
+      writeProgress: async () => undefined,
+      sleep: async () => undefined,
+    },
+    { dryRun: false, batchSize: 1, concurrency: 1, delayMs: 100, maxRuntimeMs: 1_000 },
+  );
+  const availabilityProbe = await probeFstreamTvAvailability(
+    { externalId: "1514", title: "Film vérifié", contentType: "MOVIE", year: 2026 },
+    {
+      search: async () => [{ externalId: "1514", title: "Film vérifié", path: "/film/1514-film.html", kind: "film" }],
+      fetchPage: async () => '<div class="player-option" data-url-default="https://uqload.vc/embed-valid.html"></div>',
+    },
+  );
+  const unavailableProbe = await probeFstreamTvAvailability(
+    { externalId: "1514", title: "Film vérifié", contentType: "MOVIE", year: 2026 },
+    { search: async () => [], fetchPage: async () => null },
+  );
+  const unknownProbe = await probeFstreamTvAvailability(
+    { externalId: "1514", title: "Film vérifié", contentType: "MOVIE", year: 2026 },
+    { search: async () => { throw new Error("timeout"); }, fetchPage: async () => null },
+  );
+  const unknownPageProbe = await probeFstreamTvAvailability(
+    { externalId: "1514", title: "Film vérifié", contentType: "MOVIE", year: 2026 },
+    {
+      search: async () => [{ externalId: "1514", title: "Film vérifié", path: "/film/1514-film.html", kind: "film" }],
+      fetchPage: async () => "<html><body>nouveau lecteur à examiner</body></html>",
+    },
+  );
+  assert(
+    parsedFstreamTvCursor === "asset-1",
+    "Couverture FSTREAMTV : checkpoint valide le curseur de reprise",
+  );
+  assert(
+    fstreamTvResume.complete &&
+      fstreamTvResume.scanned === 3 &&
+      fstreamTvResume.cursor === "asset-3",
+    "Couverture FSTREAMTV : reprend le checkpoint jusqu'au dernier asset",
+  );
+  assert(
+      fstreamTvResume.available === 0 &&
+      fstreamTvResume.unavailable === 1 &&
+      fstreamTvResume.unconfirmed === 2,
+    "Couverture FSTREAMTV : sépare disponibles, indisponibles et indéterminés",
+  );
+  assert(
+    resumedUnavailableWrites[0]?.join() === "asset-2" && resumedAvailableWrites === 0,
+    "Couverture FSTREAMTV : une reprise n'écrit que le statut indisponible confirmé",
+  );
+  assert(
+    fstreamTvAvailableRun.available === 1 && fstreamTvAvailableUpdates[0]?.join() === "asset-1",
+    "Couverture FSTREAMTV : une source confirmée rend la fiche visible",
+  );
+  assert(
+    availabilityProbe === true &&
+      unavailableProbe === false &&
+      unknownProbe === null &&
+      unknownPageProbe === null,
+    "Couverture FSTREAMTV : distingue source présente, absence confirmée et erreurs réseau/format",
+  );
+
   assert(
     providerSlugHref("archive-movie-15113851") === "/films/partner/15113851" &&
       providerSlugHref("tmdb-series-550") === "/series/tmdb/550" &&
-      providerSlugHref("partner-anime-42") === "/animes/partner/42",
-    "Routes : les slugs fournisseur génériques et connus reconduisent vers la fiche partenaire ou TMDB",
+      providerSlugHref("tmdb-anime-550") === "/animes/tmdb/550" &&
+      providerSlugHref("partner-anime-42") === "/animes/partner/42" &&
+      providerItemHref({ provider: "FSTREAMTV", externalId: "1514", sourceType: "movie", contentType: "MOVIE" }) ===
+        "/films/fstreamtv/1514" &&
+      providerItemHref({ provider: "FSTREAMTV", externalId: "15564", sourceType: "tv", contentType: "SERIES" }) ===
+        "/series/fstreamtv/15564",
+    "Routes : TMDB reste uniquement pour l'anime; les fiches FSTREAMTV ont leurs routes propres",
   );
 
   // TEST 1 : Inscription & Sécurité des données sensibles (Mots de passe hachés)

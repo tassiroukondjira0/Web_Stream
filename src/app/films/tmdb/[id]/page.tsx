@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { notFound } from "next/navigation";
 import { ChevronLeft, Film, Play, Search, Calendar } from "lucide-react";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { WishlistButton } from "@/components/WishlistButton";
@@ -19,6 +20,7 @@ import {
 } from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { isProviderAssetEligible } from "@/lib/video-object";
+import { shouldRetainTmdbCatalogAsset } from "@/modules/providers/tmdb/catalog-purge";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
 /**
@@ -39,7 +41,14 @@ export async function generateMetadata({ params }: TmdbMoviePageProps): Promise<
   const { id } = await params;
   const asset = await prisma.providerAsset
     .findFirst({
-      where: { provider: TMDB_PROVIDER, externalId: id, contentType: "MOVIE" },
+      where: {
+        provider: TMDB_PROVIDER,
+        externalId: id,
+        contentType: "MOVIE",
+        isPublished: true,
+        isDuplicate: false,
+        hasSources: true,
+      },
       select: { title: true, isPublished: true, isDuplicate: true, hasSources: true },
     })
     .catch(() => null);
@@ -61,7 +70,14 @@ export default async function TmdbMoviePage({ params, searchParams }: TmdbMovieP
 
   const asset = await prisma.providerAsset
     .findFirst({
-      where: { provider: TMDB_PROVIDER, externalId: id, contentType: "MOVIE" },
+      where: {
+        provider: TMDB_PROVIDER,
+        externalId: id,
+        contentType: "MOVIE",
+        isPublished: true,
+        isDuplicate: false,
+        hasSources: true,
+      },
       select: {
         title: true,
         posterUrl: true,
@@ -74,6 +90,8 @@ export default async function TmdbMoviePage({ params, searchParams }: TmdbMovieP
       },
     })
     .catch(() => null);
+
+  if (!asset || !shouldRetainTmdbCatalogAsset(asset)) notFound();
 
   const title = asset?.title ?? "Film";
 

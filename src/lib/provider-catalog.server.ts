@@ -18,15 +18,14 @@ import {
 
 /** Fournisseur partenaire (films + séries). Valeur stockée en base. */
 const PARTNER_PROVIDER = "FRENCHSTREAM";
+const FSTREAMTV_PROVIDER = "FSTREAMTV";
 
 /** Fournisseur French-Manga (animés). */
 const FRENCHMANGA_PROVIDER = "FRENCHMANGA";
-
-/** Fournisseur TMDB. */
 const TMDB_PROVIDER = "TMDB";
 
 /** Fournisseurs alimentant les grilles films / séries. */
-const MOVIE_SERIES_PROVIDERS = [PARTNER_PROVIDER, TMDB_PROVIDER];
+const MOVIE_SERIES_PROVIDERS = [PARTNER_PROVIDER, FSTREAMTV_PROVIDER];
 
 /** Fournisseurs alimentant la grille animés. */
 const ANIME_PROVIDERS = [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, TMDB_PROVIDER];
@@ -110,7 +109,7 @@ async function listAssets(
   }
 }
 
-/** Films du catalogue externe (partenaire + TMDB). */
+/** Films du catalogue FRENCHSTREAM et FSTREAMTV. */
 export function getPartnerMovies(
   page = 1,
   pageSize = 24,
@@ -119,7 +118,7 @@ export function getPartnerMovies(
   return listAssets("MOVIE", page, pageSize, MOVIE_SERIES_PROVIDERS, filters);
 }
 
-/** Séries du catalogue externe (partenaire + TMDB). */
+/** Séries du catalogue FRENCHSTREAM et FSTREAMTV. */
 export function getPartnerSeries(
   page = 1,
   pageSize = 24,
@@ -128,7 +127,7 @@ export function getPartnerSeries(
   return listAssets("SERIES", page, pageSize, MOVIE_SERIES_PROVIDERS, filters);
 }
 
-/** Animés / mangas du catalogue (French-Manga, partenaire et TMDB). */
+/** Animés / mangas du catalogue (French-Manga et partenaire). */
 export function getPartnerAnimes(
   page = 1,
   pageSize = 24,
@@ -148,7 +147,10 @@ export async function getLatestPartnerAssets(limit = 60): Promise<ProviderCatalo
   try {
     const rows = await prisma.providerAsset.findMany({
       where: {
-        provider: { in: [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, TMDB_PROVIDER] },
+        OR: [
+          { provider: { in: [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, FSTREAMTV_PROVIDER] } },
+          { provider: TMDB_PROVIDER, contentType: "ANIME" },
+        ],
         isPublished: true,
         isDuplicate: false,
         hasSources: true,
@@ -271,7 +273,7 @@ export async function getFeaturedPartner(
   }
 }
 
-/** Recherche locale sur les assets synchronisés (films + séries). */
+/** Recherche locale sur les assets synchronisés. */
 export async function searchPartnerAssets(
   query: string,
   limit = 24,
@@ -283,7 +285,10 @@ export async function searchPartnerAssets(
   try {
     const rows = await prisma.providerAsset.findMany({
       where: {
-        provider: { in: [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, TMDB_PROVIDER] },
+        OR: [
+          { provider: { in: [FRENCHMANGA_PROVIDER, PARTNER_PROVIDER, FSTREAMTV_PROVIDER] } },
+          { provider: TMDB_PROVIDER, contentType: "ANIME" },
+        ],
         contentType: { in: ["MOVIE", "SERIES", "ANIME"] },
         isPublished: true,
         isDuplicate: false,

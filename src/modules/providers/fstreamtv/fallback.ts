@@ -24,6 +24,7 @@ export interface FstreamTvFallbackCandidate {
 }
 
 export interface FstreamTvFallbackInput {
+  externalId?: string;
   title: string;
   contentType: "MOVIE" | "SERIES" | "ANIME";
   year: number | null;
@@ -224,6 +225,7 @@ function extractYear(title: string): number | null {
 function candidateMatches(input: FstreamTvFallbackInput, candidate: FstreamTvFallbackCandidate): boolean {
   const expectedKind = input.contentType === "MOVIE" ? "film" : "serie";
   if (candidate.kind !== expectedKind) return false;
+  if (input.externalId && candidate.externalId !== input.externalId) return false;
   if (normalizeTitleKey(candidate.title) !== normalizeTitleKey(input.title)) return false;
   if (input.year !== null) {
     const candidateYear = extractYear(candidate.title);
@@ -234,6 +236,16 @@ function candidateMatches(input: FstreamTvFallbackInput, candidate: FstreamTvFal
     if (candidateSeason !== null && candidateSeason !== (input.season ?? 1)) return false;
   }
   return safeCandidatePath(candidate.path, candidate.kind) !== null;
+}
+
+function hasExplicitNoFstreamTvResults(html: string): boolean {
+  return /aucun(?:e)?\s+(?:résultat|resultat|film|série|serie|titre|contenu)|no\s+(?:results|matches)/i.test(html);
+}
+
+function hasKnownFstreamTvPlayerMarkup(html: string, kind: "film" | "serie"): boolean {
+  return kind === "film"
+    ? /\bplayer-option\b|<iframe\b/i.test(html)
+    : /\bid=["']episode\d+["']/i.test(html);
 }
 
 export async function fetchFstreamTvText(
@@ -414,14 +426,66 @@ const defaultDependencies: FstreamTvFallbackDependencies = {
       story: title,
       search_start: "0",
     });
-    const html = await fetchFstreamTvText("/index.php?do=search", body);
-    return html ? parseFstreamTvSearchResults(html, kind) : [];
+    const html = await fetchFstreamTvText("/index.php?do=search", body, true);
+    if (!html) throw new Error("Réponse de recherche FSTREAMTV vide.");
+    const candidates = parseFstreamTvSearchResults(html, kind);
+    if (candidates.length === 0 && !hasExplicitNoFstreamTvResults(html)) {
+      throw new Error("Structure de recherche FSTREAMTV non reconnue.");
+    }
+    return candidates;
   },
   async fetchPage(path) {
     const safePath = safeCandidatePath(path, path.startsWith("/film/") ? "film" : "serie");
-    return safePath ? fetchFstreamTvText(safePath) : null;
+    return safePath ? fetchFstreamTvText(safePath, undefined, true) : null;
   },
 };
+
+/** Probe strict : une panne HTTP/réseau reste inconnue, pas « sans source ». */
+export async function probeFstreamTvAvailability(
+  input: FstreamTvFallbackInput,
+  dependencies: FstreamTvFallbackDependencies = defaultDependencies,
+): Promise<boolean | null> {
+  const title = input.title.trim();
+  if (!input.externalId || !/^\d{1,10}$/.test(input.externalId) || normalizeTitleKey(title).length < 2) {
+    return null;
+  }
+  const kind = input.contentType === "MOVIE" ? "film" : "serie";
+  let candidates: FstreamTvFallbackCandidate[];
+  try {
+    candidates = await dependencies.search(title, kind);
+  } catch {
+    return null;
+  }
+
+  const matches = candidates.filter((candidate) => candidateMatches({ ...input, title }, candidate)).slice(0, MAX_CANDIDATES);
+  if (matches.length === 0) return false;
+
+  let fetchedPage = false;
+  let failedPage = false;
+  for (const candidate of matches) {
+    const path = safeCandidatePath(candidate.path, kind);
+    if (!path) continue;
+    try {
+      const html = await dependencies.fetchPage(path);
+      if (html === null) {
+        failedPage = true;
+        continue;
+      }
+      fetchedPage = true;
+      const streams = kind === "film"
+        ? parseFstreamTvMovieStreams(html)
+        : parseFstreamTvSeriesStreams(html);
+      if (providerSources(streams, input.season ?? 1, "fstreamtv").length > 0) return true;
+      if (!hasKnownFstreamTvPlayerMarkup(html, kind) && !hasExplicitNoFstreamTvResults(html)) {
+        failedPage = true;
+      }
+    } catch {
+      failedPage = true;
+    }
+  }
+
+  return fetchedPage && !failedPage ? false : null;
+}
 
 export async function resolveFstreamTvFallbackSources(
   input: FstreamTvFallbackInput,
@@ -437,7 +501,7 @@ export async function resolveFstreamTvFallbackSources(
     return [];
   }
   const kind = input.contentType === "MOVIE" ? "film" : "serie";
-  const cacheKey = `${titleKey}|${input.year ?? ""}|${kind}|${input.season ?? 1}`;
+  const cacheKey = `${input.externalId ?? ""}|${titleKey}|${input.year ?? ""}|${kind}|${input.season ?? 1}`;
   const cached = resultCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.sources;
 

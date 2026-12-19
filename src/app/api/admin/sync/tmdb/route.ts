@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
-import { syncTmdbCatalog } from "@/modules/providers/tmdb/tmdb.sync";
 
 /**
  * Synchro incrémentale du catalogue TMDB (films + séries lus via Vidzy).
@@ -10,8 +9,6 @@ import { syncTmdbCatalog } from "@/modules/providers/tmdb/tmdb.sync";
  * - GET  : état du catalogue TMDB (compteurs + historique des synchros).
  * - POST : lance une synchro (nombre de pages par liste paramétrable).
  */
-
-const MAX_PAGES = 20;
 
 async function requireAdmin() {
   const user = await getCurrentUser();
@@ -62,37 +59,17 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+export async function POST() {
   if (!(await requireAdmin())) {
     return NextResponse.json(
       { error: "FORBIDDEN", message: "Action réservée aux administrateurs." },
       { status: 403 },
     );
   }
-
-  let pages = 2;
-  try {
-    const body = await request.json();
-    if (typeof body?.pages === "number") {
-      pages = Math.min(Math.max(Math.floor(body.pages), 1), MAX_PAGES);
-    }
-  } catch {
-    // corps vide ou invalide → on garde la valeur par défaut
-  }
-
-  try {
-    const report = await syncTmdbCatalog({ pages, checkSources: true });
-    return NextResponse.json({
-      success: true,
-      message: `Synchro TMDB terminée : ${report.fetched} titres récupérés, ${report.upserted} en base; disponibilité Vidzy : ${report.availabilityAvailable} disponible(s), ${report.availabilityUnavailable} indisponible(s), ${report.availabilityUnknown} non vérifié(s)${report.availabilityCheckFailed ? " (vérification incomplète)" : ""} (${report.pruned} obsolètes retirés, ${report.duplicatesHidden} doublons FRENCHSTREAM masqués).`,
-      report,
-    });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: `Erreur lors de la synchro : ${String(error)}` },
-      { status: 500 },
-    );
-  }
+  return NextResponse.json(
+    { success: false, message: "La synchronisation des films et séries TMDB a été désactivée." },
+    { status: 410 },
+  );
 }
 
 

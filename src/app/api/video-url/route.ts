@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolvePartnerPlaybackSources } from "@/lib/partner-playback";
+import { shouldRetainTmdbCatalogAsset } from "@/modules/providers/tmdb/catalog-purge";
+import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawId = searchParams.get("tmdb") || searchParams.get("id");
-  const type = (searchParams.get("type") || "movie").toLowerCase();
 
   if (!rawId) {
     return NextResponse.json({ error: "Identifiant manquant" }, { status: 400 });
@@ -43,11 +44,33 @@ export async function GET(request: Request) {
 
     // 2. Si c'est un identifiant TMDB numérique
     if (/^\d{1,10}$/.test(tmdbId)) {
+      const asset = await prisma.providerAsset
+        .findFirst({
+          where: {
+            provider: TMDB_PROVIDER,
+            externalId: tmdbId,
+            contentType: "ANIME",
+            isPublished: true,
+            isDuplicate: false,
+            hasSources: true,
+          },
+          select: {
+            contentType: true,
+            isPublished: true,
+            isDuplicate: true,
+            hasSources: true,
+          },
+        })
+        .catch(() => null);
+      if (!asset || !shouldRetainTmdbCatalogAsset(asset)) {
+        return NextResponse.json(
+          { error: "Titre absent du catalogue actif." },
+          { status: 404 },
+        );
+      }
+
       // Construction de l'URL Vidzy standard
-      const isSeries = type === "series" || type === "tv";
-      const fallbackVidzyEmbed = isSeries
-        ? `https://vidzy.org/serie/${tmdbId}/1/1?color=7c3aed`
-        : `https://vidzy.org/movie/${tmdbId}?color=7c3aed`;
+      const fallbackVidzyEmbed = `https://vidzy.org/serie/${tmdbId}/1/1?color=7c3aed`;
 
       try {
         const res = await fetch(`https://vidzy.org/api/${tmdbId}`, {

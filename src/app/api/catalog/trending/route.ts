@@ -21,6 +21,10 @@ export async function GET(request: Request) {
     // 1. Titres les plus populaires (trendingRank) avec poster
     const trending = await prisma.providerAsset.findMany({
       where: {
+        OR: [
+          { provider: { in: ["FRENCHSTREAM", "FSTREAMTV", "FRENCHMANGA"] } },
+          { provider: "TMDB", contentType: "ANIME" },
+        ],
         isPublished: true,
         isDuplicate: false,
         hasSources: true,
@@ -49,6 +53,10 @@ export async function GET(request: Request) {
     const excludeIds = trending.map((r) => r.id);
     const recent = await prisma.providerAsset.findMany({
       where: {
+        OR: [
+          { provider: { in: ["FRENCHSTREAM", "FSTREAMTV", "FRENCHMANGA"] } },
+          { provider: "TMDB", contentType: "ANIME" },
+        ],
         isPublished: true,
         isDuplicate: false,
         hasSources: true,

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ChevronLeft, Play, Calendar, Tv } from "lucide-react";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { WishlistButton } from "@/components/WishlistButton";
@@ -34,6 +34,7 @@ import {
 } from "@/lib/partner-playback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { isProviderAssetEligible } from "@/lib/video-object";
+import { shouldRetainTmdbCatalogAsset } from "@/modules/providers/tmdb/catalog-purge";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
 /**
@@ -54,7 +55,13 @@ export async function generateMetadata({ params }: TmdbSeriesPageProps): Promise
   const { id } = await params;
   const asset = await prisma.providerAsset
     .findFirst({
-      where: { provider: TMDB_PROVIDER, externalId: id },
+      where: {
+        provider: TMDB_PROVIDER,
+        externalId: id,
+        isPublished: true,
+        isDuplicate: false,
+        hasSources: true,
+      },
       select: { title: true, contentType: true, isPublished: true, isDuplicate: true, hasSources: true },
     })
     .catch(() => null);
@@ -90,6 +97,8 @@ export default async function TmdbSeriesPage({ params, searchParams }: TmdbSerie
       },
     })
     .catch(() => null);
+
+  if (!asset || !shouldRetainTmdbCatalogAsset(asset)) notFound();
 
   // Un film accédé via /series/ doit être redirigé vers /films/.
   if (asset?.contentType === "MOVIE") {

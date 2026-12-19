@@ -157,7 +157,6 @@ export default function AdminDashboardPage() {
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [syncPages, setSyncPages] = useState(2);
   const [syncing, setSyncing] = useState(false);
-  const [tmdbSyncing, setTmdbSyncing] = useState(false);
   const [fstreamTvSyncing, setFstreamTvSyncing] = useState(false);
   const [coverageRunning, setCoverageRunning] = useState(false);
   const [coverageJob, setCoverageJob] = useState<CoverageDashboardJob | null>(null);
@@ -462,32 +461,6 @@ export default function AdminDashboardPage() {
       setSyncMessage("Erreur réseau lors de la synchro.");
     } finally {
       setSyncing(false);
-    }
-  };
-
-  const handleSyncTmdb = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setTmdbSyncing(true);
-    setSyncMessage("");
-
-    try {
-      const res = await fetch("/api/admin/sync/tmdb", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pages: syncPages }),
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setSyncMessage(data.message || "Synchro TMDB terminée.");
-        loadData();
-      } else {
-        setSyncMessage(data.message || "Erreur lors de la synchro TMDB.");
-      }
-    } catch {
-      setSyncMessage("Erreur réseau lors de la synchro TMDB.");
-    } finally {
-      setTmdbSyncing(false);
     }
   };
 
@@ -1167,15 +1140,6 @@ export default function AdminDashboardPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={handleSyncTmdb}
-                      disabled={tmdbSyncing}
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-zinc-800 px-4 py-2 font-semibold text-white hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <RefreshCw className={`h-4 w-4 ${tmdbSyncing ? "animate-spin" : ""}`} />
-                      {tmdbSyncing ? "En cours…" : "TMDB"}
-                    </button>
-                    <button
-                      type="button"
                       onClick={handleSyncFstreamTv}
                       disabled={fstreamTvSyncing}
                       className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 font-semibold text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1328,7 +1292,6 @@ export default function AdminDashboardPage() {
                     <option value="FRENCHSTREAM">Partenaire</option>
                     <option value="FRENCHMANGA">French-Manga</option>
                     <option value="FSTREAMTV">FSTREAMTV</option>
-                    <option value="TMDB">TMDB</option>
                   </select>
                 </div>
               </div>

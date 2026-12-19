@@ -91,6 +91,7 @@ void FRENCHMANGA_PROVIDER;
  * résolution par titre).
  */
 const TMDB_PROVIDER = "TMDB";
+const FSTREAMTV_PROVIDER = "FSTREAMTV";
 
 
 /**
@@ -113,6 +114,11 @@ export function providerItemHref(
     return item.contentType === "SERIES"
       ? `/series/tmdb/${item.externalId}`
       : `/films/tmdb/${item.externalId}`;
+  }
+  if (item.provider === FSTREAMTV_PROVIDER) {
+    return item.contentType === "SERIES"
+      ? `/series/fstreamtv/${item.externalId}`
+      : `/films/fstreamtv/${item.externalId}`;
   }
   if (item.provider === PARTNER_PROVIDER) {
     return item.contentType === "SERIES"
@@ -144,6 +150,9 @@ export function providerSlugHref(slug: string): string {
   const isSeries = kind.toLowerCase() === "series";
   if (normalizedProvider === "tmdb") {
     return isSeries ? `/series/tmdb/${id}` : `/films/tmdb/${id}`;
+  }
+  if (normalizedProvider === "fstreamtv") {
+    return isSeries ? `/series/fstreamtv/${id}` : `/films/fstreamtv/${id}`;
   }
   return isSeries ? `/series/partner/${id}` : `/films/partner/${id}`;
 }

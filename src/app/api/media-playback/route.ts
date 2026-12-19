@@ -37,6 +37,7 @@ import {
   resolveSeasonGrid,
 } from "@/lib/episode-list";
 import { normalizeMediaContentType, toPlaybackMediaType } from "@/lib/media-content-type";
+import { shouldRetainTmdbCatalogAsset } from "@/modules/providers/tmdb/catalog-purge";
 import { TMDB_PROVIDER } from "@/modules/providers/tmdb/tmdb.client";
 
 interface PlaybackResponse {
@@ -94,15 +95,22 @@ export async function GET(request: NextRequest) {
         totalEpisodes: true,
         releaseYear: true,
         contentType: true,
+        isPublished: true,
+        isDuplicate: true,
+        hasSources: true,
       },
     })
     .catch(() => null);
 
+  if (!asset || !shouldRetainTmdbCatalogAsset(asset)) {
+    return NextResponse.json({ error: "Titre TMDB absent du catalogue actif." }, { status: 404 });
+  }
+
   const mediaTitle = asset?.title ?? title ?? "Titre inconnu";
   const mediaYear = asset?.releaseYear ?? year ?? null;
-  const contentType = normalizeMediaContentType(
-    requestedContentType ?? asset?.contentType ?? null,
-  );
+  const contentType = shouldRetainTmdbCatalogAsset(asset)
+    ? "ANIME"
+    : normalizeMediaContentType(requestedContentType ?? asset.contentType);
   const type = toPlaybackMediaType(contentType);
 
   // 2. Vidzy : disponibilité + grille saisons/épisodes

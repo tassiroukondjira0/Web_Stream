@@ -19,6 +19,8 @@
     "catalog:sync": "tsx scripts/sync-partner.ts",
     "catalog:import-all": "tsx scripts/import-frenchstream-catalog.ts",
     "catalog:repair-content-types": "tsx scripts/repair-partner-content-types.ts",
+    "catalog:remove-tmdb": "tsx scripts/remove-tmdb-catalog.ts",
+    "coverage:fstreamtv": "tsx scripts/coverage-fstreamtv.ts",
     "catalog:prune-unavailable-tmdb": "tsx scripts/prune-unavailable-tmdb.ts",
     "fstreamtv:sync": "tsx scripts/sync-fstreamtv.ts",
     "mangas:sync": "tsx scripts/sync-frenchmanga.ts",

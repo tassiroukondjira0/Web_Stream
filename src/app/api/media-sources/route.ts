@@ -12,6 +12,7 @@ import {
   resolvePlayableProviderSources,
   resolveSourcesWithFstreamTvFallback,
 } from "@/lib/partner-playback";
+import { resolveFstreamTvFallbackSources } from "@/modules/providers/fstreamtv/fallback";
 import { filterUnavailableVidzySelection } from "@/lib/embed-health";
 import { publicOrigin } from "@/lib/public-origin";
 import {
@@ -29,7 +30,7 @@ function toAbsoluteUrl(url: string, origin: string): string {
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const id = searchParams.get("id");
-  const contentType = normalizeMediaContentType(searchParams.get("type"));
+  let contentType = normalizeMediaContentType(searchParams.get("type"));
   const requestedProvider = (searchParams.get("provider") || "FRENCHSTREAM").toUpperCase();
   const provider = requestedProvider === "PARTNER" ? "FRENCHSTREAM" : requestedProvider;
   const seasonValue = searchParams.get("season");
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Identifiant id requis." }, { status: 400 });
   }
-  if (provider !== "TMDB" && provider !== "FRENCHSTREAM") {
+  if (provider !== "TMDB" && provider !== "FRENCHSTREAM" && provider !== "FSTREAMTV") {
     return NextResponse.json({ error: "Fournisseur non pris en charge." }, { status: 400 });
   }
 
@@ -59,10 +60,16 @@ export async function GET(request: NextRequest) {
     // 1. Recherche des métadonnées dans Prisma si possible
     const asset = await prisma.providerAsset
       .findFirst({
-        where: { provider, externalId: id },
-        select: { title: true, releaseYear: true, contentType: true, provider: true },
+        where: { provider, externalId: id, isPublished: true, isDuplicate: false, hasSources: true },
+        select: { title: true, releaseYear: true, contentType: true, provider: true, hasSources: true },
       })
       .catch(() => null);
+
+    if (!asset || (provider === "TMDB" && asset.contentType !== "ANIME")) {
+      return NextResponse.json({ error: "Titre absent du catalogue actif." }, { status: 404 });
+    }
+
+    if (provider === "TMDB") contentType = "ANIME";
 
     if (asset) {
       title = asset.title || title;
@@ -93,6 +100,15 @@ export async function GET(request: NextRequest) {
 
         sources.push(...partnerSources);
       }
+    } else if (provider === "FSTREAMTV") {
+      const fstreamTvSources = await resolveFstreamTvFallbackSources({
+        externalId: id,
+        title,
+        contentType,
+        year: releaseYear,
+        season,
+      });
+      sources.push(...fstreamTvSources);
     } else {
       // Fournisseur partenaire unique (FrenchStream)
       if (contentType === "MOVIE") {
@@ -140,12 +156,15 @@ export async function GET(request: NextRequest) {
       season,
       episode,
     });
-    const playableSources = await resolveSourcesWithFstreamTvFallback(primarySources, {
-      title,
-      contentType,
-      year: releaseYear,
-      season,
-    });
+    const playableSources =
+      provider === "FSTREAMTV"
+        ? primarySources
+        : await resolveSourcesWithFstreamTvFallback(primarySources, {
+            title,
+            contentType,
+            year: releaseYear,
+            season,
+          });
 
     return NextResponse.json({
       title,

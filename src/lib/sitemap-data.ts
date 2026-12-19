@@ -79,7 +79,8 @@ function getProviderAssetWhere(): Prisma.ProviderAssetWhereInput {
     OR: [
       { provider: "FRENCHMANGA", contentType: "ANIME" },
       { provider: "FRENCHSTREAM" },
-      { provider: "TMDB" },
+      { provider: "FSTREAMTV" },
+      { provider: "TMDB", contentType: "ANIME" },
     ],
   };
 }

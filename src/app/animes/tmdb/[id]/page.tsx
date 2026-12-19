@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { notFound } from "next/navigation";
 import { ChevronLeft, Play, Calendar, Tv } from "lucide-react";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { WishlistButton } from "@/components/WishlistButton";
@@ -53,7 +54,14 @@ export async function generateMetadata({ params }: TmdbAnimePageProps): Promise<
   const { id } = await params;
   const asset = await prisma.providerAsset
     .findFirst({
-      where: { provider: TMDB_PROVIDER, externalId: id, contentType: { in: ["ANIME", "SERIES"] } },
+      where: {
+        provider: TMDB_PROVIDER,
+        externalId: id,
+        contentType: "ANIME",
+        isPublished: true,
+        isDuplicate: false,
+        hasSources: true,
+      },
       select: { title: true, contentType: true, isPublished: true, isDuplicate: true, hasSources: true },
     })
     .catch(() => null);
@@ -75,7 +83,14 @@ export default async function TmdbAnimePage({ params, searchParams }: TmdbAnimeP
 
   const asset = await prisma.providerAsset
     .findFirst({
-      where: { provider: TMDB_PROVIDER, externalId: id, contentType: { in: ["ANIME", "SERIES"] } },
+      where: {
+        provider: TMDB_PROVIDER,
+        externalId: id,
+        contentType: "ANIME",
+        isPublished: true,
+        isDuplicate: false,
+        hasSources: true,
+      },
       select: {
         title: true,
         posterUrl: true,
@@ -89,6 +104,8 @@ export default async function TmdbAnimePage({ params, searchParams }: TmdbAnimeP
       },
     })
     .catch(() => null);
+
+  if (!asset) notFound();
 
   const title = asset?.title ?? "Animé";
 
