@@ -94,6 +94,11 @@ import {
   parseFstreamTvCatalogPage,
 } from "../src/modules/providers/fstreamtv/fstreamtv.client";
 import { syncFStreamTvCatalog } from "../src/modules/providers/fstreamtv/fstreamtv.sync";
+import { buildTmdbPrunePlan } from "../src/modules/providers/tmdb/prune-unavailable";
+import {
+  findSeriesEntriesMislistedAsMovies,
+  inferPartnerContentTypeFromFiche,
+} from "../src/modules/providers/partner/partner-content-type";
 import {
   completePendingTmdbRange,
   createTmdbImportProgress,
@@ -1444,6 +1449,29 @@ async function runValidationTests() {
     "FSTREAMTV : l'import catalogue ne garde que les fiches du bon type et du domaine autorisé",
   );
 
+  const tmdbPrunePlan = buildTmdbPrunePlan(
+    [
+      { id: "tmdb-a", externalId: "101", title: "Le Film (2024)", releaseYear: 2024, contentType: "MOVIE", hasSources: false },
+      { id: "tmdb-b", externalId: "102", title: "Série Exemple", releaseYear: 2022, contentType: "SERIES", hasSources: false },
+      { id: "tmdb-c", externalId: "103", title: "Film Sans Correspondance", releaseYear: 2020, contentType: "MOVIE", hasSources: false },
+      { id: "tmdb-d", externalId: "104", title: "Déjà disponible", releaseYear: 2021, contentType: "MOVIE", hasSources: true },
+      { id: "tmdb-e", externalId: "105", title: "Même titre, autre année", releaseYear: 2019, contentType: "MOVIE", hasSources: false },
+    ],
+    [
+      { externalId: "201", title: "Le Film", releaseYear: 2024, contentType: "MOVIE", hasSources: true },
+      { externalId: "202", title: "Même titre, autre année", releaseYear: 2020, contentType: "MOVIE", hasSources: true },
+    ],
+    [
+      { externalId: "301", title: "Série Exemple Saison 1", kind: "serie" },
+    ],
+  );
+  assert(
+    tmdbPrunePlan.protectedByFrenchStream.map((asset) => asset.id).join(",") === "tmdb-a" &&
+      tmdbPrunePlan.protectedByFstreamTv.map((asset) => asset.id).join(",") === "tmdb-b" &&
+      tmdbPrunePlan.toDelete.map((asset) => asset.id).join(",") === "tmdb-c,tmdb-e",
+    "TMDB : le plan conserve les titres disponibles chez les partenaires et ne rapproche pas une année différente",
+  );
+
   let fstreamTvDryRunCreates = 0;
   let fstreamTvDryRunWrites = 0;
   const fstreamTvDryRun = await syncFStreamTvCatalog(
@@ -1775,6 +1803,19 @@ async function runValidationTests() {
       canImportPartnerTitle({ externalId: "777", title: "Nouvelle série", contentType: "SERIES" }),
     "Import partenaire : réutilise la fiche existante pour le même ID et bloque les titres normalisés déjà présents, y compris série/anime",
   );
+  const canRepairPartnerType = createPartnerCatalogTitleGuard([
+    { externalId: "15141882", title: "Avengers : Doomsday", contentType: "SERIES" },
+  ]);
+  assert(
+    canRepairPartnerType(
+      { externalId: "15141882", title: "Avengers : Doomsday", contentType: "MOVIE" },
+      { allowTypeChange: true },
+    ) &&
+      !createPartnerCatalogTitleGuard([
+        { externalId: "15141882", title: "Avengers : Doomsday", contentType: "SERIES" },
+      ])({ externalId: "15141882", title: "Avengers : Doomsday", contentType: "MOVIE" }),
+    "Import partenaire : permet un reclassement explicite du même ID, sans autoriser un changement de type ordinaire",
+  );
 
   const importCause = new Error("Échec pendant un lot d'upsert");
   const trackingCause = new Error("Can't reach database server");
@@ -1823,7 +1864,43 @@ async function runValidationTests() {
     series: [{ externalId: "42", title: "Série valide", posterUrl: null, version: null, totalEpisodes: null }],
   });
 
-  const targetedAssetUpdates: { hasSources?: boolean; releaseYear?: number; lastSeenAt?: Date }[] = [];
+  const mislistedMovies = await findSeriesEntriesMislistedAsMovies(
+    [
+      { externalId: "15141882", totalEpisodes: null },
+      { externalId: "15564", totalEpisodes: 8 },
+      { externalId: "not-an-id", totalEpisodes: null },
+    ],
+    async (externalId) => (externalId === "15141882" ? "MOVIE" : null),
+  );
+  assert(
+    inferPartnerContentTypeFromFiche(
+      '<div id="commu-releases-block" data-type="film"></div><span class="tag release_date">2026</span>',
+    ) === "MOVIE" &&
+      inferPartnerContentTypeFromFiche(
+        '<div id="commu-releases-block" data-type="serie"></div><a href="/index.php?xf=2024">2024</a>',
+      ) === "SERIES" &&
+      inferPartnerContentTypeFromFiche(
+        '<div><a href="/xfsearch/date-de-sortie/2026">Films 2026</a></div><h1 id="s-title">A Film <span class="tag release_date"><a href="/index.php?do=xfsearch&amp;xfname=date-de-sortie&amp;xf=2026">2026</a></span></h1><span class="runtime">2h45</span>',
+      ) === "MOVIE" &&
+      inferPartnerContentTypeFromFiche(
+        '<div><a href="/xfsearch/date-de-sortie/2026">Films 2026</a></div><h1 id="s-title">Avengers Rassemblement <span class="release">2013</span></h1><span class="runtime">22 min</span>',
+      ) === "SERIES" &&
+      inferPartnerContentTypeFromFiche('<span class="runtime">1h30</span>') === null &&
+      mislistedMovies.has("15141882") &&
+      !mislistedMovies.has("15564") &&
+      mislistedMovies.size === 1,
+    "FrenchStream : corrige les films mal listés parmi les séries uniquement sur un marqueur de fiche explicite",
+  );
+
+  const targetedAssetUpdates: {
+    contentType?: "MOVIE" | "SERIES" | "ANIME";
+    sourceType?: "movie" | "tv";
+    categorySlug?: string | null;
+    totalEpisodes?: number | null;
+    hasSources?: boolean;
+    releaseYear?: number;
+    lastSeenAt?: Date;
+  }[] = [];
   const targetedSyncResult = await refreshTargetedPartnerAsset(
     { id: "asset-movie", externalId: "1514", contentType: "MOVIE", hasSources: false },
     {
@@ -1842,6 +1919,36 @@ async function runValidationTests() {
       targetedAssetUpdates[0]?.releaseYear === 2025 &&
       targetedAssetUpdates[0]?.lastSeenAt?.toISOString() === "2026-12-13T00:00:00.000Z",
     "Synchro ciblée : persiste la présence d'un flux trouvé avec les métadonnées",
+  );
+
+  let mislistedMovieFetches = 0;
+  let mislistedSeriesFetches = 0;
+  const correctedTargetUpdates: typeof targetedAssetUpdates = [];
+  const correctedTargetResult = await refreshTargetedPartnerAsset(
+    { id: "asset-avengers", externalId: "15141882", contentType: "SERIES", hasSources: false },
+    {
+      fetchFicheMeta: async () => ({ releaseYear: 2026, contentTypeHint: "MOVIE" }),
+      fetchMovieEmbeds: async () => {
+        mislistedMovieFetches++;
+        return [{ host: "uqload.vc", url: "https://uqload.vc/embed-avengers" }];
+      },
+      fetchSeriesDetail: async () => {
+        mislistedSeriesFetches++;
+        return null;
+      },
+      updateAsset: async (_id, data) => {
+        correctedTargetUpdates.push(data);
+      },
+    },
+  );
+  assert(
+    correctedTargetResult.sourceCount === 1 &&
+      mislistedMovieFetches === 1 &&
+      mislistedSeriesFetches === 0 &&
+      correctedTargetUpdates[0]?.contentType === "MOVIE" &&
+      correctedTargetUpdates[0]?.sourceType === "movie" &&
+      correctedTargetUpdates[0]?.totalEpisodes === null,
+    "Synchro ciblée : reclassifie une série marquée comme film par sa fiche avant de chercher les lecteurs",
   );
 
   const missingTargetedAssetHasSources: boolean[] = [];

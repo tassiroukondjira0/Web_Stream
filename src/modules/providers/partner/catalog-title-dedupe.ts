@@ -15,7 +15,7 @@ function titleScope(contentType: PartnerCatalogContentType): "MOVIE" | "TV" {
 /** Refuse les nouveaux IDs qui dupliquent un titre FRENCHSTREAM déjà connu. */
 export function createPartnerCatalogTitleGuard(
   existing: readonly PartnerCatalogTitle[],
-): (candidate: PartnerCatalogTitle) => boolean {
+): (candidate: PartnerCatalogTitle, options?: { allowTypeChange?: boolean }) => boolean {
   const idsByTitle = new Map<string, Set<string>>();
   const typesById = new Map<string, Set<PartnerCatalogContentType>>();
 
@@ -34,9 +34,9 @@ export function createPartnerCatalogTitleGuard(
 
   for (const item of existing) remember(item);
 
-  return (candidate) => {
+  return (candidate, options: { allowTypeChange?: boolean } = {}) => {
     const priorTypes = typesById.get(candidate.externalId);
-    if (priorTypes && !priorTypes.has(candidate.contentType)) return false;
+    if (priorTypes && !priorTypes.has(candidate.contentType) && !options.allowTypeChange) return false;
 
     const key = normalizeTitleKey(candidate.title);
     const titleKey = `${titleScope(candidate.contentType)}:${key}`;

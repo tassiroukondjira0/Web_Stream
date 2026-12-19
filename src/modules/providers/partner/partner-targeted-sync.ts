@@ -10,6 +10,10 @@ export interface TargetedPartnerAsset {
 }
 
 export interface TargetedPartnerAssetUpdate {
+  contentType?: TargetedPartnerContentType;
+  sourceType?: "movie" | "tv";
+  categorySlug?: string | null;
+  totalEpisodes?: number | null;
   releaseYear?: number;
   hasSources: boolean;
   lastSeenAt: Date;
@@ -21,7 +25,10 @@ export interface PartnerSourceDependencies {
 }
 
 export interface TargetedPartnerSyncDependencies extends PartnerSourceDependencies {
-  fetchFicheMeta: (externalId: string) => Promise<{ releaseYear: number | null }>;
+  fetchFicheMeta: (externalId: string) => Promise<{
+    releaseYear: number | null;
+    contentTypeHint?: "MOVIE" | "SERIES" | null;
+  }>;
   updateAsset: (id: string, data: TargetedPartnerAssetUpdate) => Promise<unknown>;
   now?: () => Date;
 }
@@ -53,12 +60,17 @@ export async function refreshTargetedPartnerAsset(
   asset: TargetedPartnerAsset,
   dependencies: TargetedPartnerSyncDependencies,
 ): Promise<{ sourceCount: number }> {
-  const [meta, sourceCount] = await Promise.all([
-    dependencies.fetchFicheMeta(asset.externalId),
-    countPartnerAssetSources(asset.externalId, asset.contentType, dependencies),
-  ]);
+  const meta = await dependencies.fetchFicheMeta(asset.externalId);
+  const contentType =
+    asset.contentType === "SERIES" && meta.contentTypeHint === "MOVIE"
+      ? "MOVIE"
+      : asset.contentType;
+  const sourceCount = await countPartnerAssetSources(asset.externalId, contentType, dependencies);
 
   await dependencies.updateAsset(asset.id, {
+    ...(contentType !== asset.contentType
+      ? { contentType, sourceType: "movie" as const, categorySlug: null, totalEpisodes: null }
+      : {}),
     ...(meta.releaseYear ? { releaseYear: meta.releaseYear } : {}),
     hasSources: sourceCount > 0 || asset.hasSources,
     lastSeenAt: dependencies.now?.() ?? new Date(),

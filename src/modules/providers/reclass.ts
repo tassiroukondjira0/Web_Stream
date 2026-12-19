@@ -4,11 +4,11 @@
  * Utile pour rattacher à la section « Animes » les fiches qu'un fournisseur
  * publie dans sa catégorie « Séries » (animes, séries animées). Le déplacement
  * respecte la clé unique (provider, externalId, contentType) : si la ligne de
- * destination existe déjà, la ligne source est supprimée au lieu d'être mise à
- * jour (pas de conflit, pas de doublon).
+ * destination existe déjà, la ligne source est supprimée par défaut, ou masquée
+ * si l'appelant demande de préserver l'historique.
  *
  * Les métadonnées (titre, affiche, année, épisodes, rang…) sont conservées :
- * seuls `contentType` et, si demandé, `categorySlug` changent. Idempotent.
+ * seuls `contentType`, `sourceType` et `categorySlug` peuvent changer. Idempotent.
  */
 
 import { prisma } from "@/lib/prisma";
@@ -33,7 +33,11 @@ export async function reclassifyProviderAssets(
   externalIds: readonly string[],
   from: ProviderContentType,
   to: ProviderContentType,
-  options: { categorySlug?: string | null } = {},
+  options: {
+    categorySlug?: string | null;
+    sourceType?: "movie" | "tv";
+    duplicateStrategy?: "delete" | "hide";
+  } = {},
 ): Promise<number> {
   const ids = Array.from(new Set(externalIds.filter(Boolean)));
   if (ids.length === 0) return 0;
@@ -61,14 +65,22 @@ export async function reclassifyProviderAssets(
     }
 
     if (duplicates.length > 0) {
-      await prisma.providerAsset.deleteMany({ where: { id: { in: duplicates } } });
+      if (options.duplicateStrategy === "hide") {
+        await prisma.providerAsset.updateMany({
+          where: { id: { in: duplicates } },
+          data: { isPublished: false },
+        });
+      } else {
+        await prisma.providerAsset.deleteMany({ where: { id: { in: duplicates } } });
+      }
     }
     if (toMove.length > 0) {
       const res = await prisma.providerAsset.updateMany({
         where: { id: { in: toMove } },
         data: {
           contentType: to,
-          ...(options.categorySlug ? { categorySlug: options.categorySlug } : {}),
+          ...(options.categorySlug !== undefined ? { categorySlug: options.categorySlug } : {}),
+          ...(options.sourceType ? { sourceType: options.sourceType } : {}),
         },
       });
       moved += res.count;

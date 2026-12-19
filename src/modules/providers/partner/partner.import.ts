@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { bulkUpsertProviderAssets, type BulkProviderAsset } from "../bulk-upsert";
-import { fetchPartnerCatalogPageForImport, PARTNER_PROVIDER } from "./partner.client";
+import { reclassifyProviderAssets } from "../reclass";
+import { fetchFicheMeta, fetchPartnerCatalogPageForImport, PARTNER_PROVIDER } from "./partner.client";
 import { scanCatalogPages } from "./catalog-pagination";
 import { createPartnerCatalogTitleGuard } from "./catalog-title-dedupe";
 import { rethrowPartnerCatalogImportFailure } from "./catalog-import-errors";
+import { findSeriesEntriesMislistedAsMovies } from "./partner-content-type";
 import type { PartnerItem } from "./partner.types";
 
 const MAX_PAGES_PER_SECTION = 3500;
@@ -163,21 +165,43 @@ export async function importAllPartnerCatalog(
         onPage: async (_page, items) => {
           report.seriesPages++;
           report.pagesFetched++;
+          const mislistedMovieIds = await findSeriesEntriesMislistedAsMovies(
+            items,
+            async (externalId) => (await fetchFicheMeta(externalId)).contentTypeHint,
+          );
           const assets: BulkProviderAsset[] = [];
           for (const item of items) {
             if (!isValidItem(item) || movieIds.has(item.externalId) || seenSeriesIds.has(item.externalId)) {
               continue;
             }
+            const isMislistedMovie = mislistedMovieIds.has(item.externalId);
             const isAnime = animationIds.has(item.externalId);
-            const contentType = isAnime ? "ANIME" : "SERIES";
-            if (!shouldImportTitle({ ...item, contentType })) {
+            const contentType = isMislistedMovie ? "MOVIE" : isAnime ? "ANIME" : "SERIES";
+            if (!shouldImportTitle({ ...item, contentType }, { allowTypeChange: isMislistedMovie })) {
               report.skippedDuplicates++;
               continue;
             }
             seenSeriesIds.add(item.externalId);
-            if (isAnime) report.fetchedAnimes++;
+            if (isMislistedMovie) {
+              movieIds.add(item.externalId);
+              report.fetchedMovies++;
+            } else if (isAnime) report.fetchedAnimes++;
             else report.fetchedSeries++;
-            assets.push(toAsset(item, contentType, "tv", trendingRank++));
+            assets.push(toAsset(item, contentType, contentType === "MOVIE" ? "movie" : "tv", trendingRank++));
+          }
+          const correctedIds = assets
+            .filter((asset) => mislistedMovieIds.has(asset.externalId))
+            .map((asset) => asset.externalId);
+          if (!dryRun && correctedIds.length > 0) {
+            for (const from of ["SERIES", "ANIME"] as const) {
+              await reclassifyProviderAssets(
+                PARTNER_PROVIDER,
+                correctedIds,
+                from,
+                "MOVIE",
+                { categorySlug: null, sourceType: "movie", duplicateStrategy: "hide" },
+              );
+            }
           }
           if (!dryRun && assets.length > 0) {
             report.upserted += await bulkUpsertProviderAssets(assets);

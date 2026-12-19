@@ -21,6 +21,7 @@ import {
   fetchSeriesDetail,
 } from "./partner.client";
 import { assertPartnerSyncCatalogData } from "./partner-sync-validation";
+import { findSeriesEntriesMislistedAsMovies } from "./partner-content-type";
 import {
   countPartnerAssetSources,
   refreshTargetedPartnerAsset,
@@ -361,16 +362,29 @@ export async function syncPartnerCatalog(
   );
   const animationComplete = animationPagesResult.some((rows) => rows.length === 0);
 
+  const mislistedMovieIds = await findSeriesEntriesMislistedAsMovies(
+    series,
+    async (externalId) => (await fetchFicheMeta(externalId)).contentTypeHint,
+  );
+
   // Détection des doublons : un même externalId peut apparaître dans les
   // sections films ET séries du site source. On garde le type film (MOVIE)
   // et on exclut l'entrée séries pour éviter les doublons.
-  const movieExternalIds = new Set(
-    films.filter((item) => item.externalId && item.title).map((item) => item.externalId),
-  );
-
-  const movieRows = films
-    .filter((item) => item.externalId && item.title)
-    .map((item) => ({ item, contentType: "MOVIE" as const, sourceType: "movie" as const }));
+  const movieRows = [
+    ...films
+      .filter((item) => item.externalId && item.title)
+      .map((item) => ({ item, contentType: "MOVIE" as const, sourceType: "movie" as const })),
+    ...series
+      .filter(
+        (item) =>
+          item.externalId &&
+          item.title &&
+          mislistedMovieIds.has(item.externalId) &&
+          !films.some((film) => film.externalId === item.externalId),
+      )
+      .map((item) => ({ item, contentType: "MOVIE" as const, sourceType: "movie" as const })),
+  ];
+  const movieExternalIds = new Set(movieRows.map((row) => row.item.externalId));
   const seriesRows = series
     .filter((item) => item.externalId && item.title && !movieExternalIds.has(item.externalId))
     .map((item) => ({
@@ -384,10 +398,11 @@ export async function syncPartnerCatalog(
 
   let animesReclassified = 0;
   let animesRestored = 0;
-  if (!dryRun && animationIds.size > 0) {
+  const animationSeriesIds = Array.from(animationIds).filter((id) => !mislistedMovieIds.has(id));
+  if (!dryRun && animationSeriesIds.length > 0) {
     animesReclassified = await reclassifyProviderAssets(
       PARTNER_PROVIDER,
-      Array.from(animationIds),
+      animationSeriesIds,
       "SERIES",
       "ANIME",
       { categorySlug: "animation" },
@@ -398,7 +413,7 @@ export async function syncPartnerCatalog(
         where: {
           provider: PARTNER_PROVIDER,
           contentType: "ANIME",
-          externalId: { notIn: Array.from(animationIds) },
+          externalId: { notIn: [...animationIds, ...mislistedMovieIds] },
         },
         select: { externalId: true },
       });
@@ -407,6 +422,18 @@ export async function syncPartnerCatalog(
         extras.map((row) => row.externalId),
         "ANIME",
         "SERIES",
+      );
+    }
+  }
+
+  if (!dryRun && mislistedMovieIds.size > 0) {
+    for (const from of ["SERIES", "ANIME"] as const) {
+      await reclassifyProviderAssets(
+        PARTNER_PROVIDER,
+        Array.from(mislistedMovieIds),
+        from,
+        "MOVIE",
+        { categorySlug: null, sourceType: "movie", duplicateStrategy: "hide" },
       );
     }
   }

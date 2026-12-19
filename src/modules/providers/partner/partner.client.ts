@@ -17,6 +17,7 @@ import type {
 import { FRENCHSTREAM_DOMAINS } from "@/lib/provider-domains";
 import { isExternalEmbedHost } from "@/lib/embed-ext";
 import { isVidzyEmbedUrl, normalizeFrenchStreamVidzyUrl } from "@/lib/vidzy-domains";
+import { inferPartnerContentTypeFromFiche } from "./partner-content-type";
 
 export const PARTNER_PROVIDER = "FRENCHSTREAM";
 
@@ -277,14 +278,15 @@ export async function fetchFicheMeta(externalId: string): Promise<{
   synopsis: string | null;
   runtime: string | null;
   releaseYear: number | null;
+  contentTypeHint: "MOVIE" | "SERIES" | null;
 }> {
   if (!/^\d{1,10}$/.test(externalId)) {
-    return { synopsis: null, runtime: null, releaseYear: null };
+    return { synopsis: null, runtime: null, releaseYear: null, contentTypeHint: null };
   }
   const base = await getBaseUrl();
-  if (!base) return { synopsis: null, runtime: null, releaseYear: null };
+  if (!base) return { synopsis: null, runtime: null, releaseYear: null, contentTypeHint: null };
   const html = await fetchText(`${base}/index.php?newsid=${externalId}`);
-  if (!html) return { synopsis: null, runtime: null, releaseYear: null };
+  if (!html) return { synopsis: null, runtime: null, releaseYear: null, contentTypeHint: null };
 
   let synopsis: string | null = null;
   // Synopsis : bloc « full-story » ou « fdesc ».
@@ -310,7 +312,12 @@ export async function fetchFicheMeta(externalId: string): Promise<{
     null;
   const releaseYear = yearRaw ? Number.parseInt(yearRaw, 10) : null;
 
-  return { synopsis, runtime, releaseYear };
+  return {
+    synopsis,
+    runtime,
+    releaseYear,
+    contentTypeHint: inferPartnerContentTypeFromFiche(html),
+  };
 }
 
 /** Détail d'une série : flux (langues × épisodes × hôtes) + infos épisodes. */
