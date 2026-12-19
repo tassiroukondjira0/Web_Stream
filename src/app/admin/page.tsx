@@ -158,6 +158,7 @@ export default function AdminDashboardPage() {
   const [syncPages, setSyncPages] = useState(2);
   const [syncing, setSyncing] = useState(false);
   const [tmdbSyncing, setTmdbSyncing] = useState(false);
+  const [fstreamTvSyncing, setFstreamTvSyncing] = useState(false);
   const [coverageRunning, setCoverageRunning] = useState(false);
   const [coverageJob, setCoverageJob] = useState<CoverageDashboardJob | null>(null);
   const [syncMessage, setSyncMessage] = useState("");
@@ -487,6 +488,30 @@ export default function AdminDashboardPage() {
       setSyncMessage("Erreur réseau lors de la synchro TMDB.");
     } finally {
       setTmdbSyncing(false);
+    }
+  };
+
+  const handleSyncFstreamTv = async () => {
+    setFstreamTvSyncing(true);
+    setSyncMessage("");
+
+    try {
+      const res = await fetch("/api/admin/sync/fstreamtv", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pages: syncPages }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSyncMessage(data.message || "Synchronisation FSTREAMTV terminée.");
+        loadData();
+      } else {
+        setSyncMessage(data.message || "Erreur lors de la synchronisation FSTREAMTV.");
+      }
+    } catch {
+      setSyncMessage("Erreur réseau lors de la synchronisation FSTREAMTV.");
+    } finally {
+      setFstreamTvSyncing(false);
     }
   };
 
@@ -1151,6 +1176,15 @@ export default function AdminDashboardPage() {
                     </button>
                     <button
                       type="button"
+                      onClick={handleSyncFstreamTv}
+                      disabled={fstreamTvSyncing}
+                      className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 font-semibold text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${fstreamTvSyncing ? "animate-spin" : ""}`} />
+                      {fstreamTvSyncing ? "En cours…" : "FSTREAMTV"}
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleCoverage}
                       disabled={coverageRunning}
                       className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 font-semibold text-amber-400 hover:bg-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1293,6 +1327,7 @@ export default function AdminDashboardPage() {
                     <option value="">Tous</option>
                     <option value="FRENCHSTREAM">Partenaire</option>
                     <option value="FRENCHMANGA">French-Manga</option>
+                    <option value="FSTREAMTV">FSTREAMTV</option>
                     <option value="TMDB">TMDB</option>
                   </select>
                 </div>

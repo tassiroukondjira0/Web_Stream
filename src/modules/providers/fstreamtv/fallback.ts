@@ -9,8 +9,8 @@ import { isVidzyEmbedUrl, normalizeFrenchStreamVidzyUrl } from "@/lib/vidzy-doma
 import { seasonNumberFromTitle } from "@/lib/episode-list";
 import type { PartnerStream } from "../partner/partner.types";
 
-const FSTREAMTV_ORIGIN = "https://www.french-streaming.tv";
-const FSTREAMTV_HOSTS = new Set(["www.french-streaming.tv", "french-streaming.tv"]);
+export const FSTREAMTV_ORIGIN = "https://www.french-streaming.tv";
+export const FSTREAMTV_HOSTS = new Set(["www.french-streaming.tv", "french-streaming.tv"]);
 const REQUEST_TIMEOUT_MS = 4_000;
 const MAX_RESPONSE_BYTES = 1_500_000;
 const MAX_CANDIDATES = 3;
@@ -236,15 +236,28 @@ function candidateMatches(input: FstreamTvFallbackInput, candidate: FstreamTvFal
   return safeCandidatePath(candidate.path, candidate.kind) !== null;
 }
 
-async function fetchFstreamTvText(path: string, searchBody?: URLSearchParams): Promise<string | null> {
+export async function fetchFstreamTvText(
+  path: string,
+  searchBody?: URLSearchParams,
+  throwOnFailure = false,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<string | null> {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000) {
+    if (throwOnFailure) throw new Error("Délai de requête FSTREAMTV invalide.");
+    return null;
+  }
   let current: URL;
   try {
     current = new URL(path, FSTREAMTV_ORIGIN);
   } catch {
+    if (throwOnFailure) throw new Error("URL de requête FSTREAMTV invalide.");
     return null;
   }
 
-  if (!FSTREAMTV_HOSTS.has(current.hostname.toLowerCase()) || current.protocol !== "https:") return null;
+  if (!FSTREAMTV_HOSTS.has(current.hostname.toLowerCase()) || current.protocol !== "https:") {
+    if (throwOnFailure) throw new Error("Destination FSTREAMTV non autorisée.");
+    return null;
+  }
   let method = searchBody ? "POST" : "GET";
   let body: URLSearchParams | undefined = searchBody;
 
@@ -257,12 +270,18 @@ async function fetchFstreamTvText(path: string, searchBody?: URLSearchParams): P
         current.password ||
         !FSTREAMTV_HOSTS.has(current.hostname.toLowerCase())
       ) {
+        if (throwOnFailure) throw new Error("Destination FSTREAMTV non autorisée.");
         return null;
       }
       const addresses = await resolvePublicAddresses(current.hostname);
-      if (addresses.length === 0) return null;
+      if (addresses.length === 0) {
+        if (throwOnFailure) throw new Error("Résolution DNS FSTREAMTV impossible ou non publique.");
+        return null;
+      }
       const pinnedAddress = addresses.find((address) => isIP(address) === 4) ?? addresses[0];
       const payload = body?.toString();
+      const requestDiagnostics: { failureCode?: string } = {};
+      let responseTooLarge = false;
       const result = await new Promise<{ status: number; location?: string; text: string } | null>((resolve) => {
         const chunks: Buffer[] = [];
         let total = 0;
@@ -299,8 +318,8 @@ async function fetchFstreamTvText(path: string, searchBody?: URLSearchParams): P
             }
           }) as never,
           servername: current.hostname,
-          timeout: REQUEST_TIMEOUT_MS,
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          timeout: timeoutMs,
+          signal: AbortSignal.timeout(timeoutMs),
         }, (response) => {
           const status = response.statusCode ?? 0;
           const location = response.headers.location;
@@ -312,6 +331,7 @@ async function fetchFstreamTvText(path: string, searchBody?: URLSearchParams): P
 
           const contentLength = Number(response.headers["content-length"]);
           if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
+            responseTooLarge = true;
             req.destroy();
             finish(null);
             return;
@@ -319,6 +339,7 @@ async function fetchFstreamTvText(path: string, searchBody?: URLSearchParams): P
           response.on("data", (chunk: Buffer) => {
             total += chunk.byteLength;
             if (total > MAX_RESPONSE_BYTES) {
+              responseTooLarge = true;
               req.destroy();
               finish(null);
               return;
@@ -331,17 +352,37 @@ async function fetchFstreamTvText(path: string, searchBody?: URLSearchParams): P
             text: Buffer.concat(chunks).toString("utf8"),
           }));
         });
-        req.on("timeout", () => req.destroy(new Error("timeout")));
-        req.on("error", () => finish(null));
+        req.on("timeout", () => {
+          const error = Object.assign(new Error("timeout"), { code: "ETIMEDOUT" });
+          req.destroy(error);
+        });
+        req.on("error", (error: NodeJS.ErrnoException) => {
+          requestDiagnostics.failureCode = error.code ?? "REQUEST_ERROR";
+          finish(null);
+        });
         if (payload) req.write(payload);
         req.end();
       });
 
-      if (!result) return null;
+      if (!result) {
+        if (throwOnFailure) {
+          const reason = responseTooLarge
+            ? "réponse trop volumineuse"
+            : requestDiagnostics.failureCode ?? "connexion échouée";
+          throw new Error(`Requête FSTREAMTV impossible (${reason}).`);
+        }
+        return null;
+      }
       if (result.status >= 300 && result.status < 400) {
-        if (!result.location || redirectCount === 2) return null;
+        if (!result.location || redirectCount === 2) {
+          if (throwOnFailure) throw new Error("Redirection FSTREAMTV invalide ou trop longue.");
+          return null;
+        }
         const next = new URL(result.location, current);
-        if (!FSTREAMTV_HOSTS.has(next.hostname.toLowerCase()) || next.protocol !== "https:") return null;
+        if (!FSTREAMTV_HOSTS.has(next.hostname.toLowerCase()) || next.protocol !== "https:") {
+          if (throwOnFailure) throw new Error("Redirection FSTREAMTV vers une destination interdite.");
+          return null;
+        }
         if (result.status === 303 || ((result.status === 301 || result.status === 302) && method === "POST")) {
           method = "GET";
           body = undefined;
@@ -350,9 +391,14 @@ async function fetchFstreamTvText(path: string, searchBody?: URLSearchParams): P
         continue;
       }
 
-      if (result.status < 200 || result.status >= 300) return null;
+      if (result.status < 200 || result.status >= 300) {
+        if (throwOnFailure) throw new Error(`FSTREAMTV a répondu HTTP ${result.status}.`);
+        return null;
+      }
       return result.text;
-    } catch {
+    } catch (error) {
+      if (throwOnFailure && error instanceof Error) throw error;
+      if (throwOnFailure) throw new Error("Erreur de transport FSTREAMTV.");
       return null;
     }
   }

@@ -18,6 +18,7 @@
     "db:studio": "prisma studio",
     "catalog:sync": "tsx scripts/sync-partner.ts",
     "catalog:import-all": "tsx scripts/import-frenchstream-catalog.ts",
+    "fstreamtv:sync": "tsx scripts/sync-fstreamtv.ts",
     "mangas:sync": "tsx scripts/sync-frenchmanga.ts",
     "tmdb:sync": "tsx scripts/sync-tmdb.ts",
     "tmdb:import-all": "tsx scripts/import-tmdb-catalog.ts",

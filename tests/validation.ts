@@ -90,6 +90,11 @@ import {
   resolveFstreamTvFallbackSources,
 } from "../src/modules/providers/fstreamtv/fallback";
 import {
+  FSTREAMTV_PROVIDER,
+  parseFstreamTvCatalogPage,
+} from "../src/modules/providers/fstreamtv/fstreamtv.client";
+import { syncFStreamTvCatalog } from "../src/modules/providers/fstreamtv/fstreamtv.sync";
+import {
   completePendingTmdbRange,
   createTmdbImportProgress,
   parseTmdbImportProgress,
@@ -1420,6 +1425,177 @@ async function runValidationTests() {
       fstreamTvSearchResults[0].externalId === "123" &&
       fstreamTvSearchResults[0].title === "Exemple Film 2020",
     "FSTREAMTV : ne conserve que les résultats film sur le domaine officiel",
+  );
+
+  const fstreamTvCatalogItems = parseFstreamTvCatalogPage(
+    '<div class="short"><div class="short-title">Exemple Film 2020</div>' +
+      '<a href="/film/123-exemple-film.html">voir</a><img src="/static/poster/exemple.jpg">' +
+      '<span class="film-verz"><a>VF</a></span></div>' +
+      '<div class="short"><div class="short-title">Hors domaine</div>' +
+      '<a href="https://attacker.example/film/124-hors-domaine.html">voir</a></div>' +
+      '<div class="short"><div class="short-title">Mauvaise catégorie</div>' +
+      '<a href="/serie/125-mauvaise-categorie.html">voir</a></div>',
+    "film",
+  );
+  assert(
+    fstreamTvCatalogItems.length === 1 &&
+      fstreamTvCatalogItems[0].externalId === "123" &&
+      fstreamTvCatalogItems[0].posterUrl === "https://www.french-streaming.tv/poster/exemple.jpg",
+    "FSTREAMTV : l'import catalogue ne garde que les fiches du bon type et du domaine autorisé",
+  );
+
+  let fstreamTvDryRunCreates = 0;
+  let fstreamTvDryRunWrites = 0;
+  const fstreamTvDryRun = await syncFStreamTvCatalog(
+    { filmPages: 1, seriesPages: 1, dryRun: true },
+    {
+      async fetchPage(kind) {
+        return [{
+          externalId: kind === "film" ? "123" : "456",
+          title: kind === "film" ? "Exemple Film 2020" : "Exemple Série",
+          posterUrl: null,
+          version: null,
+          totalEpisodes: null,
+        }];
+      },
+      async createRun() {
+        fstreamTvDryRunCreates++;
+        return "unexpected-run";
+      },
+      async finishRun() {},
+      async upsert(assets) {
+        fstreamTvDryRunWrites++;
+        return assets.length;
+      },
+    },
+  );
+  assert(
+    fstreamTvDryRun.dryRun &&
+      fstreamTvDryRun.fetchedMovies === 1 &&
+      fstreamTvDryRun.fetchedSeries === 1 &&
+      fstreamTvDryRunCreates === 0 &&
+      fstreamTvDryRunWrites === 0,
+    "FSTREAMTV : le dry-run calcule le lot sans créer de suivi ni écrire en base",
+  );
+
+  let fstreamTvRunFinished = false;
+  let fstreamTvWrittenRows: { provider: string; contentType: string; hasSources?: boolean }[] = [];
+  const fstreamTvWriteReport = await syncFStreamTvCatalog(
+    { filmPages: 1, seriesPages: 1 },
+    {
+      async fetchPage(kind) {
+        return [{
+          externalId: kind === "film" ? "123" : "456",
+          title: kind === "film" ? "Exemple Film 2020" : "Exemple Série",
+          posterUrl: null,
+          version: null,
+          totalEpisodes: null,
+        }];
+      },
+      async createRun() {
+        return "test-fstreamtv-run";
+      },
+      async finishRun(_id, data) {
+        fstreamTvRunFinished = data.status === "SUCCESS" && data.assetsUpserted === 2;
+      },
+      async upsert(assets) {
+        fstreamTvWrittenRows = assets;
+        return assets.length;
+      },
+    },
+  );
+  assert(
+    !fstreamTvWriteReport.dryRun &&
+      fstreamTvRunFinished &&
+      fstreamTvWrittenRows.length === 2 &&
+      fstreamTvWrittenRows.every((row) => row.provider === FSTREAMTV_PROVIDER && row.hasSources === false),
+    "FSTREAMTV : l'import journalise ses upserts sans déclarer les flux non vérifiés disponibles",
+  );
+
+  let fstreamTvRetryCalls = 0;
+  const fstreamTvRetryReport = await syncFStreamTvCatalog(
+    { filmPages: 1, seriesPages: 0, dryRun: true, retryDelayMs: 0 },
+    {
+      async fetchPage() {
+        fstreamTvRetryCalls++;
+        if (fstreamTvRetryCalls < 3) throw new Error("FSTREAMTV a répondu HTTP 502.");
+        return [{
+          externalId: "789",
+          title: "Film après reprise",
+          posterUrl: null,
+          version: null,
+          totalEpisodes: null,
+        }];
+      },
+      async createRun() {
+        throw new Error("Un dry-run ne doit pas créer de suivi.");
+      },
+      async finishRun() {},
+      async upsert() {
+        throw new Error("Un dry-run ne doit pas écrire en base.");
+      },
+    },
+  );
+  assert(
+    fstreamTvRetryCalls === 3 && fstreamTvRetryReport.fetchedMovies === 1,
+    "FSTREAMTV : une page en erreur HTTP 502 est retentée avant l'échec",
+  );
+
+  let fstreamTvEndOfCatalogCalls = 0;
+  const fstreamTvEndOfCatalog = await syncFStreamTvCatalog(
+    { filmPages: 750, seriesPages: 0, dryRun: true, delayMs: 0 },
+    {
+      async fetchPage(_kind, page) {
+        fstreamTvEndOfCatalogCalls++;
+        return page === 1
+          ? [{
+              externalId: "790",
+              title: "Film avant fin de catalogue",
+              posterUrl: null,
+              version: null,
+              totalEpisodes: null,
+            }]
+          : [];
+      },
+      async createRun() {
+        throw new Error("Un dry-run ne doit pas créer de suivi.");
+      },
+      async finishRun() {},
+      async upsert() {
+        throw new Error("Un dry-run ne doit pas écrire en base.");
+      },
+    },
+  );
+  assert(
+    fstreamTvEndOfCatalogCalls === 2 && fstreamTvEndOfCatalog.pagesFetched === 2,
+    "FSTREAMTV : une première page vide arrête le parcours au lieu de demander les pages restantes",
+  );
+
+  let fstreamTvNotFoundCalls = 0;
+  let fstreamTvNotFoundRejected = false;
+  try {
+    await syncFStreamTvCatalog(
+      { filmPages: 1, seriesPages: 0, dryRun: true, retryDelayMs: 0 },
+      {
+        async fetchPage() {
+          fstreamTvNotFoundCalls++;
+          throw new Error("FSTREAMTV a répondu HTTP 404.");
+        },
+        async createRun() {
+          throw new Error("Un dry-run ne doit pas créer de suivi.");
+        },
+        async finishRun() {},
+        async upsert() {
+          throw new Error("Un dry-run ne doit pas écrire en base.");
+        },
+      },
+    );
+  } catch {
+    fstreamTvNotFoundRejected = true;
+  }
+  assert(
+    fstreamTvNotFoundRejected && fstreamTvNotFoundCalls === 1,
+    "FSTREAMTV : une réponse HTTP 404 n'est pas considérée comme transitoire",
   );
 
   const fstreamTvMovieStreams = parseFstreamTvMovieStreams(
